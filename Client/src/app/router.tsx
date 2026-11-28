@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router-do
 import type { Capability } from "@/utils/permissions";
 import { GuestOnly, PageLoading, RequireAuth, RequireCapability, RoleDashboardRedirect } from "./guards";
 import { ROUTES } from "./routeConfig";
+import RedirectKeepQuery from "@/components/navigation/RedirectKeepQuery";
 import PublicLayout from "@/layouts/PublicLayout";
 import StudentLayout from "@/layouts/StudentLayout";
 import StaffLayout from "@/layouts/StaffLayout";
@@ -33,6 +34,7 @@ const P = {
   BookDetails: page(() => import("@/features/books/pages/BookDetailsPage")),
   // student
   StudentDashboard: page(() => import("@/features/student/pages/StudentDashboardPage")),
+  StudentBooksHub: page(() => import("@/features/student/pages/StudentBooksHubPage")),
   MyBorrowings: page(() => import("@/features/student/pages/MyBorrowingsPage")),
   MyBorrowList: page(() => import("@/features/student/pages/MyBorrowListPage")),
   MyRequests: page(() => import("@/features/student/pages/MyRequestsPage")),
@@ -95,12 +97,13 @@ export const studentRoutes: RouteObject[] = [
   { path: "books/:bookId", element: el(P.BookDetails) },
   { path: "interests/welcome", element: <Navigate to={ROUTES.student.profile} replace /> },
   { path: "interests", element: <Navigate to={ROUTES.student.profile} replace /> },
-  { path: "borrowing", element: el(P.MyBorrowings) },
+  { path: "borrowing", element: el(P.StudentBooksHub) },
+  { path: "my-books", element: <RedirectKeepQuery to="/app/borrowing" /> },
   { path: "borrow-list", element: el(P.MyBorrowList) },
-  { path: "requests", element: el(P.MyRequests) },
-  { path: "reservations", element: el(P.MyReservations) },
-  { path: "renewals", element: el(P.RenewalRequests) },
-  { path: "history", element: el(P.BorrowingHistory) },
+  { path: "requests", element: <RedirectKeepQuery to="/app/borrowing?tab=requests" /> },
+  { path: "reservations", element: <RedirectKeepQuery to="/app/borrowing?tab=waiting" /> },
+  { path: "renewals", element: <RedirectKeepQuery to="/app/borrowing?tab=renewals" /> },
+  { path: "history", element: <RedirectKeepQuery to="/app/borrowing?tab=history" /> },
   { path: "penalties", element: el(P.StudentPenalties) },
   { path: "cor", element: el(P.StudentVerification) },
   { path: "cor/upload", element: el(P.UploadCOR) },

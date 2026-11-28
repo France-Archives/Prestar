@@ -12,7 +12,7 @@ import * as borrowingService from "@/services/borrowingService";
 import DueDateAlert from "../components/DueDateAlert";
 import MyActiveLoans from "../components/MyActiveLoans";
 
-export default function MyBorrowingsPage() {
+export function MyBorrowingsPanel() {
   const loans = useAsync(() => borrowingService.listMyLoans({ status: "ACTIVE" }), []);
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
 
@@ -21,25 +21,28 @@ export default function MyBorrowingsPage() {
   const shown = all.filter((l) => matchesSearch(q, l.bookTitle, l.copyBarcode));
   const noMatch = Boolean(q.trim()) && all.length > 0 && shown.length === 0;
 
+  if (loans.loading) return <LoadingState rows={3} />;
+  if (loans.error) return <ErrorState message={loans.error} onRetry={() => void loans.reload()} />;
+
+  return (
+    <div className="stack">
+      <DueDateAlert loans={all} />
+      <Card title="Active loans" note="Fines are paid in person at the library. You will see fine notices in your notifications.">
+        {noMatch ? (
+          <EmptyState title="No loans match your search." text="Clear the search box to see all your loans." />
+        ) : (
+          <MyActiveLoans loans={shown} onChanged={() => void loans.reload()} />
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export default function MyBorrowingsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My loans" description="Returns are confirmed by library staff at the desk. Bring the book to the library." leading={<BackButton fallback={ROUTES.student.dashboard} />} actions={<Link to={ROUTES.student.history} className="link-btn">Borrowing history</Link>} />
-      {loans.loading ? (
-        <LoadingState rows={3} />
-      ) : loans.error ? (
-        <ErrorState message={loans.error} onRetry={() => void loans.reload()} />
-      ) : (
-        <div className="stack">
-          <DueDateAlert loans={all} />
-          <Card title="Active loans" note="Fines are paid in person at the library. You will see fine notices in your notifications.">
-            {noMatch ? (
-              <EmptyState title="No loans match your search." text="Clear the search box to see all your loans." />
-            ) : (
-              <MyActiveLoans loans={shown} onChanged={() => void loans.reload()} />
-            )}
-          </Card>
-        </div>
-      )}
+      <PageHero eyebrow="Student" title="My loans" description="Returns are confirmed by library staff at the desk. Bring the book to the library." leading={<BackButton fallback={ROUTES.student.dashboard} />} actions={<Link to={`${ROUTES.student.borrowings}?tab=history`} className="link-btn">Borrowing history</Link>} />
+      <MyBorrowingsPanel />
     </div>
   );
 }

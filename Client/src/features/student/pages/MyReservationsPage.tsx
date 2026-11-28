@@ -18,7 +18,7 @@ import ReservationStatus from "../components/ReservationStatus";
 
 type Tab = "active" | "closed";
 
-export default function MyReservationsPage() {
+export function MyReservationsPanel() {
   const toast = useToast();
   const list = useAsync(() => reservationsService.listMyReservations(), []);
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
@@ -52,8 +52,7 @@ export default function MyReservationsPage() {
   };
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Student" title="Reservations" description="Reservations are first-in, first-out and exist only when no copy is available. An offered copy is held for 3 days." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+    <div className="stack">
       <Tabs<Tab> tabs={[{ key: "active", label: "Active", count: active.length }, { key: "closed", label: "Closed", count: closed.length }]} active={tab} onChange={setTab} />
       {list.loading ? (
         <LoadingState rows={3} />
@@ -77,9 +76,17 @@ export default function MyReservationsPage() {
           confirmLabel="Cancel reservation"
           onConfirm={cancel}
           onClose={() => setTarget(null)}
-        >
-        </ConfirmDialog>
+        />
       )}
+    </div>
+  );
+}
+
+export default function MyReservationsPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Student" title="Reservations" description="Reservations are first-in, first-out and exist only when no copy is available. An offered copy is held for 3 days." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <MyReservationsPanel />
     </div>
   );
 }

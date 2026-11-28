@@ -1,7 +1,8 @@
 import { useRef, useState, type MouseEvent, type FocusEvent } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
-import { ROUTES, getNavSections } from "@/app/routeConfig";
+import { ROUTES } from "@/app/routeConfig";
+import { getNavSections } from "@/app/navConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { useAsync } from "@/hooks/useAsync";
 import { iconFor } from "./navIcons";

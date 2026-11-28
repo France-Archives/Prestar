@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionUser, UserRole } from "@/types";
-import { getNavSections, ROUTES } from "@/app/routeConfig";
+import { ROUTES } from "@/app/routeConfig";
+import { getNavSections } from "@/app/navConfig";
 import { can } from "./permissions";
 
 function sessionUser(role: UserRole): SessionUser {
@@ -40,21 +41,20 @@ describe("staff access and navigation", () => {
     expect(can(librarian, "STUDENT_AREA")).toBe(false);
   });
 
-  describe("student penalties navigation", () => {
-    it("places Penalties after COR and routes profile interests through Profile", () => {
+  describe("student navigation", () => {
+    it("places Fines after Registration (COR) and does not include Profile or Notifications in sidebar items", () => {
       const sections = getNavSections(sessionUser("STUDENT"));
       const account = sections.find((section) => section.id === "student-account");
       const items = account?.items ?? [];
 
       expect(items.map((item) => item.label)).toEqual([
-        "COR",
-        "Penalties",
-        "Profile",
-        "Notifications",
+        "Registration (COR)",
+        "Fines",
       ]);
       expect(items[1]?.to).toBe(ROUTES.student.penalties);
       expect(items[1]?.capability).toBe("STUDENT_AREA");
-      expect(items.map((item) => item.label)).not.toContain("My interests");
+      expect(items.map((item) => item.label)).not.toContain("Notifications");
+      expect(items.map((item) => item.label)).not.toContain("Profile");
       expect(navPaths("LIBRARIAN")).not.toContain(ROUTES.student.penalties);
       expect(navPaths("ADMIN")).not.toContain(ROUTES.student.penalties);
     });

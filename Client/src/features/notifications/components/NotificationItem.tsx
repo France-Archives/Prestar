@@ -38,9 +38,9 @@ export function notificationLink(n: Item, role: UserRole): string | null {
       return ROUTES.student.penalties;
     }
     switch (type) {
-      case "BORROWING_REQUEST": return ROUTES.student.requests;
-      case "LOAN": return ROUTES.student.borrowings;
-      case "RESERVATION": return `${ROUTES.student.reservations}?reservationId=${encodeURIComponent(n.relatedEntityId ?? "")}`;
+      case "BORROWING_REQUEST": return `${ROUTES.student.borrowings}?tab=requests`;
+      case "LOAN": return `${ROUTES.student.borrowings}?tab=loans`;
+      case "RESERVATION": return `${ROUTES.student.borrowings}?tab=waiting${n.relatedEntityId ? `&reservationId=${encodeURIComponent(n.relatedEntityId)}` : ""}`;
       case "STUDENT_VERIFICATION": return ROUTES.student.cor;
       case "USER": return ROUTES.student.profile;
       default: return null;

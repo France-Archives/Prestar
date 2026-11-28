@@ -20,7 +20,7 @@ interface AppNavbarProps {
 // Student pages whose own data the header search filters (live, via ?q=).
 const LIVE_SEARCH: Record<string, string> = {
   [ROUTES.student.books]: "Search books by title, author or ISBN…",
-  [ROUTES.student.borrowings]: "Search my borrowings…",
+  [ROUTES.student.borrowings]: "Search my books…",
   [ROUTES.student.requests]: "Search my requests…",
   [ROUTES.student.reservations]: "Search my reservations…",
   [ROUTES.student.renewals]: "Search my renewals…",

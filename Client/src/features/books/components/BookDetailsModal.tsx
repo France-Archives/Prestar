@@ -76,7 +76,7 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
     try {
       await reservationsService.createReservation({ bookId: book.id, requestedDurationDays: 7 });
       toast.success("You joined the reservation queue.");
-      go(ROUTES.student.reservations);
+      go(`${ROUTES.student.borrowings}?tab=waiting`);
     } catch (e) {
       setProblem({ message: describeError(e), code: (e as { code?: string }).code });
       reload(); // availability may have changed (409 conflicts)

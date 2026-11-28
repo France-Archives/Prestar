@@ -2,7 +2,8 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { ROUTES, getNavSections } from "./routeConfig";
+import { ROUTES } from "./routeConfig";
+import { getNavSections } from "./navConfig";
 import { studentRoutes } from "./router";
 
 vi.mock("@/hooks/useAuth", () => ({

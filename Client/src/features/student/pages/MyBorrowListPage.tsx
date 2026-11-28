@@ -112,7 +112,7 @@ export default function MyBorrowListPage() {
               </Alert>
             );
           })}
-          <Link to={ROUTES.student.requests}>View borrowing requests</Link>
+          <Link to={`${ROUTES.student.borrowings}?tab=requests`}>View borrowing requests</Link>
         </section>
       )}
 

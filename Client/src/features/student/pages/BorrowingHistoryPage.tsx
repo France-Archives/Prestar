@@ -22,25 +22,28 @@ const COLUMNS: Column<Loan>[] = [
   { key: "status", header: "Status", render: (l) => <StatusBadge status={l.status} /> },
 ];
 
-export default function BorrowingHistoryPage() {
+export function BorrowingHistoryPanel() {
   const list = useAsync(() => borrowingService.getMyHistory(), []);
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
 
   // Search runs on the loaded history (book, copy barcode, status).
   const rows = (list.data ?? []).filter((l) => matchesSearch(q, l.bookTitle, l.copyBarcode, statusLabel(l.status)));
 
+  if (list.loading) return <LoadingState rows={3} />;
+  if (list.error) return <ErrorState message={list.error} onRetry={() => void list.reload()} />;
+
+  return (
+    <div className="card">
+      <DataTable columns={COLUMNS} rows={rows} rowKey={(l) => l.id} empty={q.trim() ? "No past loans match your search." : "No past loans yet."} />
+    </div>
+  );
+}
+
+export default function BorrowingHistoryPage() {
   return (
     <div className="page">
       <PageHero eyebrow="Student" title="Borrowing history" description="Returned and lost loans. History stays available even when your COR has expired or your account is suspended." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
-      {list.loading ? (
-        <LoadingState rows={3} />
-      ) : list.error ? (
-        <ErrorState message={list.error} onRetry={() => void list.reload()} />
-      ) : (
-        <div className="card">
-          <DataTable columns={COLUMNS} rows={rows} rowKey={(l) => l.id} empty={q.trim() ? "No past loans match your search." : "No past loans yet."} />
-        </div>
-      )}
+      <BorrowingHistoryPanel />
     </div>
   );
 }

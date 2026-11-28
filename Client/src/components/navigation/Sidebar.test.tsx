@@ -41,7 +41,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("student penalties sidebar badge", () => {
+describe("student navigation and fines badge", () => {
   it("shows the unpaid penalty count when the outstanding balance is positive", async () => {
     mocks.getMyPenalties.mockResolvedValue({
       fines: [{ balance: 100 }, { balance: 50 }, { balance: 0 }],
@@ -51,7 +51,7 @@ describe("student penalties sidebar badge", () => {
     renderSidebar();
 
     expect(await screen.findByLabelText("2 unpaid penalties")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Penalties/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Fines/ })).toBeTruthy();
   });
 
   it("does not show a badge when there is no outstanding balance", async () => {
@@ -60,6 +60,26 @@ describe("student penalties sidebar badge", () => {
 
     await waitFor(() => expect(mocks.getMyPenalties).toHaveBeenCalledOnce());
     expect(screen.queryByLabelText(/unpaid penalties/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Penalties" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Fines" })).toBeTruthy();
+  });
+
+  it("renders exactly the 5 student navigation items and no Notifications or Profile", async () => {
+    mocks.getMyPenalties.mockResolvedValue({ fines: [], totalBalance: 0, message: "Cash only." });
+    renderSidebar();
+
+    await waitFor(() => expect(mocks.getMyPenalties).toHaveBeenCalledOnce());
+    const links = screen.getAllByRole("link");
+    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+
+    expect(labels).toEqual([
+      "Dashboard",
+      "Find books",
+      "My books",
+      "Registration (COR)",
+      "Fines",
+    ]);
+    expect(screen.queryByRole("link", { name: /Notification/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Profile/i })).toBeNull();
   });
 });
+
