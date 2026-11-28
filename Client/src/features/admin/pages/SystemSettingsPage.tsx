@@ -1,4 +1,4 @@
-import Alert, { MockTag } from "@/components/feedback/Alert";
+import Alert from "@/components/feedback/Alert";
 import Card from "@/components/ui/Card";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
@@ -9,9 +9,8 @@ import { useAsync } from "@/hooks/useAsync";
 import * as adminService from "@/services/adminService";
 import BorrowingPolicyForm from "../components/BorrowingPolicyForm";
 
-const USING_MOCKS = import.meta.env.VITE_USE_MOCKS !== "false";
-
-// D7 GET /admin/settings, D8 PATCH /admin/settings/:key.
+// D7 GET /admin/settings (read-only: limits are defined in Server/config/libraryRules.js)
+// D8 PATCH /admin/settings/:key — BLOCKED: no system_settings table exists. Settings are read-only here.
 export default function SystemSettingsPage() {
   const list = useAsync(() => adminService.listSettings(), []);
 
@@ -21,13 +20,15 @@ export default function SystemSettingsPage() {
       <div className="stack">
         <Card title="Environment">
           <dl className="kv">
-            <div><dt>Data source</dt><dd>{USING_MOCKS ? <><MockTag>Mock data</MockTag> in-memory demo</> : "Backend API"}</dd></div>
+            <div><dt>Data source</dt><dd>Backend API</dd></div>
             <div><dt>API base URL</dt><dd>{import.meta.env.VITE_API_BASE_URL ?? "/api/v1"}</dd></div>
             <div><dt>Display time zone</dt><dd>Asia/Manila</dd></div>
             <div><dt>Timestamps</dt><dd>UTC ISO 8601</dd></div>
           </dl>
         </Card>
-        {USING_MOCKS && <Alert kind="warn">Settings saved here live only in browser memory and reset on refresh.</Alert>}
+        <Alert kind="info">
+          Policy limits are configured in server environment rules. Dynamic policy modification requires database persistence (no <code>system_settings</code> table exists yet). Settings shown below are read-only.
+        </Alert>
         {list.loading && !list.data ? <LoadingState rows={2} /> : list.error ? <ErrorState message={list.error} onRetry={() => void list.reload()} /> : (
           <BorrowingPolicyForm settings={list.data ?? []} onSaved={() => void list.reload()} />
         )}

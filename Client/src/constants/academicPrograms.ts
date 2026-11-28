@@ -1,19 +1,19 @@
-// TEMPORARY MOCK IMPLEMENTATION: colleges and their courses for the signup dropdowns.
-// Replace with the real endpoint (for example GET /colleges) once the backend exists.
-// Course names match the programs already used in mockUsers.ts.
-
-export interface MockCourse {
+export interface Course {
   id: string;
   name: string;
 }
 
-export interface MockCollege {
+export interface College {
   id: string;
   name: string;
-  courses: MockCourse[];
+  courses: Course[];
 }
 
-export const MOCK_COLLEGES: MockCollege[] = [
+// Aliases for compatibility
+export type MockCourse = Course;
+export type MockCollege = College;
+
+export const COLLEGES: College[] = [
   {
     id: "ccs",
     name: "College of Computer Studies",
@@ -67,3 +67,5 @@ export const MOCK_COLLEGES: MockCollege[] = [
     ],
   },
 ];
+
+export const MOCK_COLLEGES = COLLEGES;

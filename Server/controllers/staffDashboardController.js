@@ -1,4 +1,7 @@
+import { Op } from "sequelize";
+import { Student, User, AcademicTerm, StudentVerification, BorrowedBook, Reservation, Penalty } from "../models/index.js";
 import { getBooksToReleaseList, getStaffDashboardData } from "../services/staffDashboardService.js";
+import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
 
 export async function getStaffDashboard(req, res, next) {
   try {
@@ -19,3 +22,149 @@ export async function getBooksToRelease(req, res, next) {
   }
 }
 
+/**
+ * GET /api/staff/students
+ * Staff circulation student search and lookup
+ */
+export async function listStaffStudents(req, res, next) {
+  try {
+    const { search } = req.query;
+    const where = {};
+    const userWhere = { role: "Student" };
+
+    if (search && search.trim()) {
+      const term = `%${search.trim()}%`;
+      where[Op.or] = [
+        { student_number: { [Op.iLike]: term } },
+        { "$user.first_name$": { [Op.iLike]: term } },
+        { "$user.last_name$": { [Op.iLike]: term } },
+        { "$user.email$": { [Op.iLike]: term } },
+      ];
+    }
+
+    const students = await Student.findAll({
+      where,
+      include: [
+        {
+          model: User,
+          as: "user",
+          where: userWhere,
+          attributes: ["user_id", "email", "first_name", "last_name", "status"],
+        },
+      ],
+      order: [["user", "last_name", "ASC"]],
+    });
+
+    const rows = students.map((s) => {
+      const u = s.user;
+      return {
+        id: String(s.user_id),
+        studentNumber: s.student_number,
+        firstName: u.first_name,
+        lastName: u.last_name,
+        program: s.course || s.college || null,
+        email: u.email,
+        accountStatus: u.status === "Active" ? "ACTIVE" : u.status === "Suspended" ? "SUSPENDED" : "DISABLED",
+      };
+    });
+
+    return res.status(200).json(rows);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/staff/students/:studentId/penalty-check
+ * Staff circulation penalty & eligibility check for a student
+ */
+export async function getStaffStudentPenaltyCheck(req, res, next) {
+  try {
+    const studentId = req.params.studentId;
+    const student = await Student.findOne({
+      where: {
+        [Op.or]: [
+          { user_id: studentId },
+          { student_number: studentId },
+        ],
+      },
+      include: [{ model: User, as: "user" }],
+    });
+
+    if (!student || !student.user) {
+      return res.status(404).json({ error: "We could not find that student." });
+    }
+
+    const user = student.user;
+    const userId = user.user_id;
+
+    const [eligibility, activeVerification, openLoans, openReservations, unpaidPenalties] = await Promise.all([
+      checkBorrowEligibility(userId),
+      StudentVerification.findOne({
+        where: { user_id: userId, status: "Approved" },
+      }),
+      BorrowedBook.findAll({
+        where: { status: "Borrowed" },
+        include: [{
+          model: BorrowedBook.associations.request?.target || BorrowedBook,
+          as: "request",
+          where: { user_id: userId },
+          required: true,
+        }],
+      }).catch(() => []),
+      Reservation.findAll({
+        where: { user_id: userId, status: ["Waiting", "Ready"] },
+      }).catch(() => []),
+      Penalty.findAll({
+        where: { status: "Unpaid" },
+        include: [{
+          model: BorrowedBook,
+          as: "borrow",
+          include: [{
+            model: BorrowedBook.associations.request?.target || BorrowedBook,
+            as: "request",
+            where: { user_id: userId },
+            required: true,
+          }],
+          required: true,
+        }],
+      }).catch(() => []),
+    ]);
+
+    const corStatus = activeVerification ? "APPROVED" : "NONE";
+    const accountStatus = user.status === "Active" ? "ACTIVE" : user.status === "Suspended" ? "SUSPENDED" : "DISABLED";
+
+    const penaltyCheck = {
+      studentId: String(student.user_id),
+      checkedAt: new Date().toISOString(),
+      eligible: eligibility.eligible,
+      accountStatus,
+      emailVerified: user.email_verified,
+      corStatus,
+      activeCommitmentCount: openLoans.length + openReservations.length,
+      reasons: eligibility.reasons.map((r) => ({
+        code: r.code,
+        message: r.message,
+        blocking: true,
+      })),
+      overdueLoans: openLoans
+        .filter((l) => l.due_date && new Date(l.due_date) < new Date())
+        .map((l) => ({
+          loanId: String(l.borrow_id),
+          bookTitle: l.book?.title || "Borrowed book",
+          dueAt: l.due_date ? l.due_date.toISOString() : "",
+          daysOverdue: Math.max(0, Math.floor((Date.now() - new Date(l.due_date).getTime()) / 86400000)),
+        })),
+      unpaidFines: unpaidPenalties.map((p) => ({
+        fineId: String(p.penalty_id),
+        fineType: p.penalty_type,
+        fineTypeLabel: p.penalty_type === "DAMAGE_MINOR" ? "Minor damage" : p.penalty_type === "DAMAGE_MAJOR" ? "Major damage" : "Lost book",
+        balance: Number(p.balance),
+      })),
+    };
+
+    return res.status(200).json(penaltyCheck);
+  } catch (error) {
+    return next(error);
+  }
+}

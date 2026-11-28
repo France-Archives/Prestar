@@ -11,7 +11,6 @@ describe("adminService live read-only endpoints", () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    vi.stubEnv("VITE_USE_MOCKS", "false");
     get.mockReset();
     post.mockReset();
     patch.mockReset();

@@ -52,7 +52,6 @@ let AuditLogsPage: typeof import("./admin/pages/AuditLogsPage").default;
 let AcademicTermsPage: typeof import("./admin/pages/AcademicTermsPage").default;
 
 beforeAll(async () => {
-  vi.stubEnv("VITE_USE_MOCKS", "false");
   [FinesManagementPage, PaymentRecordingPage, AuditLogsPage, AcademicTermsPage] = await Promise.all([
     import("./librarian/pages/FinesManagementPage").then((module) => module.default),
     import("./librarian/pages/PaymentRecordingPage").then((module) => module.default),
