@@ -223,7 +223,7 @@ describe("live signup and session requests", () => {
   it("uses the backend resend route and does not expose a mock code", async () => {
     vi.mocked(apiClient.post).mockResolvedValue({ data: { message: "If pending, sent." } });
 
-    await expect(resendVerification({ email: sessionResponse.email })).resolves.toEqual({});
+    await expect(resendVerification({ email: sessionResponse.email })).resolves.toBeUndefined();
     expect(apiClient.post).toHaveBeenCalledWith("/auth/signup/resend-otp", {
       email: sessionResponse.email,
     });

@@ -78,6 +78,7 @@ function isErrorCode(value: unknown): value is ErrorCode {
 function errorCodeForStatus(status: number): ErrorCode | ClientErrorCode {
   switch (status) {
     case 400:
+    case 422:
       return "VALIDATION_ERROR";
     case 401:
       return "UNAUTHENTICATED";

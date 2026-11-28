@@ -242,6 +242,9 @@ export async function getMyProfile(): Promise<StudentProfileDetail> {
 
 /** S2 PATCH /me/profile. Email is not editable (TC-03). */
 export async function updateMyProfile(req: UpdateProfileRequest): Promise<StudentProfileDetail> {
+  if (req.middleName !== undefined || req.suffix !== undefined) {
+    fail("UNSUPPORTED_OPERATION", "Updating middle name and suffix is not supported by the server.", 501);
+  }
   const updated = await apiPatch<BackendSessionUser>("/auth/me", {
     ...(req.firstName === undefined ? {} : { firstName: req.firstName }),
     ...(req.lastName === undefined ? {} : { lastName: req.lastName }),
