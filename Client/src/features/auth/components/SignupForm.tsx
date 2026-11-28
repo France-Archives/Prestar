@@ -6,7 +6,7 @@ import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Modal from "@/components/ui/Modal";
 import { CheckboxField, InputField, SelectField } from "@/components/forms/FormField";
 import { ROUTES } from "@/app/routeConfig";
-import { MOCK_COLLEGES } from "@/data";
+import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import * as authService from "@/services/authService";
 import { describeError } from "@/utils/errors";
 import { validateSignup, type FieldErrors, type SignupValues } from "../authSchemas";

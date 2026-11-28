@@ -7,7 +7,7 @@ import { ROUTES } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { describeError } from "@/utils/errors";
 import { validateLogin, type FieldErrors } from "../authSchemas";
-import AuthPanel from "./AuthPanel";
+
 
 // On success AuthContext holds the user and the GuestOnly route guard redirects to ?next= or the role's home.
 export default function LoginForm() {
@@ -48,13 +48,7 @@ export default function LoginForm() {
           </Link>
         </p>
       </form>
-      <AuthPanel
-        onPick={(e, p) => {
-          setEmail(e);
-          setPassword(p);
-          setErrors({});
-        }}
-      />
+
     </>
   );
 }

@@ -1,13 +1,6 @@
-import type { CreateRenewalRequest, RenewalStatus, RenewalView, StaffRenewalView } from "@/types";
-import type { MockRenewal } from "@/data";
+import type { CreateRenewalRequest, RenewalView, StaffRenewalView } from "@/types";
 import { apiClient } from "@/services/apiClient";
-import { USE_MOCKS } from "@/utils/constants";
-import { ApiError, fail } from "@/utils/errors";
-import { addDaysIso, formatDate } from "@/utils/formatDate";
-import { validateDuration } from "@/utils/validators";
-import { assertEligible, begin, setting, studentRef, studentUserId } from "./mockEngine";
-import { can } from "@/utils/permissions";
-import { audit, commit, db, matches, newId, notify, nowIso, out, requireAccount, requireCapability, requireStudent, sessionUserOf } from "./mockStore";
+import { ApiError } from "@/utils/errors";
 
 type BackendRow = Record<string, unknown>;
 
@@ -27,7 +20,7 @@ function rowsFromResponse(value: unknown): unknown[] {
   throw new ApiError("UNKNOWN", "The Server returned an invalid renewal list.");
 }
 
-function renewalStatus(value: unknown): RenewalStatus {
+function renewalStatus(value: unknown): "APPROVED" | "REJECTED" | "PENDING" | "CANCELLED" {
   const normalized = typeof value === "string" ? value.trim().toUpperCase().replace(/[\s-]+/g, "_") : "";
   if (normalized === "APPROVED" || normalized === "REJECTED" || normalized === "PENDING" || normalized === "CANCELLED") {
     return normalized;
@@ -84,108 +77,30 @@ function mapStaffRenewal(value: unknown): StaffRenewalView {
   };
 }
 
-const strip = (r: MockRenewal): RenewalView => {
-  const { studentId: _studentId, ...view } = r;
-  return view;
-};
-
 /** The Server automatically approves or rejects a renewal and returns that decision. */
 export async function createRenewal(loanId: string, req: CreateRenewalRequest): Promise<RenewalView> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.post<unknown>(`/borrowed-books/${encodeURIComponent(loanId)}/renew`, {
-      requestedDurationDays: req.requestedDurationDays,
-    })).data;
-    return mapRenewal(response);
-  }
-  await begin();
-  const { account, student } = requireStudent();
-  const loan = db.loans.find((l) => l.id === loanId && l.studentId === student.id);
-  if (!loan) fail("NOT_FOUND", "We could not find that loan.");
-  if (loan.status !== "ACTIVE") fail("INVALID_STATE", "Only active loans can be renewed.", 409);
-  const durationError = validateDuration(req.requestedDurationDays);
-  if (durationError) fail("INVALID_DURATION", durationError, 422);
-  assertEligible(student.id);
-  if (loan.renewedCount >= setting("RENEWAL_LIMIT")) fail("RENEWAL_LIMIT_REACHED", undefined, 403);
-
-  const now = nowIso();
-  const base: MockRenewal = {
-    id: newId(),
-    studentId: student.id,
-    loanId: loan.id,
-    bookTitle: loan.bookTitle,
+  const response = (await apiClient.post<unknown>(`/borrowed-books/${encodeURIComponent(loanId)}/renew`, {
     requestedDurationDays: req.requestedDurationDays,
-    status: "REJECTED",
-    requestedAt: now,
-    approvedAt: null,
-    oldDueAt: null,
-    newDueAt: null,
-    decisionReason: null,
-  };
-
-  const queued = db.reservations.some((r) => r.bookId === loan.bookId && (r.status === "WAITING" || r.status === "OFFERED"));
-  if (queued) {
-    base.decisionReason = "Another student is waiting for this title.";
-    db.renewals.unshift(base);
-    notify(account.user.id, "RENEWAL_REJECTED", "Renewal not approved", `Your renewal for ${loan.bookTitle} was not approved: ${base.decisionReason}`, ["LOAN", loan.id]);
-    commit();
-    return out(strip(base));
-  }
-
-  base.status = "APPROVED";
-  base.approvedAt = now;
-  base.oldDueAt = loan.dueAt;
-  base.newDueAt = addDaysIso(now, req.requestedDurationDays);
-  loan.dueAt = base.newDueAt;
-  loan.renewedCount += 1;
-  db.renewals.unshift(base);
-  notify(account.user.id, "RENEWAL_APPROVED", "Renewal approved", `Your renewal for ${loan.bookTitle} was approved. New due date: ${formatDate(base.newDueAt)}.`, ["LOAN", loan.id]);
-  commit();
-  return out(strip(base));
+  })).data;
+  return mapRenewal(response);
 }
 
 /** List the current student's renewal history. */
 export async function listMyRenewals(): Promise<RenewalView[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>("/renewals/mine")).data;
-    return rowsFromResponse(response).map(mapRenewal);
-  }
-  await begin();
-  const { student } = requireStudent();
-  return out(db.renewals.filter((r) => r.studentId === student.id).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(strip));
+  const response = (await apiClient.get<unknown>("/renewals/mine")).data;
+  return rowsFromResponse(response).map(mapRenewal);
 }
 
 /** List renewal history for a loan owned by the student or accessible by staff. */
 export async function listLoanRenewals(loanId: string): Promise<RenewalView[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>(`/renewals/loan/${encodeURIComponent(loanId)}`)).data;
-    return rowsFromResponse(response).map(mapRenewal);
-  }
-  await begin();
-  const account = requireAccount();
-  const loan = db.loans.find((l) => l.id === loanId);
-  const staff = can(sessionUserOf(account), "STAFF_AREA");
-  if (!loan || (!staff && loan.studentId !== account.student?.id)) fail("NOT_FOUND", "We could not find that loan.");
-  return out(db.renewals.filter((r) => r.loanId === loanId).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).map(strip));
+  const response = (await apiClient.get<unknown>(`/renewals/loan/${encodeURIComponent(loanId)}`)).data;
+  return rowsFromResponse(response).map(mapRenewal);
 }
 
 /** List renewal history for staff, optionally filtered by the Server's search query. */
 export async function listStaffRenewals(params: { search?: string } = {}): Promise<StaffRenewalView[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>("/renewals", {
-      params: params.search?.trim() ? { search: params.search.trim() } : undefined,
-    })).data;
-    return rowsFromResponse(response).map(mapStaffRenewal);
-  }
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  void staff;
-  void audit;
-  return out(
-    db.renewals
-      .map((r): StaffRenewalView => ({ ...strip(r), student: studentRef(r.studentId) }))
-      .filter((r) => matches(params.search, r.bookTitle, r.student.firstName, r.student.lastName, r.student.studentNumber))
-      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-  );
+  const response = (await apiClient.get<unknown>("/renewals", {
+    params: params.search?.trim() ? { search: params.search.trim() } : undefined,
+  })).data;
+  return rowsFromResponse(response).map(mapStaffRenewal);
 }
-
-export { studentUserId as _studentUserId };

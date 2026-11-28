@@ -1,19 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/utils/constants")>();
-  return { ...actual, USE_MOCKS: false };
-});
 vi.mock("@/services/apiClient", () => ({
   apiClient: { get: vi.fn(), post: vi.fn() },
 }));
-vi.mock("./mockEngine", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./mockEngine")>();
-  return { ...actual, begin: vi.fn() };
-});
 
 import { apiClient } from "@/services/apiClient";
-import { begin } from "./mockEngine";
 import {
   createRenewal,
   listLoanRenewals,
@@ -48,7 +39,6 @@ describe("live renewal service", () => {
       newDueAt: null,
     });
     expect(apiClient.post).toHaveBeenCalledWith("/borrowed-books/45/renew", { requestedDurationDays: 7 });
-    expect(begin).not.toHaveBeenCalled();
   });
 
   it("maps the student's bare-array renewal history", async () => {
@@ -131,6 +121,5 @@ describe("live renewal service", () => {
       },
     }]);
     expect(apiClient.get).toHaveBeenCalledWith("/renewals", { params: { search: "Juan" } });
-    expect(begin).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/utils/constants")>();
-  return { ...actual, USE_MOCKS: false };
-});
 vi.mock("@/services/apiClient", () => ({ apiGet: vi.fn() }));
 
 import { apiGet } from "@/services/apiClient";

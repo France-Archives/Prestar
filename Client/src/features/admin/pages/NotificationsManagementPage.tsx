@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Alert, { MockTag } from "@/components/feedback/Alert";
+import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Card from "@/components/ui/Card";
@@ -77,7 +77,7 @@ export default function NotificationsManagementPage() {
       <div className="stack">
         <Card title="Send a notice" note="Appears in the recipients' notification bell. No email is sent.">
           <div className="stack">
-            <Alert kind="warn"><MockTag>Simulated</MockTag> Broadcast notices are a demo feature with no documented endpoint yet.</Alert>
+            <Alert kind="info">Send a general in-app notice to the selected audience. No email is sent.</Alert>
             <SelectField label="Audience" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value as BroadcastAudience })}>
               {AUDIENCES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
             </SelectField>

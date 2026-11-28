@@ -7,10 +7,6 @@ import ManageBooksPage from "./ManageBooksPage";
 import * as booksService from "@/services/booksService";
 import { useAuth } from "@/hooks/useAuth";
 
-vi.mock("@/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/utils/constants")>();
-  return { ...actual, USE_MOCKS: false };
-});
 vi.mock("@/services/booksService", () => ({
   listBooksForStaff: vi.fn(),
   listCategories: vi.fn(),

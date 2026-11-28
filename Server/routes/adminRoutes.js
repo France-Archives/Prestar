@@ -3,10 +3,20 @@ import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/roleMiddleware.js";
 import {
+  broadcastNotificationHandler,
   createAdminAccount,
   createLibrarianAccount,
+  getAdminStudentDetailsHandler,
+  getSettingsHandler,
+  listAllNotificationsHandler,
+  updateUserStatusHandler,
 } from "../controllers/adminController.js";
 import { getAdminDashboard } from "../controllers/adminDashboardController.js";
+import {
+  getBorrowingReportHandler,
+  getFinesReportHandler,
+  getOverdueReportHandler,
+} from "../controllers/adminReportsController.js";
 import { getUsers } from "../controllers/userController.js";
 import {
   approveVerificationHandler,
@@ -34,8 +44,25 @@ router.use(authMiddleware, requireRole(["Admin"]));
 // Admin dashboard endpoint
 router.get("/dashboard", getAdminDashboard);
 
-// User listing endpoint (sorted by role and status)
+// Admin report endpoints (optional inclusive YYYY-MM-DD from/to filters)
+router.get("/reports/borrowing", getBorrowingReportHandler);
+router.get("/reports/overdue", getOverdueReportHandler);
+router.get("/reports/fines", getFinesReportHandler);
+
+// User management endpoints
 router.get("/users", getUsers);
+router.patch("/users/:id/status", updateUserStatusHandler);
+router.put("/users/:id/status", updateUserStatusHandler);
+
+// Student detail endpoint for Admin
+router.get("/students/:studentId", getAdminStudentDetailsHandler);
+
+// Settings endpoint (read-only policy rules)
+router.get("/settings", getSettingsHandler);
+
+// Notification broadcast & audit endpoints
+router.post("/notifications/broadcast", broadcastNotificationHandler);
+router.get("/notifications", listAllNotificationsHandler);
 
 // Librarian creation endpoints
 router.post("/librarians", createLibrarianAccount);
