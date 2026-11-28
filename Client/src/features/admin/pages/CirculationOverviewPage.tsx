@@ -13,13 +13,13 @@ import { useNavigate } from "react-router-dom";
 
 const T = ROUTES.staff;
 const SCREENS = [
-  ["Books to Release", T.booksToRelease, "Check Penalties and confirm handovers."],
+  ["Books to Release", `${T.requests}?tab=release`, "Check Penalties and confirm handovers."],
   ["Borrowing requests", T.requests, "Cancel or expire requests."],
   ["Returns and loans", T.returns, "Confirm returns, mark lost."],
-  ["Reservations queue", T.reservations, "FIFO queue and offered copies."],
-  ["Renewals", T.renewals, "Automatic renewal history."],
-  ["Fines", ROUTES.admin.fines, "Review and waive unpaid penalties."],
-  ["Maintenance copies", T.maintenance, "Damaged, lost and withdrawn copies."],
+  ["Reservations queue", `${T.returns}?tab=waiting`, "FIFO queue and offered copies."],
+  ["Renewals", `${T.returns}?tab=extensions`, "Automatic renewal history."],
+  ["Fines", T.fines, "Review and waive unpaid penalties."],
+  ["Maintenance copies", `${T.books}?tab=maintenance`, "Damaged, lost and withdrawn copies."],
 ] as const;
 
 // Admin = Librarian + Admin-only, so every circulation screen is one click away.

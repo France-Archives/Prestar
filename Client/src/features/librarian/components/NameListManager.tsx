@@ -25,13 +25,14 @@ interface NameListManagerProps {
   items: Item[] | null;
   loading: boolean;
   error: string | null;
+  hideHero?: boolean;
   onReload: () => void;
   onSave: (name: string, id?: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<unknown>;
 }
 
 // Shared by the Categories and Authors pages. These management endpoints are not in the source: mock only (TO CONFIRM).
-export default function NameListManager({ title, description, noun, items, loading, error, onReload, onSave, onDelete }: NameListManagerProps) {
+export default function NameListManager({ title, description, noun, items, loading, error, hideHero = false, onReload, onSave, onDelete }: NameListManagerProps) {
   const toast = useToast();
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
@@ -80,8 +81,15 @@ export default function NameListManager({ title, description, noun, items, loadi
   ];
 
   return (
-    <div className="page" style={{ maxWidth: 820 }}>
-      <PageHero eyebrow="Catalog" title={title} description={description} leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact actions={<Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
+    <div className={hideHero ? "panel-content" : "page"} style={{ maxWidth: 820 }}>
+      {!hideHero && (
+        <PageHero eyebrow="Catalog" title={title} description={description} leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact actions={<Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
+      )}
+      {hideHero && (
+        <div className="toolbar" style={{ marginTop: 0 }}>
+          <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>
+        </div>
+      )}
       {loading ? (
         <LoadingState rows={4} />
       ) : error ? (

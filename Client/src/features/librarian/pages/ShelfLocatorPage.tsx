@@ -21,7 +21,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { can } from "@/utils/permissions";
 import type { ShelfCopy } from "@/services/booksService";
 
-export default function ShelfLocatorPage() {
+export function ShelfLocatorPanel() {
+  return <ShelfLocatorPage hideHero />;
+}
+
+export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: boolean } = {}) {
   const { user } = useAuth();
   const canMove = can(user, "CATALOG_MANAGE");
   const [search, setSearch] = useState("");
@@ -118,8 +122,10 @@ export default function ShelfLocatorPage() {
     }
   };
   return (
-    <div className="page">
-      <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+    <div className={hideHero ? "panel-content" : "page"}>
+      {!hideHero && (
+        <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      )}
       {overview.error && <ErrorState message={overview.error} onRetry={() => void overview.reload()} />}
       {overview.data && <StatStrip label="Shelf overview" items={[
         { label: "Shelves", value: overview.data.totalShelves, hint: "Distinct locations", icon: MapPinned },

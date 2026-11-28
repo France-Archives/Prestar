@@ -28,7 +28,7 @@ const PAGE_SIZE = 15;
 type Dialog = { kind: "waive"; fine: StaffFine } | null;
 type FineFilter = "" | "UNPAID" | "PAID" | "WAIVED";
 
-export default function FinesManagementPage() {
+export function FinesManagementPanel() {
   const { user } = useAuth();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -58,7 +58,7 @@ export default function FinesManagementPage() {
       header: "",
       render: (fine) => fine.status === "UNPAID"
         ? <div className="row-actions">
-            {canManage && <Link className="btn btn-ghost btn-sm" to={`${user?.role === "ADMIN" ? ROUTES.admin.payments : ROUTES.staff.payments}?fineId=${encodeURIComponent(fine.id)}`}>Record payment</Link>}
+            {canManage && <Link className="btn btn-ghost btn-sm" to={`${ROUTES.staff.fines}?tab=payments&fineId=${encodeURIComponent(fine.id)}`}>Record payment</Link>}
             {canWaive && <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "waive", fine })}>Waive</Button>}
           </div>
         : null,
@@ -66,14 +66,7 @@ export default function FinesManagementPage() {
   ];
 
   return (
-    <div className="page">
-      <PageHero
-        eyebrow="Fines"
-        title="Fines"
-        description="Review assessed fines and waive eligible unpaid balances."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
-        compact
-      />
+    <div className="panel-content">
       <Alert kind="info">Fines are created automatically when a book is returned damaged or marked lost.</Alert>
       {!canManage && <Alert kind="info">Read-only access. Fine actions require the FINE_MANAGE capability.</Alert>}
       <div className="toolbar" style={{ marginTop: 0 }}>
@@ -88,6 +81,8 @@ export default function FinesManagementPage() {
           { key: "PAID", label: "Paid" },
           { key: "WAIVED", label: "Waived" },
         ]}
+        ariaLabel="Fine status filter tabs"
+        idPrefix="fines-filter"
       />
       {list.loading && !list.data ? <LoadingState rows={4} /> : list.error ? <ErrorState message={list.error} onRetry={() => void list.reload()} /> : (
         <div className="card">
@@ -121,6 +116,22 @@ export default function FinesManagementPage() {
           await list.reload();
         }}
       />}
+    </div>
+  );
+}
+
+export default function FinesManagementPage() {
+  const { user } = useAuth();
+  return (
+    <div className="page">
+      <PageHero
+        eyebrow="Fines"
+        title="Fines"
+        description="Review assessed fines and waive eligible unpaid balances."
+        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
+        compact
+      />
+      <FinesManagementPanel />
     </div>
   );
 }

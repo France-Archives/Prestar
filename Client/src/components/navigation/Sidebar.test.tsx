@@ -6,21 +6,22 @@ import { MemoryRouter } from "react-router-dom";
 const mocks = vi.hoisted(() => ({
   getMyPenalties: vi.fn(),
   logout: vi.fn(),
+  currentUser: {
+    id: "student-1",
+    email: "student@example.test",
+    role: "STUDENT" as "STUDENT" | "LIBRARIAN" | "ADMIN",
+    accountStatus: "ACTIVE",
+    emailVerifiedAt: null,
+    emailVerified: true,
+    displayName: "Test Student",
+    student: null,
+    librarian: null,
+  },
 }));
 
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: {
-      id: "student-1",
-      email: "student@example.test",
-      role: "STUDENT",
-      accountStatus: "ACTIVE",
-      emailVerifiedAt: null,
-      emailVerified: true,
-      displayName: "Test Student",
-      student: null,
-      librarian: null,
-    },
+    user: mocks.currentUser,
     logout: mocks.logout,
   }),
 }));
@@ -82,4 +83,75 @@ describe("student navigation and fines badge", () => {
     expect(screen.queryByRole("link", { name: /Profile/i })).toBeNull();
   });
 });
+
+describe("staff and admin navigation", () => {
+  it("renders exactly the 6 navigation items for Librarian and no Notifications or Profile", () => {
+    mocks.currentUser = {
+      id: "librarian-1",
+      email: "librarian@example.test",
+      role: "LIBRARIAN",
+      accountStatus: "ACTIVE",
+      emailVerifiedAt: null,
+      emailVerified: true,
+      displayName: "Test Librarian",
+      student: null,
+      librarian: null,
+    };
+    renderSidebar();
+
+    const links = screen.getAllByRole("link");
+    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+
+    expect(labels).toEqual([
+      "Dashboard",
+      "Requests",
+      "Loans and returns",
+      "Fines and payments",
+      "Registration review",
+      "Books",
+    ]);
+    expect(screen.queryByRole("link", { name: /Notification/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Profile/i })).toBeNull();
+  });
+
+  it("renders admin navigation with Library work and no duplicate fines or payments", () => {
+    mocks.currentUser = {
+      id: "admin-1",
+      email: "admin@example.test",
+      role: "ADMIN",
+      accountStatus: "ACTIVE",
+      emailVerifiedAt: null,
+      emailVerified: true,
+      displayName: "Test Admin",
+      student: null,
+      librarian: null,
+    };
+    renderSidebar();
+
+    const links = screen.getAllByRole("link");
+    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+
+    expect(labels).toEqual([
+      "Dashboard",
+      "Requests",
+      "Loans and returns",
+      "Fines and payments",
+      "Registration review",
+      "Books",
+      "Circulation overview",
+      "Reports",
+      "Audit logs",
+      "Users",
+      "Create admin",
+      "Librarians",
+      "Academic terms",
+      "System settings",
+      "Notifications management",
+    ]);
+    expect(labels.filter((l) => l === "Fines and payments")).toHaveLength(1);
+    expect(labels.filter((l) => l === "Fines")).toHaveLength(0);
+    expect(labels.filter((l) => l === "Payments")).toHaveLength(0);
+  });
+});
+
 

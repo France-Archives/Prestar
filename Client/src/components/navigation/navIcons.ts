@@ -48,6 +48,7 @@
     [A.reports]: ChartColumn,
     [A.auditLogs]: ScrollText,
     [A.users]: Users,
+    [A.createAdmin]: PenLine,
     [A.librarians]: UserCog,
     [A.cor]: FileCheck,
     [A.books]: Library,

@@ -23,7 +23,7 @@ import PaymentForm from "../components/PaymentForm";
 
 const PAGE_SIZE = 15;
 
-export default function PaymentRecordingPage() {
+export function PaymentRecordingPanel() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const fineId = searchParams.get("fineId");
@@ -109,14 +109,7 @@ export default function PaymentRecordingPage() {
   };
 
   return (
-    <div className="page">
-      <PageHero
-        eyebrow="Payments"
-        title="Payment recording"
-        description="Record full cash payments received at the library and review the receipt history."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
-        compact
-      />
+    <div className="panel-content">
       {!canManage && <Alert kind="warn">Read-only access. Recording payments requires the FINE_MANAGE capability.</Alert>}
       <div className="stack">
         <section className="card">
@@ -168,6 +161,22 @@ export default function PaymentRecordingPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+export default function PaymentRecordingPage() {
+  const { user } = useAuth();
+  return (
+    <div className="page">
+      <PageHero
+        eyebrow="Payments"
+        title="Payment recording"
+        description="Record full cash payments received at the library and review the receipt history."
+        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
+        compact
+      />
+      <PaymentRecordingPanel />
     </div>
   );
 }

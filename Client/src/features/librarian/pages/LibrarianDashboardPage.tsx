@@ -22,7 +22,7 @@ export default function LibrarianDashboardPage() {
         leading={<BackButton fallback={ROUTES.staff.dashboard} />}
         actions={
           <div className="dashboard-actions">
-            <Link to={ROUTES.staff.booksToRelease}><PackageCheck size={15} aria-hidden="true" /> Books to release</Link>
+            <Link to={`${ROUTES.staff.requests}?tab=release`}><PackageCheck size={15} aria-hidden="true" /> Books to release</Link>
             <Link to={ROUTES.staff.requests}><ClipboardCheck size={15} aria-hidden="true" /> Borrowing requests</Link>
             <DashboardLiveStatus />
           </div>

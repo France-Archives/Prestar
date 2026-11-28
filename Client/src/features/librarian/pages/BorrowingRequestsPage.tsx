@@ -21,7 +21,7 @@ const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "ON_HOLD", "R
 type Action = { kind: "approve" | "reject"; row: StaffBorrowingRequest };
 
 // Hold, Reject Handover, Cancel Request and Expire Request are distinct actions. Hold and Reject live on the handover page.
-export default function BorrowingRequestsPage() {
+export function BorrowingRequestsPanel() {
   const navigate = useNavigate();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -67,8 +67,7 @@ export default function BorrowingRequestsPage() {
   ];
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Circulation" title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+    <div className="panel-content">
       <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
         <select className="select" style={{ width: "auto" }} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
@@ -112,6 +111,15 @@ export default function BorrowingRequestsPage() {
         >
         </ConfirmDialog>
       )}
+    </div>
+  );
+}
+
+export default function BorrowingRequestsPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Circulation" title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <BorrowingRequestsPanel />
     </div>
   );
 }

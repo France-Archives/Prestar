@@ -59,51 +59,54 @@ export const STUDENT_SECTIONS: NavSection[] = [
   },
 ];
 
+export const LIBRARY_WORK_ITEMS: NavItem[] = [
+  { label: "Requests", to: T.requests, capability: "STAFF_AREA" },
+  { label: "Loans and returns", to: T.returns, capability: "STAFF_AREA" },
+  { label: "Fines and payments", to: T.fines, capability: "STAFF_AREA" },
+  { label: "Registration review", to: T.corReview, capability: "COR_REVIEW" },
+  { label: "Books", to: T.books, capability: "STAFF_AREA" },
+];
+
 /**
- * Staff and Admin navigation sections:
- * UNCHANGED in Phase 1 (same labels, routes, order, and guards).
+ * Staff navigation sections:
+ * Exactly 6 items: Dashboard, Requests, Loans and returns, Fines and payments, Registration review, Books.
+ * Notifications is accessible via the header bell icon.
  */
 export const STAFF_SECTIONS: NavSection[] = [
   {
-    id: "staff-circulation",
-    title: "Circulation",
+    id: "staff-overview",
+    title: "Overview",
     items: [
       { label: "Dashboard", to: T.dashboard, capability: "STAFF_AREA" },
-      { label: "Books to Release", to: T.booksToRelease, capability: "STAFF_AREA" },
-      { label: "Borrowing requests", to: T.requests, capability: "STAFF_AREA" },
-      { label: "Returns and loans", to: T.returns, capability: "STAFF_AREA" },
-      { label: "Reservations queue", to: T.reservations, capability: "STAFF_AREA" },
-      { label: "Renewals", to: T.renewals, capability: "STAFF_AREA" },
     ],
   },
   {
-    id: "staff-money",
-    title: "Fines and verification",
-    items: [
-      { label: "Fines", to: T.fines, capability: "STAFF_AREA" },
-      { label: "Payments", to: T.payments, capability: "STAFF_AREA" },
-      { label: "COR review", to: T.corReview, capability: "COR_REVIEW" },
-    ],
-  },
-  {
-    id: "staff-catalog",
-    title: "Catalog",
-    items: [
-      { label: "Books", to: T.books, capability: "STAFF_AREA" },
-      { label: "Categories", to: T.categories, capability: "CATALOG_MANAGE" },
-      { label: "Shelf locator", to: T.shelfLocator, capability: "CATALOG_MANAGE" },
-    ],
-  },
-  {
-    id: "staff-account",
-    title: "Account",
-    items: [{ label: "Notifications", to: T.notifications, capability: "STAFF_AREA" }],
+    id: "staff-work",
+    title: "Library work",
+    items: LIBRARY_WORK_ITEMS,
   },
 ];
 
+/**
+ * Admin navigation sections:
+ * Dashboard, Library work (shared with staff), Administration, People, and System.
+ * Duplicate Fines and Payments removed from System; Notifications in header bell.
+ */
 export const ADMIN_SECTIONS: NavSection[] = [
   {
     id: "admin-overview",
+    title: "Overview",
+    items: [
+      { label: "Dashboard", to: A.dashboard, capability: "ADMIN_AREA" },
+    ],
+  },
+  {
+    id: "admin-work",
+    title: "Library work",
+    items: LIBRARY_WORK_ITEMS,
+  },
+  {
+    id: "admin-overview-admin",
     title: "Administration",
     items: [
       { label: "Circulation overview", to: A.circulation, capability: "ADMIN_AREA" },
@@ -126,8 +129,6 @@ export const ADMIN_SECTIONS: NavSection[] = [
     items: [
       { label: "Academic terms", to: A.terms, capability: "ADMIN_AREA" },
       { label: "System settings", to: A.settings, capability: "ADMIN_AREA" },
-      { label: "Fines", to: A.fines, capability: "ADMIN_AREA" },
-      { label: "Payments", to: A.payments, capability: "ADMIN_AREA" },
       { label: "Notifications management", to: A.notifications, capability: "ADMIN_AREA" },
     ],
   },
@@ -135,23 +136,16 @@ export const ADMIN_SECTIONS: NavSection[] = [
 
 /** Navigation for the signed-in user. Built from shared configuration. */
 export function getNavSections(user: SessionUser): NavSection[] {
-  const staffSections = user.role === "ADMIN"
-    ? STAFF_SECTIONS.map((section) => section.id === "staff-money"
-      ? { ...section, title: "Verification", items: section.items.filter((item) => item.to === T.corReview) }
-      : section)
-    : STAFF_SECTIONS;
   const sections = user.role === "STUDENT"
     ? STUDENT_SECTIONS
-    : [...staffSections, ...(user.role === "ADMIN" ? ADMIN_SECTIONS : [])];
+    : user.role === "ADMIN"
+      ? ADMIN_SECTIONS
+      : STAFF_SECTIONS;
 
   return sections
     .map((s) => ({
       ...s,
-      items: s.items
-        .map((item) => user.role === "ADMIN" && item.to === T.dashboard
-          ? { ...item, to: A.dashboard }
-          : item)
-        .filter((item) => can(user, item.capability)),
+      items: s.items.filter((item) => can(user, item.capability)),
     }))
     .filter((s) => s.items.length > 0);
 }

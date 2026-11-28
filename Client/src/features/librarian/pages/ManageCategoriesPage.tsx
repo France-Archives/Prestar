@@ -16,7 +16,11 @@ import type { CategorySummary } from "@/types";
 import { can } from "@/utils/permissions";
 import AddCategoryDialog, { addCreatedCategory } from "../components/AddCategoryDialog";
 
-export default function ManageCategoriesPage() {
+export function ManageCategoriesPanel() {
+  return <ManageCategoriesPage hideHero />;
+}
+
+export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: boolean } = {}) {
   const list = useAsync(() => booksService.listCategories(), []);
   const { user } = useAuth();
   const canManage = can(user, "CATALOG_MANAGE");
@@ -39,17 +43,20 @@ export default function ManageCategoriesPage() {
   ];
 
   return (
-    <div className="page manage-categories-page" style={{ maxWidth: 820 }}>
-      <PageHero
-        eyebrow="Catalog"
-        title="Categories"
-        description="Book categories shown in the catalog filters."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
-        compact
-        actions={canManage ? <Button onClick={() => setAddingCategory(true)}>Add category</Button> : undefined}
-      />
-      <div className="toolbar manage-categories-toolbar">
+    <div className={hideHero ? "panel-content manage-categories-page" : "page manage-categories-page"} style={{ maxWidth: 820 }}>
+      {!hideHero && (
+        <PageHero
+          eyebrow="Catalog"
+          title="Categories"
+          description="Book categories shown in the catalog filters."
+          leading={<BackButton fallback={ROUTES.staff.dashboard} />}
+          compact
+          actions={canManage ? <Button onClick={() => setAddingCategory(true)}>Add category</Button> : undefined}
+        />
+      )}
+      <div className="toolbar manage-categories-toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search category name or description…" />
+        {hideHero && canManage && <Button onClick={() => setAddingCategory(true)}>Add category</Button>}
       </div>
       {list.loading ? (
         <LoadingState rows={4} />

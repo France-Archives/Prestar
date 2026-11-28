@@ -20,7 +20,7 @@ import ReturnConditionForm from "../components/ReturnConditionForm";
 type Tab = "active" | "overdue" | "closed";
 type Dialog = { kind: "return" | "lost"; loan: StaffLoan } | null;
 
-export default function ReturnsPage() {
+export function ReturnsPanel() {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<Tab>("active");
@@ -57,9 +57,8 @@ export default function ReturnsPage() {
   };
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Circulation" title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
-      <div className="toolbar">
+    <div className="panel-content">
+      <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search student number or name…" />
       </div>
       <Tabs<Tab>
@@ -70,6 +69,8 @@ export default function ReturnsPage() {
         ]}
         active={tab}
         onChange={setTab}
+        ariaLabel="Loan return status tabs"
+        idPrefix="returns-sub"
       />
       {list.loading ? (
         <LoadingState rows={4} />
@@ -147,6 +148,15 @@ export default function ReturnsPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+export default function ReturnsPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Circulation" title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <ReturnsPanel />
     </div>
   );
 }

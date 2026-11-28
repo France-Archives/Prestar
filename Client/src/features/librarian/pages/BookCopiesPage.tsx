@@ -21,7 +21,7 @@ export default function BookCopiesPage() {
         eyebrow="Catalog"
         title={`Copies of ${book.data.title}`}
         description="Review each physical copy and update its shelf location."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
+        leading={<BackButton fallback={ROUTES.staff.books} />}
         compact
       />
       <BookCopiesPanel bookId={bookId} />

@@ -13,7 +13,7 @@ import { AdminKpiStrip, AdminMoneyFigure, ActivityHeatStrip, ChartPanel, Dashboa
 import { ActivityChart, CopyStatusDonut } from "@/features/admin/components/SystemActivityChart";
 
 const QUICK = [
-  { label: "Books to Release", to: ROUTES.staff.booksToRelease, icon: PackageCheck },
+  { label: "Ready for pickup", to: `${ROUTES.staff.requests}?tab=release`, icon: PackageCheck },
   { label: "Returns and loans", to: ROUTES.staff.returns, icon: Undo2 },
   { label: "COR review", to: ROUTES.staff.corReview, icon: FileCheck },
   { label: "Invite a Librarian", to: ROUTES.admin.librarians, icon: UserCog },
@@ -88,7 +88,7 @@ export default function AdminDashboardPage() {
             <RankedBars books={d.popularBooks} />
           </ChartPanel>
           <ChartPanel title="Unpaid fines" note="Outstanding balance across unpaid and partially paid fines." className="admin-dashboard__fines-panel">
-            <AdminMoneyFigure amount={d.unpaidFineBalance} to={ROUTES.admin.fines} />
+            <AdminMoneyFigure amount={d.unpaidFineBalance} to={ROUTES.staff.fines} />
           </ChartPanel>
           <ChartPanel title="Overdue share" note="Overdue loans compared with active loans." className="admin-dashboard__ratio-panel">
             <RatioRing active={d.activeLoans} overdue={d.overdueLoans} maintenance={d.copiesByStatus.MAINTENANCE} />

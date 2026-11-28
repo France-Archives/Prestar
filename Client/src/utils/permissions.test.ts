@@ -30,9 +30,14 @@ describe("staff access and navigation", () => {
     expect(can(librarian, "COR_REVIEW")).toBe(true);
     expect(can(librarian, "CATALOG_MANAGE")).toBe(true);
     expect(can(librarian, "FINE_MANAGE")).toBe(true);
-    expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.corReview);
-    expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.categories);
-    expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.shelfLocator);
+    expect(navPaths("LIBRARIAN")).toEqual([
+      ROUTES.staff.dashboard,
+      ROUTES.staff.requests,
+      ROUTES.staff.returns,
+      ROUTES.staff.fines,
+      ROUTES.staff.corReview,
+      ROUTES.staff.books,
+    ]);
 
     // Admin and student capabilities
     expect(can(librarian, "ADMIN_AREA")).toBe(false);
@@ -72,6 +77,9 @@ describe("staff access and navigation", () => {
     expect(firstItem).toMatchObject({ label: "Dashboard", to: ROUTES.admin.dashboard });
     expect(paths.filter((path) => path === ROUTES.admin.dashboard)).toHaveLength(1);
     expect(paths).not.toContain(ROUTES.staff.dashboard);
+    expect(paths.filter((path) => path === ROUTES.staff.fines)).toHaveLength(1);
+    expect(paths).not.toContain(ROUTES.admin.fines);
+    expect(paths).not.toContain(ROUTES.admin.payments);
     expect(sections.flatMap((section) => section.items.map((item) => item.label))).not.toContain("Admin dashboard");
   });
 

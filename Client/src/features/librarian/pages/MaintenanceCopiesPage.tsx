@@ -15,7 +15,7 @@ import CopyStatusTable from "../components/CopyStatusTable";
 type Tab = "MAINTENANCE" | "LOST" | "WITHDRAWN";
 
 // Copies out of circulation. Use Edit to put a repaired copy back on the shelf (status Available).
-export default function MaintenanceCopiesPage() {
+export function MaintenanceCopiesPanel() {
   const [tab, setTab] = useState<Tab>("MAINTENANCE");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<StaffCopyRow | null>(null);
@@ -25,8 +25,7 @@ export default function MaintenanceCopiesPage() {
   const count = (s: Tab) => all.filter((c) => c.status === s).length;
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Catalog" title="Maintenance copies" description="Damaged, lost and withdrawn copies. A copy returns to circulation only when you set it back to Available." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+    <div className="panel-content">
       <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search book or barcode…" />
       </div>
@@ -38,6 +37,8 @@ export default function MaintenanceCopiesPage() {
         ]}
         active={tab}
         onChange={setTab}
+        ariaLabel="Maintenance copy status tabs"
+        idPrefix="maintenance-sub"
       />
       {list.loading ? (
         <LoadingState rows={3} />
@@ -49,6 +50,15 @@ export default function MaintenanceCopiesPage() {
         </div>
       )}
       {editing && <CopyForm copy={editing} bookTitle={editing.bookTitle} onClose={() => setEditing(null)} onDone={() => void list.reload()} />}
+    </div>
+  );
+}
+
+export default function MaintenanceCopiesPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Catalog" title="Maintenance copies" description="Damaged, lost and withdrawn copies. A copy returns to circulation only when you set it back to Available." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <MaintenanceCopiesPanel />
     </div>
   );
 }
