@@ -22,12 +22,22 @@ function navPaths(role: UserRole): string[] {
 }
 
 describe("staff access and navigation", () => {
-  it("allows Librarians to review CORs without a returned librarian permission list", () => {
+  it("grants Librarians all staff capabilities without a permissions field, but blocks admin capabilities", () => {
     const librarian = sessionUser("LIBRARIAN");
+    // Staff capabilities
+    expect(can(librarian, "STAFF_AREA")).toBe(true);
     expect(can(librarian, "COR_REVIEW")).toBe(true);
+    expect(can(librarian, "CATALOG_MANAGE")).toBe(true);
+    expect(can(librarian, "FINE_MANAGE")).toBe(true);
     expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.corReview);
-    expect(can(librarian, "CATALOG_MANAGE")).toBe(false);
-    expect(can(librarian, "FINE_MANAGE")).toBe(false);
+    expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.categories);
+    expect(navPaths("LIBRARIAN")).toContain(ROUTES.staff.shelfLocator);
+
+    // Admin and student capabilities
+    expect(can(librarian, "ADMIN_AREA")).toBe(false);
+    expect(can(librarian, "MANAGE_LIBRARIANS")).toBe(false);
+    expect(can(librarian, "FINE_WAIVE")).toBe(false);
+    expect(can(librarian, "STUDENT_AREA")).toBe(false);
   });
 
   describe("student penalties navigation", () => {
