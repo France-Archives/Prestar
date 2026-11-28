@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Alert from "@/components/feedback/Alert";
@@ -18,7 +17,6 @@ import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
 import type { BookDetail } from "@/types";
-import { USE_MOCKS } from "@/utils/constants";
 import { formatPeso } from "@/utils/formatCurrency";
 import { can } from "@/utils/permissions";
 import BookForm from "../components/BookForm";
@@ -79,11 +77,7 @@ export default function ManageBooksPage() {
       <div className="manage-books-actions">
         <div className="row-actions manage-books-actions__desktop">
           {canManage && <Button variant="secondary" size="sm" onClick={edit}>Edit</Button>}
-          {USE_MOCKS ? (
-            <Link to={ROUTES.staff.bookCopies(book.id)} className="btn btn-secondary btn-sm" style={{ textDecoration: "none" }}>Copies</Link>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={copies}>Copies</Button>
-          )}
+          <Button variant="secondary" size="sm" onClick={copies}>Copies</Button>
           {canManage && <Button variant={book.isArchived ? "secondary" : "danger-outline"} size="sm" onClick={archive}>{book.isArchived ? "Restore" : "Archive"}</Button>}
         </div>
         <details
@@ -102,9 +96,7 @@ export default function ManageBooksPage() {
           <summary className="btn btn-secondary book-actions-menu__trigger" aria-haspopup="menu" aria-label={`Actions for ${book.title}`}>⋯</summary>
           <div className="book-actions-menu__items" role="menu" aria-label={`Actions for ${book.title}`}>
             {canManage && <button type="button" role="menuitem" onClick={edit}>Edit</button>}
-            {USE_MOCKS
-              ? <Link role="menuitem" to={ROUTES.staff.bookCopies(book.id)}>Copies</Link>
-              : <button type="button" role="menuitem" onClick={copies}>Copies</button>}
+            <button type="button" role="menuitem" onClick={copies}>Copies</button>
             {canManage && <button type="button" role="menuitem" className={!book.isArchived ? "book-actions-menu__archive" : undefined} onClick={archive}>{book.isArchived ? "Restore" : "Archive"}</button>}
           </div>
         </details>

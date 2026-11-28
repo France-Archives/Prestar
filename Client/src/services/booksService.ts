@@ -18,7 +18,6 @@ import type {
   UUID,
 } from "@/types";
 import { ApiError, fail, toApiError } from "@/utils/errors";
-import { validateRequired } from "@/utils/validators";
 import { apiClient, apiGet, apiGetPage, apiPatch, apiPost } from "./apiClient";
 
 export interface ShelfCopy {
@@ -793,6 +792,10 @@ export async function updateCopy(copyId: UUID, req: UpdateCopyRequest): Promise<
     status: req.status ?? "AVAILABLE",
     condition: req.condition ?? "GOOD",
     shelfLocation: req.shelfLocation ?? null,
+    section: null,
+    shelfCode: null,
+    levelOrRow: null,
+    locationNotes: null,
     acquisitionDate: null,
     notes: req.notes ?? null,
   };

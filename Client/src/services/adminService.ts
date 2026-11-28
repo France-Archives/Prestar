@@ -28,7 +28,6 @@ import type {
   UpdateLibrarianPermissionsRequest,
   UpdateSettingRequest,
   UpdateUserStatusRequest,
-  UserRole,
 } from "@/types";
 import { apiClient, apiGet } from "@/services/apiClient";
 import { ApiError, fail, toApiError } from "@/utils/errors";
@@ -209,19 +208,23 @@ export async function updateUserStatus(userId: UUID, req: UpdateUserStatusReques
 /** Admin list of Librarian accounts. */
 export async function listLibrarians(): Promise<LibrarianAccount[]> {
   const result = await listUsers({ role: "LIBRARIAN" });
-  return result.data.map((row, idx) => ({
-    id: String(idx + 1),
-    userId: String(idx + 1),
-    email: "",
-    role: "LIBRARIAN" as UserRole,
-    accountStatus: (row.status.toUpperCase()) as AccountStatus,
-    emailVerifiedAt: null,
-    displayName: row.name,
-    employeeNumber: null,
-    permissions: [],
-    invitation: "ACCEPTED",
-    createdAt: new Date().toISOString(),
-  }));
+  return result.data.map((row, idx) => {
+    const rawStatus = "status" in row ? row.status : row.accountStatus;
+    const accountStatus = (rawStatus ? rawStatus.toUpperCase() : "ACTIVE") as AccountStatus;
+    const displayName = "name" in row ? row.name : row.displayName;
+    const userId = String("userId" in row && row.userId ? row.userId : "id" in row && row.id ? row.id : idx + 1);
+    const email = "email" in row ? row.email : "";
+    return {
+      userId,
+      email,
+      accountStatus,
+      displayName,
+      employeeNumber: null,
+      permissions: [],
+      invitation: "ACCEPTED" as const,
+      createdAt: new Date().toISOString(),
+    };
+  });
 }
 
 /** A9 POST /admin/librarians/invitations. Creates a librarian account directly. */
@@ -235,12 +238,9 @@ export async function inviteLibrarian(req: InviteLibrarianRequest): Promise<{ li
   });
   return {
     librarian: {
-      id: account.id,
       userId: account.userId,
       email: account.email,
-      role: "LIBRARIAN",
       accountStatus: "ACTIVE",
-      emailVerifiedAt: new Date().toISOString(),
       displayName: account.displayName,
       employeeNumber: account.employeeNumber,
       permissions: [],

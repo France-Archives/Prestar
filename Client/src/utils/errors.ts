@@ -184,11 +184,3 @@ export function fail(code: ErrorCode, message?: string, status?: number, details
   };
   throw new ApiError(code, message ?? FALLBACK[code] ?? "Request failed.", status ?? defaultStatus[code] ?? 400, details);
 }
-
-export function unsupportedOperation(operation: string): never {
-  throw new ApiError(
-    "UNSUPPORTED_OPERATION",
-    `${operation} is not available in the live Server API yet.`,
-    501,
-  );
-}

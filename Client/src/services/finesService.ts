@@ -8,10 +8,7 @@ import type {
   UUID,
   WaiveFineRequest,
 } from "@/types";
-import { PAYMENT_METHODS } from "@/types";
-import { statusLabel } from "@/utils/constants";
 import { ApiError, fail, toApiError } from "@/utils/errors";
-import { formatPeso, roundMoney } from "@/utils/formatCurrency";
 import { apiClient } from "@/services/apiClient";
 
 export interface FineListParams {

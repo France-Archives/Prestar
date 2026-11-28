@@ -5,7 +5,7 @@ import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import { SelectField, TextareaField } from "@/components/forms/FormField";
 import Modal from "@/components/ui/Modal";
 import { COPY_CONDITIONS, FINE_TYPES, type CopyCondition, type FineType, type ReturnResult, type StaffLoan } from "@/types";
-import { statusLabel, USE_MOCKS } from "@/utils/constants";
+import { statusLabel } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 import { formatDate } from "@/utils/formatDate";
 import * as librarianService from "@/services/librarianService";
@@ -28,7 +28,7 @@ export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnCon
   const [error, setError] = useState<string | null>(null);
   const damageTypes = FINE_TYPES.filter((type): type is Extract<FineType, "DAMAGE_MINOR" | "DAMAGE_MAJOR"> => type !== "LOST_BOOK");
   const damageEvidenceUnavailable = condition === "DAMAGED";
-  const canSubmit = USE_MOCKS && !damageEvidenceUnavailable && !busy;
+  const canSubmit = !damageEvidenceUnavailable && !busy;
 
   const submit = async () => {
     if (!canSubmit) throw new Error("This return cannot be submitted.");
@@ -62,7 +62,6 @@ export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnCon
         </>
       }
     >
-      {!USE_MOCKS && <Alert kind="info">Returns can't be confirmed yet. Nothing will be saved if you continue.</Alert>}
       <div>
         <strong>{loan.bookTitle}</strong>
         <p className="subtle">

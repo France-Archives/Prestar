@@ -7,7 +7,7 @@ import LoadingState from "@/components/feedback/LoadingState";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
-import { TIME_ZONE, USE_MOCKS } from "@/utils/constants";
+import { TIME_ZONE } from "@/utils/constants";
 import * as booksService from "@/services/booksService";
 import * as reportsService from "@/services/reportsService";
 import BookGrid from "@/features/books/components/BookGrid";
@@ -40,9 +40,8 @@ function Section({ eyebrow, title, note, action, children }: { eyebrow: string; 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const dash = useAsync(() => reportsService.getStudentDashboard(), []);
-  // Mock popular-book rows need a larger catalog lookup; live rows include book summaries.
   const catalog = useAsync(
-    () => booksService.listBooks({ pageSize: USE_MOCKS ? 100 : 6 }),
+    () => booksService.listBooks({ pageSize: 6 }),
     [],
   );
 
@@ -103,13 +102,7 @@ export default function StudentDashboardPage() {
           note="What other students are reading right now."
           action={<Link to={`${ROUTES.admin.reports}#most-borrowed`} className="link-btn">View all</Link>}
         >
-          {USE_MOCKS && catalog.loading && !catalog.data ? (
-            <div className="book-row" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, i) => <div key={i} className="book-skel skeleton" />)}
-            </div>
-          ) : (
-            popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />
-          )}
+          {popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />}
         </Section>
       )}
 

@@ -64,7 +64,6 @@ export default function ForgotPasswordPage() {
               {busy ? "Sending..." : "Send reset code"}
             </Button>
           </form>
-        )}
       </div>
     </AuthLayout>
   );

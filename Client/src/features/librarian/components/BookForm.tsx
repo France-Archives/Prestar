@@ -10,7 +10,6 @@ import * as booksService from "@/services/booksService";
 import type { AuthorSummary, BookDetail, CategorySummary, CreateBookRequest, UpdateBookRequest, UUID } from "@/types";
 import { describeError, toApiError } from "@/utils/errors";
 import { can } from "@/utils/permissions";
-import { USE_MOCKS } from "@/utils/constants";
 import AddCategoryDialog, { addCreatedCategory } from "./AddCategoryDialog";
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -38,9 +37,9 @@ export interface BookFormValues {
 export function validateBookForm(
   values: BookFormValues,
   authorId: string,
-  authorIds: UUID[],
-  file: File | null,
-  liveMode = !USE_MOCKS,
+  authorIds: UUID[] = [],
+  file: File | null = null,
+  liveMode = true,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!values.title.trim()) errors.title = "Title is required.";
@@ -129,7 +128,6 @@ export default function BookForm({
   const [addingCategory, setAddingCategory] = useState(false);
   const [v, setV] = useState<BookFormValues>(() => initialFormValues(book));
   const [authorId, setAuthorId] = useState(book?.authors[0]?.id ?? "");
-  const [authorIds, setAuthorIds] = useState<UUID[]>(book?.authors.map((author) => author.id) ?? []);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -172,15 +170,11 @@ export default function BookForm({
     setV((current) => ({ ...current, coverImageUrl: "" }));
   };
 
-  const toggleAuthor = (id: UUID) => setAuthorIds((current) => (
-    current.includes(id) ? current.filter((existing) => existing !== id) : [...current, id]
-  ));
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting.current) return;
-    const found = validateBookForm(v, authorId, authorIds, file);
-    if (!USE_MOCKS && book?.isbn && !v.isbn.trim()) {
+    const found = validateBookForm(v, authorId, [], file);
+    if (book?.isbn && !v.isbn.trim()) {
       found.isbn = "An existing ISBN cannot be cleared.";
     }
     if (fileError) found.coverImage = fileError;
@@ -199,7 +193,7 @@ export default function BookForm({
       price: v.price.trim(),
       coverImageUrl: v.coverImageUrl.trim(),
     };
-    const selectedAuthors = USE_MOCKS ? authorIds : [authorId];
+    const selectedAuthors = [authorId];
     const createBody: CreateBookRequest = {
       title: trimmed.title,
       isbn: trimmed.isbn || null,
@@ -210,9 +204,9 @@ export default function BookForm({
       publicationYear: trimmed.publicationYear ? Number(trimmed.publicationYear) : null,
       language: trimmed.language || null,
       coverImageUrl: trimmed.coverImageUrl || null,
-      ...(!USE_MOCKS ? { price: trimmed.price ? Number(trimmed.price) : null } : {}),
-      ...(!USE_MOCKS ? { initialCopies: Number(v.initialCopies || "0") } : {}),
-      ...(!USE_MOCKS && file ? { coverImage: file } : {}),
+      price: trimmed.price ? Number(trimmed.price) : null,
+      initialCopies: Number(v.initialCopies || "0"),
+      ...(file ? { coverImage: file } : {}),
     };
 
     setBusy(true);
@@ -227,9 +221,7 @@ export default function BookForm({
         if (trimmed.isbn !== original.isbn) patch.isbn = trimmed.isbn || null;
         if (trimmed.description !== original.description) patch.description = trimmed.description || null;
         if (trimmed.categoryId !== original.categoryId) patch.categoryId = trimmed.categoryId || null;
-        if (USE_MOCKS) {
-          if (authorIds.join(",") !== book.authors.map((author) => author.id).join(",")) patch.authorIds = authorIds;
-        } else if (authorId !== (book.authors[0]?.id ?? "")) {
+        if (authorId !== (book.authors[0]?.id ?? "")) {
           patch.authorIds = [authorId];
         }
         if (trimmed.publisher !== original.publisher) patch.publisher = trimmed.publisher || null;
@@ -237,11 +229,11 @@ export default function BookForm({
           patch.publicationYear = trimmed.publicationYear ? Number(trimmed.publicationYear) : null;
         }
         if (trimmed.language !== original.language) patch.language = trimmed.language || null;
-        if (!USE_MOCKS && trimmed.price !== original.price) patch.price = trimmed.price ? Number(trimmed.price) : null;
+        if (trimmed.price !== original.price) patch.price = trimmed.price ? Number(trimmed.price) : null;
         if (!file && trimmed.coverImageUrl !== original.coverImageUrl) {
           patch.coverImageUrl = trimmed.coverImageUrl || null;
         }
-        if (!USE_MOCKS && file) patch.coverImage = file;
+        if (file) patch.coverImage = file;
         if (Object.keys(patch).length) await booksService.updateBook(book.id, patch);
       }
       toast.success(book ? "Book updated." : "Book added.");
@@ -275,37 +267,22 @@ export default function BookForm({
         <InputField label="Title" required maxLength={300} {...text("title")} />
         <div className="form-row">
           <InputField label="ISBN" maxLength={20} hint={!book ? "Leave empty to auto-generate." : undefined} {...text("isbn")} />
-          {!USE_MOCKS && <InputField label="Price" type="number" min="0" step="0.01" {...text("price")} />}
+          <InputField label="Price" type="number" min="0" step="0.01" {...text("price")} />
         </div>
-        {!USE_MOCKS ? (
-          <SelectField
-            label="Author"
-            required
-            value={authorId}
-            error={errors.author}
-            disabled={authorsLoading || authors.length === 0}
-            onChange={(event) => {
-              setAuthorId(event.target.value);
-              setErrors((current) => ({ ...current, author: "" }));
-            }}
-          >
-            <option value="">{authorsLoading ? "Loading authors…" : "Choose an author"}</option>
-            {authors.map((author) => <option key={author.id} value={author.id}>{author.name}</option>)}
-          </SelectField>
-        ) : (
-          <fieldset>
-            <legend className="label">Authors * <span className="subtle">(in selected order)</span></legend>
-            <div className="book-author-list">
-              {authors.map((author) => (
-                <label key={author.id} className="check">
-                  <input type="checkbox" checked={authorIds.includes(author.id)} onChange={() => toggleAuthor(author.id)} />
-                  <span>{author.name}{authorIds.includes(author.id) && <span className="subtle"> · #{authorIds.indexOf(author.id) + 1}</span>}</span>
-                </label>
-              ))}
-            </div>
-            {errors.author && <span className="error">{errors.author}</span>}
-          </fieldset>
-        )}
+        <SelectField
+          label="Author"
+          required
+          value={authorId}
+          error={errors.author}
+          disabled={authorsLoading || authors.length === 0}
+          onChange={(event) => {
+            setAuthorId(event.target.value);
+            setErrors((current) => ({ ...current, author: "" }));
+          }}
+        >
+          <option value="">{authorsLoading ? "Loading authors…" : "Choose an author"}</option>
+          {authors.map((author) => <option key={author.id} value={author.id}>{author.name}</option>)}
+        </SelectField>
         {authorsError && (
           <Alert kind="error">
             {authorsError} {onRetryAuthors && <button type="button" className="link-btn" onClick={onRetryAuthors}>Retry</button>}
@@ -333,7 +310,7 @@ export default function BookForm({
           <InputField label="Language" {...text("language")} />
         </div>
         <TextareaField label="Description" value={v.description} error={errors.description} onChange={(event) => setV((current) => ({ ...current, description: event.target.value }))} />
-        {!book && !USE_MOCKS && (
+        {!book && (
           <InputField
             label="Initial copies"
             type="number"
@@ -355,14 +332,12 @@ export default function BookForm({
                 setV((current) => ({ ...current, coverImageUrl: event.target.value }));
               }}
             />
-            {!USE_MOCKS && (
-              <label className="field">
-                <span className="label">Or upload a cover</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} disabled={busy} />
-                <span className="hint">JPEG, PNG, or WebP · maximum 5 MB</span>
-                {(errors.coverImage || fileError) && <span className="error" role="alert">{errors.coverImage || fileError}</span>}
-              </label>
-            )}
+            <label className="field">
+              <span className="label">Or upload a cover</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} disabled={busy} />
+              <span className="hint">JPEG, PNG, or WebP · maximum 5 MB</span>
+              {(errors.coverImage || fileError) && <span className="error" role="alert">{errors.coverImage || fileError}</span>}
+            </label>
             {(file || v.coverImageUrl) && (
               <Button
                 type="button"

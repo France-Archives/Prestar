@@ -54,7 +54,6 @@ describe("SignupForm confirmation", () => {
     const user = userEvent.setup();
     vi.mocked(authService.register).mockResolvedValue({
       email: "mina@wmsu.edu.ph",
-      mockVerificationCode: undefined,
     });
     render(<MemoryRouter><SignupForm /></MemoryRouter>);
 

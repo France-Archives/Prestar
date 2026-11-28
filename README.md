@@ -12,19 +12,12 @@ npm install
 npm run dev
 ```
 
-The mock database is initialized in browser memory; refreshing the page resets mutations to the seed data. The signed-in mock account is stored in `sessionStorage`.
+The Client connects to the live backend API using `apiClient` (`withCredentials: true`).
 
-All mock accounts use the development-only password `Password123`. The login page lists the available role and student scenarios. Useful synthetic student accounts:
-
-| Scenario | Email |
-| --- | --- |
-| Eligible for a borrowing request; also has active loans | `ana.reyes@university.edu` |
-| Verified; current-term COR pending review | `noah.garcia@university.edu` |
-| Verified; current-term COR rejected, with a reason and resubmission available | `gina.cruz@university.edu` |
-| Verified; no COR on record | `dan.uy@university.edu` |
-| Verified; active loan and an overdue restriction | `carla.diaz@university.edu` |
-
-Administrator and librarian logins are listed on the login page. The librarians have different permissions so that permission-gated views can be tried.
+Configure the environment in `Client/.env`:
+```env
+VITE_API_BASE_URL=http://localhost:3000/api
+```
 
 ---
 

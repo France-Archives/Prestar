@@ -63,7 +63,7 @@ export default function SignupForm() {
         termsAccepted: v.consent,
         privacyPolicyAccepted: v.consent,
       });
-      navigate(ROUTES.verificationPending, { state: { email: res.email, mockCode: res.mockVerificationCode } });
+      navigate(ROUTES.verificationPending, { state: { email: res.email } });
     } catch (err) {
       setFormError(describeError(err));
       throw err;

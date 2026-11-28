@@ -1,5 +1,6 @@
 import type {
   AccountStatus,
+  BookCopyStatus,
   BookToRelease,
   ClaimRequest,
   HandoverAttempt,
@@ -425,9 +426,14 @@ export async function returnLoan(loanId: UUID, req: ReturnRequest): Promise<Retu
     notes: req.notes?.trim() || null,
   })).data);
   const loanRow = backendRow(response.loan);
+  const rawCopyStatus = String(response.copyStatus ?? "AVAILABLE").toUpperCase();
+  const copyStatus: BookCopyStatus = (
+    rawCopyStatus === "AVAILABLE" || rawCopyStatus === "RESERVED" || rawCopyStatus === "ON_LOAN" ||
+    rawCopyStatus === "MAINTENANCE" || rawCopyStatus === "LOST" || rawCopyStatus === "WITHDRAWN"
+  ) ? rawCopyStatus : "AVAILABLE";
   return {
     loan: mapStaffLoan(loanRow),
-    copyStatus: String(response.copyStatus ?? "AVAILABLE"),
+    copyStatus,
     offeredToReservationId: response.offeredToReservationId ? String(response.offeredToReservationId) : null,
   };
 }

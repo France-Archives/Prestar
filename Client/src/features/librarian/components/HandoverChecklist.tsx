@@ -7,9 +7,8 @@ import { CheckboxField } from "@/components/forms/FormField";
 import { useToast } from "@/hooks/useToast";
 import * as librarianService from "@/services/librarianService";
 import type { BookToRelease, PenaltyCheck } from "@/types";
-import { USE_MOCKS } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
-import ActionReasonDialog, { HOLD_REASONS, REJECT_REASONS } from "./ActionReasonDialog";
+import ActionReasonDialog, { REJECT_REASONS } from "./ActionReasonDialog";
 import PenaltySummary from "./PenaltySummary";
 
 interface HandoverChecklistProps {
@@ -18,7 +17,7 @@ interface HandoverChecklistProps {
 }
 
 // Check Penalties -> Confirm Handover. The backend re-checks eligibility inside the handover transaction,
-// and mandatory restrictions cannot be bypassed here. Hold and Reject Handover are separate actions.
+// and mandatory restrictions cannot be bypassed here. Reject Handover releases the copy.
 export default function HandoverChecklist({ item, onChanged }: HandoverChecklistProps) {
   const toast = useToast();
   const [check, setCheck] = useState<PenaltyCheck | null>(null);
@@ -26,7 +25,7 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
   const [copyOk, setCopyOk] = useState(false);
   const [busy, setBusy] = useState<"check" | "claim" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"hold" | "reject" | null>(null);
+  const [dialog, setDialog] = useState<"reject" | null>(null);
   const [confirmClaim, setConfirmClaim] = useState(false);
 
   const runCheck = async () => {
@@ -101,11 +100,6 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
           <Button onClick={() => setConfirmClaim(true)} disabled={!canConfirm || busy !== null}>
             Confirm Handover
           </Button>
-          {USE_MOCKS && item.status === "APPROVED" && (
-            <Button variant="ghost" onClick={() => setDialog("hold")}>
-              Place on Hold
-            </Button>
-          )}
           <Button variant="danger-outline" onClick={() => setDialog("reject")}>
             Reject Handover
           </Button>
@@ -126,26 +120,6 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
           confirmLabel="Confirm handover"
           onClose={() => setConfirmClaim(false)}
           onConfirm={confirm}
-        />
-      )}
-
-      {dialog === "hold" && (
-        <ActionReasonDialog
-          title="Place pickup on hold"
-          intro={`The copy stays assigned to ${item.student.firstName} ${item.student.lastName} while the issue is resolved.`}
-          details={[
-            { label: "Book", value: item.book.title },
-            { label: "Student", value: `${item.student.firstName} ${item.student.lastName}` },
-            { label: "Copy", value: item.copy.barcode },
-          ]}
-          reasons={HOLD_REASONS}
-          confirmLabel="Place on hold"
-          onClose={() => setDialog(null)}
-          onSubmit={async (reasonCode, notes) => {
-            await librarianService.holdHandover(item.requestId, { reasonCode, notes });
-            toast.success("Pickup placed on hold.");
-            onChanged();
-          }}
         />
       )}
       {dialog === "reject" && (

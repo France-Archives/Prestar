@@ -16,7 +16,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/hooks/useAuth";
 import * as finesService from "@/services/finesService";
 import type { StaffFine, StaffPayment } from "@/types";
-import { statusLabel, USE_MOCKS } from "@/utils/constants";
+import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 import { can } from "@/utils/permissions";
 import PaymentForm from "../components/PaymentForm";
@@ -37,7 +37,7 @@ export default function PaymentRecordingPage() {
   const [selectedError, setSelectedError] = useState<string | null>(null);
   const canManage = user ? can(user, "FINE_MANAGE") : false;
   const fines = useAsync(() => finesService.listFinesPage({
-    status: USE_MOCKS ? undefined : "UNPAID",
+    status: "UNPAID",
     search: deferredFineSearch || undefined,
     page: finePage,
     pageSize: PAGE_SIZE,
@@ -49,7 +49,7 @@ export default function PaymentRecordingPage() {
   }), [deferredPaymentSearch, paymentPage]);
   const selected = useAsync(() => fineId ? finesService.getUnpaidFineById(fineId) : Promise.resolve(null), [fineId], Boolean(fineId));
 
-  const outstanding = (fines.data?.data ?? []).filter((fine) => fine.status === "UNPAID" || (USE_MOCKS && fine.status === "PARTIALLY_PAID"));
+  const outstanding = (fines.data?.data ?? []).filter((fine) => fine.status === "UNPAID");
 
   useEffect(() => {
     if (!fineId) {
@@ -121,7 +121,7 @@ export default function PaymentRecordingPage() {
       <div className="stack">
         <section className="card">
           <div className="card__header"><h2>Record payment</h2></div>
-          {!USE_MOCKS && <Alert kind="info">Cash only, full payment. No partial payments are accepted.</Alert>}
+          <Alert kind="info">Cash only, full payment. No partial payments are accepted.</Alert>
           {selected.loading && fineId && <LoadingState rows={1} />}
           {selectedError && <Alert kind="error">{selectedError}</Alert>}
           {target ? (

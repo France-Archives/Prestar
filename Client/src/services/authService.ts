@@ -16,9 +16,6 @@ import type {
 } from "@/types";
 import { apiClient, apiGet, apiPatch, apiPost, apiPut } from "@/services/apiClient";
 import { ApiError, fail, toApiError } from "@/utils/errors";
-import {
-  validateInterestSelection,
-} from "@/utils/validators";
 
 export interface ForgotPasswordResult {
   message?: string;
