@@ -28,16 +28,16 @@ describe("LibrarianManagementPage", () => {
     );
 
     expect(screen.getByText("Create a Librarian account.")).toBeTruthy();
-    expect(screen.getByLabelText("First name")).toBeTruthy();
-    expect(screen.getByLabelText("Confirm password")).toBeTruthy();
+    expect(screen.getByLabelText(/First name/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Confirm password/i)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText(/list is not available yet/i)).toBeNull();
 
-    await user.type(screen.getByLabelText("First name"), "Rae");
-    await user.type(screen.getByLabelText("Last name"), "Santos");
-    await user.type(screen.getByLabelText("Email"), "rae@example.test");
-    await user.type(screen.getByLabelText("Password"), "SecurePass123");
-    await user.type(screen.getByLabelText("Confirm password"), "SecurePass123");
+    await user.type(screen.getByLabelText(/First name/i), "Rae");
+    await user.type(screen.getByLabelText(/Last name/i), "Santos");
+    await user.type(screen.getByLabelText(/Email/i), "rae@example.test");
+    await user.type(screen.getByLabelText(/^Password\s*\*?$/i), "SecurePass123");
+    await user.type(screen.getByLabelText(/Confirm password/i), "SecurePass123");
     fireEvent.submit(screen.getByRole("button", { name: "Create Librarian" }).closest("form")!);
 
     await waitFor(() => expect(createLibrarian).toHaveBeenCalledOnce());
@@ -49,7 +49,7 @@ describe("LibrarianManagementPage", () => {
       password: "SecurePass123",
     }));
     expect(success).toHaveBeenCalledWith("Librarian account created successfully.");
-    expect(screen.getByLabelText("First name")).toHaveProperty("value", "");
+    expect(screen.getByLabelText(/First name/i)).toHaveProperty("value", "");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("heading", { name: "Librarians" })).toBeTruthy();
   });
