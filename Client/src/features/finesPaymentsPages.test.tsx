@@ -99,7 +99,7 @@ describe("separated fines and payments pages", () => {
     expect(Array.from(action.options).some((option) => option.value === "PAYMENT_RECORDED")).toBe(true);
   });
 
-  it("renders the terms list without live write actions", async () => {
+  it("renders the terms list with live write actions", async () => {
     mocks.listAcademicTerms.mockResolvedValue([{
       id: "2", name: "Second Semester", startDate: "2026-01-01", endDate: "2026-05-31",
       corDeadline: "2026-01-15", status: "ACTIVE",
@@ -107,8 +107,7 @@ describe("separated fines and payments pages", () => {
     render(<MemoryRouter><AcademicTermsPage /></MemoryRouter>);
 
     expect(await screen.findByText("Second Semester")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(/read-only/i)).toBeTruthy());
-    expect(screen.queryByRole("button", { name: "Add term" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add term" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
   });
 });

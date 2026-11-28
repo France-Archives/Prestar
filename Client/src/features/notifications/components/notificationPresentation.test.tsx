@@ -68,7 +68,7 @@ describe("notification presentation and destinations", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Pick up details" }));
+    fireEvent.click(screen.getByRole("link", { name: "View" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/app/requests"));
     expect(onRead).toHaveBeenCalledWith("n-1");
   });

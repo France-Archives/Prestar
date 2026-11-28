@@ -40,7 +40,7 @@ describe("dashboard recommended books", () => {
   it("renders the empty state and edit-interests link for an empty list", () => {
     renderRecommendations([]);
     expect(screen.getByText("No books match your interests yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Edit interests" }).getAttribute("href")).toBe("/app/interests");
+    expect(screen.getByRole("link", { name: "Edit interests" }).getAttribute("href")).toBe("/app/profile");
   });
 
   it("loads the recommendations endpoint when the dashboard value is null", async () => {
