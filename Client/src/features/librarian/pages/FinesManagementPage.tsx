@@ -41,6 +41,7 @@ export default function FinesManagementPage() {
     [status, debouncedSearch, page],
   );
   const canManage = user ? can(user, "FINE_MANAGE") : false;
+  const canWaive = user ? can(user, "FINE_WAIVE") : false;
   const rows = list.data?.data ?? [];
   const meta = list.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
@@ -58,7 +59,7 @@ export default function FinesManagementPage() {
       render: (fine) => fine.status === "UNPAID"
         ? <div className="row-actions">
             {canManage && <Link className="btn btn-ghost btn-sm" to={`${user?.role === "ADMIN" ? ROUTES.admin.payments : ROUTES.staff.payments}?fineId=${encodeURIComponent(fine.id)}`}>Record payment</Link>}
-            {canManage && <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "waive", fine })}>Waive</Button>}
+            {canWaive && <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "waive", fine })}>Waive</Button>}
           </div>
         : null,
     },

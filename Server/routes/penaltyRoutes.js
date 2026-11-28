@@ -25,8 +25,8 @@ router.get("/", staffOnly, getFinesHandler);
 // Librarian records and approves cash payment in full with receipt number
 router.post("/:id/payments", staffOnly, recordPaymentHandler);
 
-// Admin/Librarian waives penalty
-router.post("/:id/waive", staffOnly, waiveFineHandler);
+// Admin waives penalty (Admin only)
+router.post("/:id/waive", requireRole(["Admin"]), waiveFineHandler);
 
 // Student gets their own penalties
 router.get("/my", getMyFinesHandler);

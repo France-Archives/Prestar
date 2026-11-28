@@ -3424,7 +3424,7 @@ Waive an unpaid penalty with an audited reason. Only unpaid penalties can be wai
 | Property | Value |
 |---|---|
 | **Auth required** | Yes |
-| **Role** | `Admin`, `Librarian` |
+| **Role** | Admin only |
 
 **URL parameters**
 | Param | Type | Description |
@@ -3448,6 +3448,8 @@ Waive an unpaid penalty with an audited reason. Only unpaid penalties can be wai
 
 | Status | Condition | Code |
 |---|---|---|
+| `401` | Not authenticated | `UNAUTHENTICATED` |
+| `403` | Not an Admin | `FORBIDDEN` |
 | `404` | Penalty not found | `NOT_FOUND` |
 | `409` | Penalty already `Paid` or `Waived` | `INVALID_STATE` |
 | `422` | Missing or empty reason | `VALIDATION_ERROR` |
