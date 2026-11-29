@@ -64,7 +64,7 @@ export default function StudentVerificationPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Account" title="Registration (COR)" description="A COR is submitted once per academic term and reviewed by authorized staff." leading={<BackButton fallback={ROUTES.student.dashboard} />} actions={canUpload ? <Link to={ROUTES.student.uploadCor} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Upload COR</Link> : undefined} />
+      <PageHero eyebrow="Account" title="Registration (COR)" description="A COR is submitted once per academic term and reviewed by authorized staff." compact actions={canUpload ? <Link to={ROUTES.student.uploadCor} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Upload COR</Link> : undefined} />
       <div className="stack">
         <Alert kind="info">An expired or unapproved COR blocks only new borrowing, reservations and renewals. Your existing loans and due dates are not changed.</Alert>
         {summary.loading ? <LoadingState rows={2} /> : summary.error || !summary.data ? <ErrorState message={summary.error ?? ""} onRetry={() => void summary.reload()} /> : <CORStatusCard cor={summary.data} />}

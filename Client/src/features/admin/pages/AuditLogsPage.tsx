@@ -46,7 +46,7 @@ export default function AuditLogsPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Administration" title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact />
+      <PageHero eyebrow="Administration" title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." compact />
       <Alert kind="info">Entries are read from the backend audit log. They cannot be edited or deleted here.</Alert>
       <div className="toolbar" style={{ alignItems: "flex-end" }}>
         <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder="Search summary, actor or action…" />

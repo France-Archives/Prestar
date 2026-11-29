@@ -83,7 +83,7 @@ export default function NameListManager({ title, description, noun, items, loadi
   return (
     <div className={hideHero ? "panel-content" : "page"} style={{ maxWidth: 820 }}>
       {!hideHero && (
-        <PageHero eyebrow="Catalog" title={title} description={description} leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact actions={<Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
+        <PageHero eyebrow="Catalog" title={title} description={description} compact actions={<Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
       )}
       {hideHero && (
         <div className="toolbar" style={{ marginTop: 0 }}>

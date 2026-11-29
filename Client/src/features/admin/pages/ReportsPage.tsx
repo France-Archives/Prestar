@@ -7,7 +7,6 @@ import Money from "@/components/data-display/Money";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import Pagination from "@/components/data-display/Pagination";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
@@ -344,12 +343,11 @@ export default function ReportsPage() {
   const searchPlaceholder = tab === "fines" ? "Search student or fine type" : "Search student or book";
 
   return (
-    <div className="page admin-dashboard admin-reports">
+    <div className="page admin-reports">
       <PageHero
         eyebrow="Admin"
         title="Reports"
         description={titleDescription}
-        leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         compact
       />
       <ReportsFilters

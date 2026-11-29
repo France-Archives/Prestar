@@ -11,6 +11,7 @@ import { TIME_ZONE } from "@/utils/constants";
 import * as booksService from "@/services/booksService";
 import * as reportsService from "@/services/reportsService";
 import BookGrid from "@/features/books/components/BookGrid";
+import PageHero from "@/components/layout/PageHero";
 import DueDateAlert from "../components/DueDateAlert";
 import RecommendedBooks from "../components/RecommendedBooks";
 
@@ -65,14 +66,13 @@ export default function StudentDashboardPage() {
   const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} loans</span>]));
   return (
     <div className="page">
-         <header className="dash-hello">
-        <div className="dash-hello__text">
-          <span className="eyebrow">Student library</span>
-          <h1>{greeting()}, {firstName}.</h1>
-          <p className="subtle">Find your next book to borrow.</p>
-          <Link to={S.books} className="btn btn-primary btn-sm dash-hello__cta">Browse the catalog</Link>
-        </div>
-      </header>
+      <PageHero
+        isDashboard
+        eyebrow="Student library"
+        title={`${greeting()}, ${firstName}.`}
+        description="Find your next book to borrow."
+        actions={<Link to={S.books} className="btn btn-primary btn-sm dash-hello__cta">Browse the catalog</Link>}
+      />
 
       <div className="dash-notices">
         {d.accountStatus === "SUSPENDED" && <Alert kind="warn">Your account is suspended. You can browse and see your history, but you cannot start new borrowing.</Alert>}

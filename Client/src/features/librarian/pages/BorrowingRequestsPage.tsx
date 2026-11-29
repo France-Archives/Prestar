@@ -118,7 +118,7 @@ export function BorrowingRequestsPanel() {
 export default function BorrowingRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <PageHero eyebrow="Circulation" title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
       <BorrowingRequestsPanel />
     </div>
   );

@@ -144,7 +144,6 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
           eyebrow="Catalog"
           title="Books"
           description="Search and browse the catalog. Titles with active loans, requests, or reservations cannot be archived."
-          leading={<BackButton fallback={ROUTES.staff.dashboard} />}
           compact
           actions={canManage ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
         />

@@ -40,7 +40,6 @@ export default function StaffFinesHubPage() {
         eyebrow="Fines"
         title="Fines and payments"
         description="Track outstanding penalties and record cash payments at the library desk."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
         compact
       />
 

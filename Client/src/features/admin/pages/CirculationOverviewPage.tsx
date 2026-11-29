@@ -28,7 +28,7 @@ export default function CirculationOverviewPage() {
   const dash = useAsync(() => reportsService.getStaffDashboard(), []);
   return (
     <div className="page">
-      <PageHero eyebrow="Administration" title="Circulation overview" description="Everything a Librarian can do, available to Admin." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact />
+      <PageHero eyebrow="Administration" title="Circulation overview" description="Everything a Librarian can do, available to Admin." compact />
       <div className="stack">
         {dash.loading && !dash.data ? <LoadingState rows={2} /> : dash.error || !dash.data ? <ErrorState message={dash.error ?? ""} onRetry={() => void dash.reload()} /> : (
           <>

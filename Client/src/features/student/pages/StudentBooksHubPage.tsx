@@ -44,7 +44,7 @@ export default function StudentBooksHubPage() {
         eyebrow="Student"
         title="My books"
         description="Returns are confirmed by library staff at the desk. Bring the book to the library."
-        leading={<BackButton fallback={ROUTES.student.dashboard} />}
+        compact
       />
 
       <Tabs<StudentBookTab>

@@ -38,7 +38,6 @@ export default function UserManagementPage() {
         eyebrow="People"
         title="Users"
         description="Students, Librarians and Admins. Suspending an account blocks new borrowing but never changes existing loans or due dates."
-        leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         compact
       />
       <div className="toolbar" style={{ marginTop: 0 }}>

@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react";
 import logoSrc from "@/assets/images/prestar-logo.png";
 import { ROUTES, homePathFor } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 export default function PublicNavbar() {
   const { user, status } = useAuth();
@@ -51,8 +52,9 @@ export default function PublicNavbar() {
 
   // Lock body scroll when menu open
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    if (!menuOpen) return;
+    const releaseLock = acquireScrollLock();
+    return () => { releaseLock(); };
   }, [menuOpen]);
 
   const link = ({ isActive }: { isActive: boolean }) =>

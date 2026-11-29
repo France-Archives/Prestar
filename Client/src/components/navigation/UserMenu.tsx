@@ -7,6 +7,7 @@ import StatusBadge from "@/components/data-display/StatusBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
+import { acquireScrollLock } from "@/utils/scrollLock";
 import "@/styles/profile.css";
 
 /** Top-right profile icon. Opens a right-side drawer with the account info. Sign out lives in the sidebar. */
@@ -20,12 +21,11 @@ export default function UserMenu() {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseLock = acquireScrollLock();
     closeBtn.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      releaseLock();
     };
   }, [open]);
 

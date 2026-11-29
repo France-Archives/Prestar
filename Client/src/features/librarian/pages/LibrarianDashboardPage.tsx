@@ -1,7 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { ClipboardCheck, PackageCheck } from "lucide-react";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import OperationalCountCards from "@/features/dashboard/OperationalCountCards";
 import { DashboardLiveStatus } from "@/features/dashboard/DashboardVisuals";
 import { ROUTES } from "@/app/routeConfig";
@@ -16,10 +15,10 @@ export default function LibrarianDashboardPage() {
   return (
     <div className="page librarian-dashboard-page">
       <PageHero
+        isDashboard
         eyebrow={adminView ? "Admin · circulation" : "Librarian"}
         title="Circulation dashboard"
         description="Current circulation activity across the library."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
         actions={
           <div className="dashboard-actions">
             <Link to={`${ROUTES.staff.requests}?tab=release`}><PackageCheck size={15} aria-hidden="true" /> Books to release</Link>

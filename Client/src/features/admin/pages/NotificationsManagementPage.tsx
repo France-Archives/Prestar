@@ -73,7 +73,7 @@ export default function NotificationsManagementPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="System" title="Notifications management" description="Review notifications and send a general in-app notice." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact />
+      <PageHero eyebrow="System" title="Notifications management" description="Review notifications and send a general in-app notice." compact />
       <div className="stack">
         <Card title="Send a notice" note="Appears in the recipients' notification bell. No email is sent.">
           <div className="stack">

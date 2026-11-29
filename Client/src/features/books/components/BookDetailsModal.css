@@ -889,7 +889,7 @@
 }
 
 .book-details-page > .page-hero .page-hero__description {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .book-details-page .bk-detail--page {

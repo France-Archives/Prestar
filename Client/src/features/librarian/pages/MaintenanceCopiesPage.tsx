@@ -57,7 +57,7 @@ export function MaintenanceCopiesPanel() {
 export default function MaintenanceCopiesPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Catalog" title="Maintenance copies" description="Damaged, lost and withdrawn copies. A copy returns to circulation only when you set it back to Available." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <PageHero eyebrow="Catalog" title="Maintenance copies" description="Damaged, lost and withdrawn copies. A copy returns to circulation only when you set it back to Available." compact />
       <MaintenanceCopiesPanel />
     </div>
   );

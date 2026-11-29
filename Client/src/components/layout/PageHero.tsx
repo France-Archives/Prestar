@@ -1,34 +1,45 @@
 import type { ReactNode } from "react";
+import BackButton from "@/components/navigation/BackButton";
 import "./PageHero.css";
 
 interface PageHeroProps {
   eyebrow?: string;
   title: string;
   description?: string;
-  meta?: string;
+  subtitle?: string;
+  meta?: ReactNode;
   leading?: ReactNode;
+  backTo?: string;
   actions?: ReactNode;
   children?: ReactNode;
   compact?: boolean;
+  isDashboard?: boolean;
 }
 
 export default function PageHero({
   eyebrow = "Student",
   title,
   description,
+  subtitle,
   meta,
   leading,
+  backTo,
   actions,
   children,
   compact = false,
+  isDashboard = false,
 }: PageHeroProps) {
-  const descriptionParts = description?.split(/(\*\*[^*]+\*\*)/g);
+  const desc = description ?? subtitle;
+  const descriptionParts = desc?.split(/(\*\*[^*]+\*\*)/g);
+  const back = leading ?? (backTo ? <BackButton fallback={backTo} /> : null);
+
+  const heroVariantClass = isDashboard ? "page-hero--dashboard" : "page-hero--compact";
 
   return (
-    <header className={`page-hero${compact ? " page-hero--compact" : ""}`}>
+    <header className={`page-hero ${heroVariantClass}`}>
       <div className="page-hero__copy">
         <div className="page-hero__meta">
-          {leading}
+          {back}
           <span className="page-hero__eyebrow">{eyebrow}</span>
         </div>
         <h1 className="page-hero__title">{title}</h1>
@@ -41,14 +52,14 @@ export default function PageHero({
             )}
           </p>
         )}
+        {(meta || actions) && (
+          <div className="page-hero__actions">
+            {meta && <span className="page-hero__chip">{meta}</span>}
+            {actions}
+          </div>
+        )}
         {children && <div className="page-hero__children">{children}</div>}
       </div>
-      {(meta || actions) && (
-        <div className="page-hero__actions">
-          {meta && <span className="page-hero__chip">{meta}</span>}
-          {actions}
-        </div>
-      )}
     </header>
   );
 }

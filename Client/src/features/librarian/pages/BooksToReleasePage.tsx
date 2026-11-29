@@ -36,7 +36,7 @@ export function BooksToReleasePanel() {
 export default function BooksToReleasePage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Books to Release" description="Approved borrowing requests and reservation offers are released here. Verify the student and copy; a loan starts only when you confirm handover." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <PageHero eyebrow="Circulation" title="Books to Release" description="Approved borrowing requests and reservation offers are released here. Verify the student and copy; a loan starts only when you confirm handover." compact />
       <BooksToReleasePanel />
     </div>
   );

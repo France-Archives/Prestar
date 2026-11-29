@@ -107,7 +107,7 @@ export default function BookCatalogPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Library" title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Library" title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." compact />
       <BookFilters values={{ search, ...filters }} categories={categories.data ?? []} onChange={change} />
       <div ref={catalogRef} style={{ marginTop: 14 }}>
         {books.loading ? (

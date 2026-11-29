@@ -4,7 +4,6 @@ import { PackageCheck, ScrollText, FileCheck, Undo2, UserCog } from "lucide-reac
 import LoadingState from "@/components/feedback/LoadingState";
 import ErrorState from "@/components/feedback/ErrorState";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as reportsService from "@/services/reportsService";
@@ -28,10 +27,10 @@ export default function AdminDashboardPage() {
     return (
       <div className="page admin-dashboard">
         <PageHero
+          isDashboard
           eyebrow="Admin"
           title="Dashboard"
           description="Live circulation counts and administration shortcuts."
-          leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         />
         <LoadingState rows={5} />
       </div>
@@ -42,10 +41,10 @@ export default function AdminDashboardPage() {
     return (
       <div className="page admin-dashboard">
         <PageHero
+          isDashboard
           eyebrow="Admin"
           title="Dashboard"
           description="Live circulation counts and administration shortcuts."
-          leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         />
         <ErrorState message={dash.error ?? "Could not load the dashboard."} onRetry={() => void dash.reload()} />
       </div>
@@ -58,10 +57,10 @@ export default function AdminDashboardPage() {
   return (
     <div className="page admin-dashboard">
       <PageHero
+        isDashboard
         eyebrow="Admin"
         title="Dashboard"
         description="Live circulation counts and administration shortcuts."
-        leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         actions={<div className="dashboard-actions">{QUICK.slice(0, 2).map(({ label, to }) => <Link key={to} to={to}>{label}</Link>)}<DashboardLiveStatus /></div>}
       />
       <div className="dashboard-layout">

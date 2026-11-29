@@ -42,7 +42,6 @@ export default function StaffBooksHubPage() {
         eyebrow="Catalog"
         title="Books"
         description="Manage the book catalog, categories, authors, shelf locations, and maintenance copies."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
         compact
       />
 

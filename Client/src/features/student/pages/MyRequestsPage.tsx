@@ -74,7 +74,7 @@ export function MyRequestsPanel() {
 export default function MyRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Student" title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." compact />
       <MyRequestsPanel />
     </div>
   );

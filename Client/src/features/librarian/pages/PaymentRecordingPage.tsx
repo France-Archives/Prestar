@@ -173,7 +173,6 @@ export default function PaymentRecordingPage() {
         eyebrow="Payments"
         title="Payment recording"
         description="Record full cash payments received at the library and review the receipt history."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
         compact
       />
       <PaymentRecordingPanel />

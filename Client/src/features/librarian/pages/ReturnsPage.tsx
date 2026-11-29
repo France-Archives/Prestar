@@ -155,7 +155,7 @@ export function ReturnsPanel() {
 export default function ReturnsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <PageHero eyebrow="Circulation" title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." compact />
       <ReturnsPanel />
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface ModalProps {
   title: string;
@@ -84,11 +85,10 @@ export default function Modal({
       }
     };
     document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
+      releaseScrollLock();
       previousFocusRef.current?.focus();
     };
   }, [initialFocus]);

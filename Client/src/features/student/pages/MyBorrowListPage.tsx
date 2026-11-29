@@ -96,7 +96,7 @@ export default function MyBorrowListPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My Borrow List" description="Review each title, quantity, and duration before submitting. Each title is processed independently." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Student" title="My Borrow List" description="Review each title, quantity, and duration before submitting. Each title is processed independently." compact />
 
       {results && (
         <section className="stack" aria-live="polite">

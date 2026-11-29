@@ -3,16 +3,6 @@
   gap: var(--dashboard-space-4);
 }
 
-.page:has(.dashboard-layout) > .page-hero {
-  --color-forest: var(--color-reading-forest);
-  --color-forest-deep: var(--color-reading-forest);
-  --color-green: var(--color-reading-green);
-  --color-amber: var(--color-reading-amber);
-  --color-teal: var(--color-reading-teal);
-  --color-brick: var(--color-reading-brick);
-  background-color: var(--color-reading-forest);
-}
-
 .dashboard-kpi-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1423,52 +1413,7 @@
   animation: dashboard-live-pulse 1.8s ease-out infinite;
 }
 
-.admin-dashboard > .page-hero {
-  background-color: var(--color-reading-forest);
-  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-reading-cream) 96%, transparent), color-mix(in srgb, var(--color-reading-cream) 78%, transparent) 43%, color-mix(in srgb, var(--color-reading-cream) 12%, transparent));
-}
 
-.admin-dashboard > .page-hero::before {
-  position: absolute;
-  z-index: -2;
-  inset: -5%;
-  background-image: url("/images/greeting-bg.jpg");
-  background-position: center right;
-  background-size: cover;
-  content: "";
-  animation: dashboard-hero-drift 24s ease-in-out infinite alternate;
-}
-
-.admin-dashboard > .page-hero::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--color-reading-cream) 96%, transparent), color-mix(in srgb, var(--color-reading-cream) 78%, transparent) 43%, color-mix(in srgb, var(--color-reading-cream) 12%, transparent));
-  content: "";
-}
-
-.admin-dashboard > .page-hero > *,
-.librarian-dashboard-page > .page-hero > * {
-  position: relative;
-  z-index: 1;
-}
-
-.admin-dashboard .page-hero .dashboard-actions a,
-.librarian-dashboard-page .page-hero .dashboard-actions a {
-  border-color: color-mix(in srgb, var(--color-reading-forest) 20%, transparent);
-  background: color-mix(in srgb, var(--color-paper) 86%, transparent);
-  box-shadow: var(--shadow-glass);
-  color: var(--color-reading-forest);
-  backdrop-filter: blur(10px);
-  transition: transform 180ms var(--ease-out-expo), opacity 180ms var(--ease-out-expo);
-}
-
-.admin-dashboard .page-hero .dashboard-actions a:hover,
-.librarian-dashboard-page .page-hero .dashboard-actions a:hover {
-  transform: translateY(-2px);
-  background: color-mix(in srgb, var(--color-paper) 94%, transparent);
-  color: var(--color-reading-forest);
-}
 
 .admin-dashboard .dashboard-layout {
   width: min(100%, 1280px);
@@ -2293,7 +2238,6 @@
 @media (prefers-reduced-motion: reduce) {
   .dashboard-reveal { opacity: 1; transform: none; }
   .dashboard-live-status i,
-  .admin-dashboard > .page-hero::before,
   .admin-dashboard .admin-kpi__spark i,
   .admin-dashboard .admin-kpi__mini-ring circle + circle,
   .admin-dashboard .admin-dashboard-donut .dashboard-donut__segment,

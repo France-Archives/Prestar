@@ -13,7 +13,7 @@ export default function LibrarianManagementPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="People" title="Librarians" description="Create a Librarian account." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact />
+      <PageHero eyebrow="People" title="Librarians" description="Create a Librarian account." compact />
       <Card>
         <StaffAccountForm
           role="Librarian"

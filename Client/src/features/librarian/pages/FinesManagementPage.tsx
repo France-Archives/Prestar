@@ -128,7 +128,6 @@ export default function FinesManagementPage() {
         eyebrow="Fines"
         title="Fines"
         description="Review assessed fines and waive eligible unpaid balances."
-        leading={<BackButton fallback={user?.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard} />}
         compact
       />
       <FinesManagementPanel />

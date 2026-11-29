@@ -36,7 +36,6 @@ export default function StaffCirculationHubPage() {
         eyebrow="Circulation"
         title="Loans and returns"
         description="Confirm returns, record copy condition, review renewals and manage the waitlist."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
         compact
       />
 

@@ -29,7 +29,7 @@ export default function StudentProfilePage() {
 
   return (
     <div className="page profile-page">
-      <PageHero eyebrow="Account" title="My profile" leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Account" title="My profile" compact />
       <div className="profile-content">
         <div className="profile-overview">
           <section className="profile-identity" aria-label="Account identity">

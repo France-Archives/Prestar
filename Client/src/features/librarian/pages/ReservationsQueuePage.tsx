@@ -49,7 +49,7 @@ export function ReservationsQueuePanel() {
 export default function ReservationsQueuePage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Reservations queue" description="First-in, first-out by reservation time. An offered copy is held for 3 days, then passed to the next eligible student." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+      <PageHero eyebrow="Circulation" title="Reservations queue" description="First-in, first-out by reservation time. An offered copy is held for 3 days, then passed to the next eligible student." compact />
       <ReservationsQueuePanel />
     </div>
   );

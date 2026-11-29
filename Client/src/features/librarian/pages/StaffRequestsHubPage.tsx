@@ -30,7 +30,6 @@ export default function StaffRequestsHubPage() {
         eyebrow="Circulation"
         title="Requests"
         description="Manage borrowing requests and prepare approved copies for pickup."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
         compact
       />
 

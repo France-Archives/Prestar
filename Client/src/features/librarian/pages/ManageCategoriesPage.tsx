@@ -49,7 +49,6 @@ export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: 
           eyebrow="Catalog"
           title="Categories"
           description="Book categories shown in the catalog filters."
-          leading={<BackButton fallback={ROUTES.staff.dashboard} />}
           compact
           actions={canManage ? <Button onClick={() => setAddingCategory(true)}>Add category</Button> : undefined}
         />
