@@ -27,6 +27,7 @@ interface ConfirmDialogProps {
   loading?: boolean;
   onConfirm: (reason: string) => Promise<void> | void;
   onClose: () => void;
+  className?: string;
 }
 
 export default function ConfirmDialog({
@@ -43,6 +44,7 @@ export default function ConfirmDialog({
   loading = false,
   onConfirm,
   onClose,
+  className = "",
 }: ConfirmDialogProps) {
   const messageId = useId();
   const [reason, setReason] = useState("");
@@ -77,7 +79,7 @@ export default function ConfirmDialog({
     <Modal
       title={title}
       onClose={busy || loading ? () => undefined : onClose}
-      className="confirm-dialog"
+      className={`confirm-dialog ${className}`.trim()}
       role={destructive ? "alertdialog" : "dialog"}
       descriptionId={message ? messageId : undefined}
       initialFocus={destructive ? "cancel" : "confirm"}
