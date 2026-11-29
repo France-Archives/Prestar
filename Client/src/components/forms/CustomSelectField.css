@@ -1,0 +1,212 @@
+/* =========================================================
+   Custom WAI-ARIA Combobox / SelectField
+   ========================================================= */
+
+.combobox-field {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  position: relative;
+}
+
+.combobox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  margin-bottom: 6px;
+  user-select: none;
+}
+
+.combobox-label__icon {
+  color: var(--color-forest);
+  flex-shrink: 0;
+}
+
+.combobox-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-fast, 150ms), box-shadow var(--dur-fast, 150ms), background var(--dur-fast, 150ms);
+}
+
+.combobox-trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-forest) 40%, var(--color-line));
+  background: color-mix(in srgb, var(--color-forest) 3%, var(--color-cream));
+}
+
+.combobox-trigger:focus-visible,
+.combobox-trigger.is-open {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 1px;
+  border-color: var(--color-forest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-forest) 18%, transparent);
+}
+
+.combobox-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.combobox-trigger__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.combobox-trigger__icon {
+  color: var(--color-forest);
+  flex-shrink: 0;
+}
+
+.combobox-trigger__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combobox-trigger__chevron {
+  color: var(--color-muted);
+  flex-shrink: 0;
+  transition: transform 140ms ease;
+}
+
+.combobox-trigger[aria-expanded="true"] .combobox-trigger__chevron {
+  transform: rotate(180deg);
+}
+
+/* ---------------------------------------------------------
+   Menu portal (document.body)
+   --------------------------------------------------------- */
+.combobox-menu {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: var(--color-paper, #fdfcf7);
+  box-shadow: 0 10px 28px -4px rgba(7, 53, 44, 0.22);
+  padding: 6px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  animation: combobox-menu-enter 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes combobox-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.combobox-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  user-select: none;
+  transition: background var(--dur-fast, 120ms), color var(--dur-fast, 120ms);
+}
+
+.combobox-option__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.combobox-option__icon {
+  color: var(--color-forest);
+  flex-shrink: 0;
+  transition: color var(--dur-fast, 120ms);
+}
+
+.combobox-option.is-active:not(.is-selected) {
+  background: color-mix(in srgb, var(--color-forest) 10%, var(--color-paper, #fdfcf7));
+  color: var(--color-forest);
+}
+
+.combobox-option.is-active:not(.is-selected) .combobox-option__icon {
+  color: var(--color-forest);
+}
+
+.combobox-option.is-selected {
+  background: var(--color-forest, #07352c);
+  color: #ffffff;
+}
+
+.combobox-option.is-selected .combobox-option__icon {
+  color: #ffffff;
+}
+
+.combobox-option.is-selected.is-active {
+  background: color-mix(in srgb, var(--color-forest) 92%, #ffffff);
+  color: #ffffff;
+}
+
+.combobox-option__check {
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------
+   Mobile & Responsive (< 640px)
+   --------------------------------------------------------- */
+@media (max-width: 639px) {
+  .combobox-option {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---------------------------------------------------------
+   Reduced Motion
+   --------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .combobox-menu {
+    animation: none !important;
+  }
+  .combobox-trigger__chevron {
+    transition: none !important;
+  }
+  .combobox-option {
+    transition: none !important;
+  }
+}

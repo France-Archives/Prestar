@@ -152,7 +152,7 @@ export default function MyBorrowListPage() {
                     error={!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > LIMITS.MAX_ACTIVE_SAME_TITLE ? `Enter 1 to ${LIMITS.MAX_ACTIVE_SAME_TITLE} copies.` : null}
                     onChange={(event) => changeQuantity(item.book.id, Number(event.target.value))}
                   />
-                  <SelectField label="Borrowing duration" value={item.requestedDurationDays} onChange={(event) => updateItem(item.book.id, { requestedDurationDays: Number(event.target.value) as typeof item.requestedDurationDays })}>
+                  <SelectField custom label="Borrowing duration" value={item.requestedDurationDays} onChange={(event) => updateItem(item.book.id, { requestedDurationDays: Number(event.target.value) as typeof item.requestedDurationDays })}>
                     {[3, 7, 14, 21, 30, 60].map((days) => <option key={days} value={days}>{days} days</option>)}
                   </SelectField>
                 </div>

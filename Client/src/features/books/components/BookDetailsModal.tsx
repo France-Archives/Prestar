@@ -192,6 +192,7 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
                 <p className="borrow-confirm__author">by <strong>{authors}</strong></p>
               </div>
               <SelectField
+                custom
                 label="Loan duration"
                 value={duration}
                 onChange={(event) => setDuration(Number(event.target.value) as AllowedDurationDays)}
