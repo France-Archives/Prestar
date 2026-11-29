@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion } from "motion/react";
 import { ROUTES } from "@/app/routeConfig";
-import Logo from "@/components/common/Logo";
 import { useScreenEnter } from "@/hooks/useScreenEnter";
 import { animTo, staggerIn, fadeIn } from "@/lib/motion";
 import "../styles/landing.css";
@@ -125,8 +124,8 @@ export default function CTABanner() {
           </h2>
 
           <p className="cta-banner__lead" style={{ opacity: 0, transform: "translateY(14px)" }}>
-            Join thousands of university students and faculty experiencing seamless, queue-free textbook borrowing.
-            Set up your verified campus account in under two minutes.
+            Join university students experiencing seamless textbook borrowing.
+            Set up your verified student account in under two minutes.
           </p>
 
           <div className="cta-banner__actions" style={{ opacity: 0, transform: "translateY(14px)" }}>
@@ -142,40 +141,24 @@ export default function CTABanner() {
                 style={{ padding: "0.95rem 2rem", fontSize: "1.05rem", boxShadow: "0 14px 36px rgba(0,0,0,0.4)" }}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
-                aria-label="Create a student account"
+                aria-label="Create account"
               >
-                <span>Create a student account</span>
+                <span>Create account</span>
                 <ArrowRight size={18} className="hero-btn-primary__arrow" aria-hidden="true" />
               </Link>
             </motion.div>
-            <Link to={ROUTES.login} className="cta-banner__login-link" style={{ color: "var(--color-cream)", opacity: 0.9 }}>
-              Already registered? Sign in →
+            <Link to={ROUTES.contact} className="cta-banner__login-link" style={{ color: "var(--color-cream)", opacity: 0.9 }}>
+              Questions? Contact the library
             </Link>
           </div>
 
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "1.5rem", marginTop: "2rem", fontSize: "0.8rem", color: "rgba(255, 255, 255, 0.75)" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "1.5rem", marginTop: "1.25rem", fontSize: "0.8rem", color: "rgba(255, 255, 255, 0.75)" }}>
             <span>✓ Verified Campus Access</span>
             <span>✓ Free for Enrolled Students</span>
-            <span>✓ 24-Hour Reserve Window</span>
+            <span>✓ 3-Day Pickup Window</span>
           </div>
         </div>
       </div>
-
-      {/* ── Slim footer row ── */}
-      <footer className="slim-footer" aria-label="Site footer">
-        <Link to={ROUTES.home} className="slim-footer__brand" aria-label="PRESTAR home" style={{ textDecoration: "none" }}>
-          <span className="slim-footer__logo-wrap"><Logo height={22} /></span>
-          <span className="slim-footer__tagline">University Library Borrowing & Stacks Portal</span>
-        </Link>
-        <div style={{ fontSize: "0.75rem", color: "var(--color-muted)", opacity: 0.7 }}>
-          © 2026 PRESTAR. All rights reserved.
-        </div>
-        <nav className="slim-footer__links" aria-label="Footer navigation">
-          <Link to={ROUTES.contact} className="slim-footer__link">Contact Desk</Link>
-          <Link to={ROUTES.terms}   className="slim-footer__link">Borrowing Terms</Link>
-          <Link to={ROUTES.privacy} className="slim-footer__link">Privacy Policy</Link>
-        </nav>
-      </footer>
     </div>
   );
 }

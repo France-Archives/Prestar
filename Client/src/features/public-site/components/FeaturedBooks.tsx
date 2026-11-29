@@ -13,13 +13,10 @@ interface FeaturedBook {
   category: string;
   accessionNo: string;
   shelf: string;
-  status: "Available" | "Reserved";
-  copiesAvailable?: number;
-  queueCount?: number;
   tone: string;
 }
 
-// Curated academic titles from PRESTAR collection
+// Sample academic titles from PRESTAR collection (curated preview)
 const FEATURED_BOOKS: FeaturedBook[] = [
   {
     id: "101",
@@ -28,8 +25,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Education",
     accessionNo: "ACC-ED-101",
     shelf: "Shelf-102 • Aisle 3",
-    status: "Available",
-    copiesAvailable: 5,
     tone: "#134a3c",
   },
   {
@@ -39,8 +34,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Computer Science",
     accessionNo: "ACC-CS-002",
     shelf: "Shelf-104 • Aisle 4",
-    status: "Available",
-    copiesAvailable: 2,
     tone: "#0b3d32",
   },
   {
@@ -50,8 +43,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Psychology",
     accessionNo: "ACC-PS-102",
     shelf: "Shelf-108 • Aisle 2",
-    status: "Available",
-    copiesAvailable: 4,
     tone: "#8c6430",
   },
   {
@@ -61,8 +52,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Education",
     accessionNo: "ACC-ED-103",
     shelf: "Shelf-102 • Aisle 3",
-    status: "Reserved",
-    queueCount: 2,
     tone: "#9e2a2b",
   },
   {
@@ -72,8 +61,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Art and Design",
     accessionNo: "ACC-AD-005",
     shelf: "Shelf-110 • Aisle 1",
-    status: "Available",
-    copiesAvailable: 3,
     tone: "#335c67",
   },
   {
@@ -83,8 +70,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Philosophy",
     accessionNo: "ACC-PH-104",
     shelf: "Shelf-103 • Aisle 3",
-    status: "Available",
-    copiesAvailable: 5,
     tone: "#07352c",
   },
   {
@@ -94,8 +79,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Computer Science",
     accessionNo: "ACC-CS-024",
     shelf: "Shelf-104 • Aisle 4",
-    status: "Reserved",
-    queueCount: 3,
     tone: "#b98a4a",
   },
   {
@@ -105,8 +88,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     category: "Software Engineering",
     accessionNo: "ACC-SE-003",
     shelf: "Shelf-104 • Aisle 4",
-    status: "Available",
-    copiesAvailable: 4,
     tone: "#2f6f57",
   },
 ];
@@ -151,11 +132,12 @@ export default function FeaturedBooks() {
       <div className="land-container">
         <div className="shelf-controls">
           <div>
+            <span className="land-eyebrow">Sample Titles • Stacks Preview</span>
             <h2 className="land-title" style={{ marginBottom: "0.4rem" }}>
               Campus <em>Holdings</em> & Stacks
             </h2>
             <p className="land-subtitle" style={{ maxWidth: "48rem" }}>
-              Explore real-time titles across university departments. Verified students can reserve copies online and pick them up directly at the circulation counter.
+              Sample titles from the university library collection. Log in to search live catalog holdings, check real-time availability, and request copies online.
             </p>
           </div>
 
@@ -191,7 +173,7 @@ export default function FeaturedBooks() {
                     style={{
                       fontSize: "0.72rem",
                       fontWeight: 600,
-                      color: book.status === "Available" ? "#9fe0c2" : "#f0c36a",
+                      color: "#9fe0c2",
                       marginTop: 6,
                       display: "flex",
                       alignItems: "center",
@@ -199,9 +181,7 @@ export default function FeaturedBooks() {
                     }}
                   >
                     <span>●</span>
-                    {book.status === "Available"
-                      ? `${book.copiesAvailable} copies available on shelf`
-                      : `In loan • ${book.queueCount} in waitlist`}
+                    Sample stack title • Shelf: {book.shelf}
                   </div>
                 </div>
 
@@ -232,8 +212,8 @@ export default function FeaturedBooks() {
                       <span style={{ fontSize: "0.5rem", fontWeight: 700, letterSpacing: "0.1em", color: "var(--color-amber-soft)" }}>
                         PRESTAR
                       </span>
-                      <span style={{ fontSize: "0.48rem", color: book.status === "Available" ? "#9fe0c2" : "#f0c36a", fontWeight: 600 }}>
-                        {book.status === "Available" ? "ON SHELF" : "WAITLIST"}
+                      <span style={{ fontSize: "0.48rem", color: "var(--color-amber-soft)", fontWeight: 600 }}>
+                        SAMPLE
                       </span>
                     </div>
                   </div>
@@ -272,12 +252,14 @@ export default function FeaturedBooks() {
           <div className="shelf-plank" aria-hidden="true" />
         </div>
 
-        <div style={{ marginTop: "2.5rem", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "1rem" }}>
-          <Link to={ROUTES.login} className="hero-btn-primary" style={{ textDecoration: "none" }}>
-            <span>Log in to browse full catalog</span>
-            <ArrowRight size={18} className="hero-btn-primary__arrow" aria-hidden="true" />
-          </Link>
-          <Link to={ROUTES.contact} className="hero-btn-secondary" style={{ textDecoration: "none" }}>
+        <div style={{ marginTop: "clamp(0.75rem, 1.5vh, 1.25rem)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+          <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--color-muted)" }}>
+            Looking for a specific textbook?{" "}
+            <Link to={ROUTES.login} style={{ color: "var(--color-forest-deep)", fontWeight: 600, textDecoration: "underline" }}>
+              Log in to search the live catalog →
+            </Link>
+          </p>
+          <Link to={ROUTES.contact} style={{ fontSize: "0.85rem", color: "var(--color-muted)", textDecoration: "underline" }}>
             Questions? Contact the library
           </Link>
         </div>

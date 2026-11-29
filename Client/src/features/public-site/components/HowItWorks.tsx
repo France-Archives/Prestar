@@ -13,11 +13,10 @@ interface StepItem {
 }
 
 const STEPS: StepItem[] = [
-  { num: "01", title: "Campus Authentication", text: "Register with your verified university credentials and complete secure email authentication.", icon: User },
-  { num: "02", title: "Term Enrollment Clearance", text: "Submit your semester Certificate of Registration (COR) for rapid staff verification.", icon: FileText },
-  { num: "03", title: "Real-time Reserve", text: "Request available shelf copies instantly, or automatically join the FIFO waitlist if in loan.", icon: BookOpen },
-  { num: "04", title: "Circulation Desk Pickup", text: "Staff pull your held book from the stacks. Show your student ID for quick checkout handover.", icon: Landmark },
-  { num: "05", title: "Flexible Return & Extension", text: "Renew online before due dates with no waiting list, or drop off at the circulation return counter.", icon: RefreshCw },
+  { num: "01", title: "Sign up & upload COR", text: "Register your student account and upload your semester Certificate of Registration (COR) for staff verification.", icon: FileText },
+  { num: "02", title: "Request a book", text: "Search the catalog and place a request — borrow up to 10 active titles, or join the FIFO waitlist if copies are out.", icon: BookOpen },
+  { num: "03", title: "Pick up within 3 days", text: "Once approved, collect your held book at the library counter within the 3-day pickup window.", icon: Landmark },
+  { num: "04", title: "Return or renew", text: "Enjoy 1 automatic renewal online before your due date if no one is waiting, or return the book directly to the desk.", icon: RefreshCw },
 ];
 
 export default function HowItWorks() {
@@ -86,20 +85,22 @@ export default function HowItWorks() {
       aria-label="How it works"
       ref={el => { (sectionRef as React.MutableRefObject<HTMLElement | null>).current = el; }}
     >
-      <div className="land-container">
-        <div className="land-header">
+      <div className="land-container how-container">
+        <div className="land-header how-header">
           <h2 className="land-title land-title--light">
             The <em>Borrowing</em> Journey
           </h2>
           <p className="land-subtitle land-subtitle--light">
-            From instant digital catalog discovery to in-person counter pickup in five transparent steps.
+            From instant digital catalog discovery to in-person counter pickup in four simple steps.
           </p>
         </div>
 
         <div className="how-timeline">
-          {/* 2px gold connector line */}
-          <div className="how-timeline__line-bg" aria-hidden="true" />
-          <div className="how-timeline__line-fill how-timeline__line-fill--h" aria-hidden="true" style={{ width: "0%" }} />
+          {/* Connector track: starts at center of step 1 (12.5%), ends at center of step 4 (87.5%) */}
+          <div className="how-timeline__track" aria-hidden="true">
+            <div className="how-timeline__line-bg" />
+            <div className="how-timeline__line-fill how-timeline__line-fill--h" style={{ width: "0%" }} />
+          </div>
           <div className="how-timeline__line-fill how-timeline__line-fill--v" aria-hidden="true" style={{ height: "0%" }} />
 
           <ol className="how-steps-row">
@@ -117,7 +118,7 @@ export default function HowItWorks() {
                     whileHover={!reducedMotion ? { scale: 1.12, rotate: 6 } : undefined}
                     transition={{ type: "spring", stiffness: 300, damping: 20 }}
                   >
-                    <Icon size={24} aria-hidden="true" />
+                    <Icon size={26} aria-hidden="true" />
                   </motion.div>
                   <span className="how-step__order">STEP {step.num}</span>
                   <h3>{step.title}</h3>

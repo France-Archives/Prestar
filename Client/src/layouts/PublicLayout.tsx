@@ -8,7 +8,7 @@ export default function PublicLayout() {
     <div className="flex min-h-screen flex-col">
       <ScrollProgress />
       <PublicNavbar />
-      <main className="flex-1" style={{ paddingTop: "4.25rem" }}>
+      <main className="flex-1" style={{ paddingTop: "var(--header-h, 4.25rem)" }}>
         <Outlet />
       </main>
       <PublicFooter />

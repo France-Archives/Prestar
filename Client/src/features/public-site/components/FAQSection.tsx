@@ -8,16 +8,16 @@ import "../styles/landing.css";
 interface FAQItem { question: string; answer: string; }
 
 const FAQS: FAQItem[] = [
-  { question: "How do I borrow a book?",                    answer: "Register for an account using your campus email, upload your current semester Certificate of Registration (COR), and wait for library staff verification. Once approved, you can browse catalog holdings and click 'Request'. When your book is ready at the circulation counter, simply present your student ID to claim your loan." },
-  { question: "What is a COR and why do I need it?",        answer: "The Certificate of Registration (COR) verifies your enrollment status and academic standing for the active term. Submitting your COR each semester ensures library books and reserve materials remain reserved exclusively for actively enrolled students and faculty." },
-  { question: "What happens when the book I want is unavailable?", answer: "If all physical copies are currently checked out, you can join the automated reservation queue. As soon as a borrower returns a copy to the desk, PRESTAR automatically reserves and holds it for you for 24 hours while sending an instant email alert." },
-  { question: "How does the renewal process work?",          answer: "You can request an extension directly through your student dashboard before your due date, provided that no other student has reserved the title in the queue. Staff review and grant the extension instantly." },
-  { question: "When do fines apply?",                        answer: "Fines accumulate on a daily basis if an item is kept past its due date without renewal. Outstanding balances can be settled in person at the circulation desk before submitting subsequent loan requests." },
-  { question: "Can I cancel a request or reservation?",      answer: "Yes, absolutely. You can cancel pending pickup requests or remove yourself from any reservation waiting list at any time from your dashboard under 'My Requests' with zero penalty." },
+  { question: "How do I borrow a book?",                    answer: "Register with your campus email, upload your semester COR for staff verification, then request up to 10 books online and pick them up at the counter within 3 days." },
+  { question: "What is a COR and why do I need it?",        answer: "The Certificate of Registration confirms your active enrollment, ensuring borrowing privileges remain reserved for enrolled students in good standing." },
+  { question: "What happens when a book is unavailable?",   answer: "Join the automated FIFO waitlist. The moment a copy is returned, PRESTAR holds it for you at the circulation desk for 3 days." },
+  { question: "How does the renewal process work?",          answer: "Request 1 extension online from 'My books' before your due date. Renewals approve automatically if no student is waiting in line." },
+  { question: "When do penalties apply?",                   answer: "No daily late fees. Fixed damage or lost penalties (₱100 minor, ₱200 major, ₱500 lost) apply only when assessed, payable in cash at the counter." },
+  { question: "Can I cancel a request or waitlist spot?",   answer: "Yes, absolutely. You can cancel pending pickup requests or leave a waiting list anytime from 'My books' with zero penalty." },
 ];
 
 export default function FAQSection() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const toggle = (idx: number) => setOpenIndex(curr => curr === idx ? null : idx);
 
   const sectionRef = useScreenEnter(

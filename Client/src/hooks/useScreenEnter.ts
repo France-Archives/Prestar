@@ -28,7 +28,10 @@ export function useScreenEnter(
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) run();
+        if (entry.isIntersecting) {
+          observer.disconnect();
+          run();
+        }
       },
       { threshold }
     );

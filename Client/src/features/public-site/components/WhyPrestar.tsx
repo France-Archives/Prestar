@@ -1,8 +1,6 @@
 import React, { useCallback } from "react";
-import { Clock, ShieldCheck, Sparkles, MapPin, ArrowRight, CheckCircle2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Clock, ShieldCheck, Sparkles, MapPin, CheckCircle2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { ROUTES } from "@/app/routeConfig";
 import { useScreenEnter } from "@/hooks/useScreenEnter";
 import { fadeIn, animTo } from "@/lib/motion";
 import "../styles/landing.css";
@@ -41,12 +39,12 @@ export default function WhyPrestar() {
       ref={el => { (sectionRef as React.MutableRefObject<HTMLElement | null>).current = el; }}
     >
       <div className="land-container">
-        <div className="land-header" style={{ marginBottom: "2.5rem" }}>
+        <div className="land-header">
           <h2 className="land-title">
             Built for Academic <em>Productivity</em>
           </h2>
-          <p className="land-subtitle" style={{ maxWidth: "44rem" }}>
-            Eliminating long library counter lines, missing shelf copies, and registration friction with automated university stacks management.
+          <p className="land-subtitle">
+            Eliminating long counter lines, missing shelf copies, and registration friction with automated university stacks management.
           </p>
         </div>
 
@@ -64,9 +62,9 @@ export default function WhyPrestar() {
             </div>
 
             <div className="why-card__body">
-              <h3>Request online, collect at the counter in minutes</h3>
+              <h3>Request online, collect at the counter</h3>
               <p>
-                Browse live holdings from your phone between lectures. Once requested, circulation librarians pull the title from the stacks and secure it under your name with a 24-hour hold window.
+                Browse live holdings between lectures. Once requested, circulation librarians hold the title for you with a 3-day pickup window.
               </p>
 
               {/* Realistic Reservation Slip Artifact */}
@@ -82,18 +80,11 @@ export default function WhyPrestar() {
                 <div className="why-slip-footer">
                   <div className="why-slip-chip">
                     <CheckCircle2 size={13} color="#2f6f57" />
-                    <span>24h Hold Active</span>
+                    <span>3-Day Hold Active</span>
                   </div>
                   <span className="why-slip-counter">Circulation Desk #1</span>
                 </div>
               </div>
-            </div>
-
-            <div className="why-card__action">
-              <Link to={ROUTES.signup} className="hero-btn-primary" style={{ padding: "0.75rem 1.4rem", fontSize: "0.9rem" }}>
-                <span>Get started free</span>
-                <ArrowRight size={16} className="hero-btn-primary__arrow" />
-              </Link>
             </div>
           </motion.div>
 
@@ -108,14 +99,14 @@ export default function WhyPrestar() {
             </div>
             <h3>Intelligent reservation queue</h3>
             <p>
-              When all copies are checked out, join the automated waiting list. The second a book is checked in at the counter, PRESTAR immediately claims and holds it for the next student in line.
+              When copies are out, join the waitlist. As soon as a book is returned, PRESTAR claims and holds it for the next student in line.
             </p>
             <div className="why-queue-preview">
               <div className="why-queue-node is-done">Returned</div>
               <div className="why-queue-arrow">→</div>
               <div className="why-queue-node is-current">You (Position #1)</div>
               <div className="why-queue-arrow">→</div>
-              <div className="why-queue-node">Reserved 24h</div>
+              <div className="why-queue-node">Held for 3 days</div>
             </div>
           </motion.div>
 
@@ -130,7 +121,7 @@ export default function WhyPrestar() {
             </div>
             <h3>Active-term COR compliance</h3>
             <p>
-              Upload your Certificate of Registration once each semester. Staff review it quickly to guarantee priority access for actively enrolled students in good academic standing.
+              Upload your Certificate of Registration once each semester for quick verification to guarantee active student borrowing status.
             </p>
             <div className="why-cor-badge">
               <span className="why-cor-dot" />
@@ -147,9 +138,9 @@ export default function WhyPrestar() {
               <div className="why-card__icon-wrap"><MapPin size={22} /></div>
               <span className="why-card__tag">STACKS NAVIGATION</span>
             </div>
-            <h3>Physical shelf coordinates & locator</h3>
+            <h3>Physical shelf coordinates</h3>
             <p>
-              Every copy is mapped to exact physical coordinates in the library stacks. Both students and desk librarians locate high-demand textbooks instantly without catalog confusion.
+              Every copy is mapped to physical shelf coordinates so students and librarians locate textbooks without catalog confusion.
             </p>
             <div className="why-coords-strip">
               <div className="why-coord-pill">
