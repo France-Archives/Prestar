@@ -15,18 +15,25 @@ export default function LibrarianDashboardPage() {
   return (
     <div className="page librarian-dashboard-page">
       <PageHero
-        isDashboard
         eyebrow={adminView ? "Admin · circulation" : "Librarian"}
         title="Circulation dashboard"
         description="Current circulation activity across the library."
-        actions={
-          <div className="dashboard-actions">
-            <Link to={`${ROUTES.staff.requests}?tab=release`}><PackageCheck size={15} aria-hidden="true" /> Books to release</Link>
-            <Link to={ROUTES.staff.requests}><ClipboardCheck size={15} aria-hidden="true" /> Borrowing requests</Link>
-            <DashboardLiveStatus />
-          </div>
-        }
       />
+      <div className="dashboard-action-row">
+        <div className="dashboard-action-row__chips">
+          <Link to={`${ROUTES.staff.requests}?tab=release`} className="dashboard-action-chip">
+            <PackageCheck size={15} aria-hidden="true" />
+            <span>Books to release</span>
+          </Link>
+          <Link to={ROUTES.staff.requests} className="dashboard-action-chip">
+            <ClipboardCheck size={15} aria-hidden="true" />
+            <span>Borrowing requests</span>
+          </Link>
+        </div>
+        <div className="dashboard-action-row__live">
+          <DashboardLiveStatus />
+        </div>
+      </div>
       <OperationalCountCards />
     </div>
   );

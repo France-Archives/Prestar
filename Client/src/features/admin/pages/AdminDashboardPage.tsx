@@ -27,7 +27,6 @@ export default function AdminDashboardPage() {
     return (
       <div className="page admin-dashboard">
         <PageHero
-          isDashboard
           eyebrow="Admin"
           title="Dashboard"
           description="Live circulation counts and administration shortcuts."
@@ -41,7 +40,6 @@ export default function AdminDashboardPage() {
     return (
       <div className="page admin-dashboard">
         <PageHero
-          isDashboard
           eyebrow="Admin"
           title="Dashboard"
           description="Live circulation counts and administration shortcuts."
@@ -57,12 +55,23 @@ export default function AdminDashboardPage() {
   return (
     <div className="page admin-dashboard">
       <PageHero
-        isDashboard
         eyebrow="Admin"
         title="Dashboard"
         description="Live circulation counts and administration shortcuts."
-        actions={<div className="dashboard-actions">{QUICK.slice(0, 2).map(({ label, to }) => <Link key={to} to={to}>{label}</Link>)}<DashboardLiveStatus /></div>}
       />
+      <div className="dashboard-action-row">
+        <div className="dashboard-action-row__chips">
+          {QUICK.slice(0, 2).map(({ label, to, icon: Icon }) => (
+            <Link key={to} to={to} className="dashboard-action-chip">
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          ))}
+        </div>
+        <div className="dashboard-action-row__live">
+          <DashboardLiveStatus />
+        </div>
+      </div>
       <div className="dashboard-layout">
         <div className="admin-dashboard__legacy-counts" aria-hidden="true"><OperationalCountCards /></div>
         <AdminKpiStrip data={d} />

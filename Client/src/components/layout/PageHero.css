@@ -1,6 +1,5 @@
 :root {
-  --page-hero-h-dash: 220px;
-  --page-hero-h-compact: 180px;
+  --page-hero-h: 180px;
 }
 
 .app-main:has(.page-hero) > .backbar {
@@ -16,7 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  min-height: var(--page-hero-h-compact);
+  min-height: var(--page-hero-h);
   margin-bottom: 14px;
   overflow: hidden;
   isolation: isolate;
@@ -38,16 +37,6 @@
   background-position: center right;
   background-repeat: no-repeat;
   box-shadow: var(--shadow-card);
-}
-
-.page-hero--dashboard {
-  min-height: var(--page-hero-h-dash);
-  padding: 1.5rem 1.75rem;
-}
-
-.page-hero--compact {
-  min-height: var(--page-hero-h-compact);
-  padding: 1.25rem 1.75rem;
 }
 
 .page-hero__copy {
@@ -255,10 +244,89 @@
   }
 }
 
+/* Dashboard Action Blocks (extracted from hero) */
+.student-dashboard__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: -2px;
+  margin-bottom: 18px;
+}
+
+.student-dashboard__actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+}
+
+.dashboard-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -2px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.dashboard-action-row__chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dashboard-action-row__live {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.dashboard-action-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-forest);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out-expo),
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.dashboard-action-chip:hover {
+  transform: translateY(-1px);
+  background: var(--color-mist);
+  box-shadow: var(--shadow-card);
+  color: var(--color-forest-deep);
+  text-decoration: none;
+}
+
+.dashboard-action-chip:focus-visible {
+  outline: 3px solid var(--color-amber);
+  outline-offset: 3px;
+}
+
 @media (max-width: 767.98px) {
-  .page-hero,
-  .page-hero--dashboard,
-  .page-hero--compact {
+  .page-hero {
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
@@ -284,6 +352,37 @@
   }
 
   .page-hero__actions > :only-child {
+    width: 100%;
+  }
+
+  .dashboard-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .dashboard-action-row__chips {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .dashboard-action-row__chips > .dashboard-action-chip {
+    width: 100%;
+  }
+
+  .dashboard-action-row__live {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .student-dashboard__actions {
+    width: 100%;
+  }
+
+  .student-dashboard__actions > .btn {
     width: 100%;
   }
 }

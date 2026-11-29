@@ -67,12 +67,14 @@ export default function StudentDashboardPage() {
   return (
     <div className="page">
       <PageHero
-        isDashboard
         eyebrow="Student library"
         title={`${greeting()}, ${firstName}.`}
         description="Find your next book to borrow."
-        actions={<Link to={S.books} className="btn btn-primary btn-sm dash-hello__cta">Browse the catalog</Link>}
       />
+
+      <div className="student-dashboard__actions">
+        <Link to={S.books} className="btn btn-primary">Browse the catalog</Link>
+      </div>
 
       <div className="dash-notices">
         {d.accountStatus === "SUSPENDED" && <Alert kind="warn">Your account is suspended. You can browse and see your history, but you cannot start new borrowing.</Alert>}

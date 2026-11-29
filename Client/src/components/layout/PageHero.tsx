@@ -13,7 +13,6 @@ interface PageHeroProps {
   actions?: ReactNode;
   children?: ReactNode;
   compact?: boolean;
-  isDashboard?: boolean;
 }
 
 export default function PageHero({
@@ -26,17 +25,13 @@ export default function PageHero({
   backTo,
   actions,
   children,
-  compact = false,
-  isDashboard = false,
 }: PageHeroProps) {
   const desc = description ?? subtitle;
   const descriptionParts = desc?.split(/(\*\*[^*]+\*\*)/g);
   const back = leading ?? (backTo ? <BackButton fallback={backTo} /> : null);
 
-  const heroVariantClass = isDashboard ? "page-hero--dashboard" : "page-hero--compact";
-
   return (
-    <header className={`page-hero ${heroVariantClass}`}>
+    <header className="page-hero">
       <div className="page-hero__copy">
         <div className="page-hero__meta">
           {back}

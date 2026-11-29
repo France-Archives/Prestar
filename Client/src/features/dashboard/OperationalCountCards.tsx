@@ -15,8 +15,8 @@ const CARDS = [
   { key: "pendingRequests", label: "Pending requests", to: ROUTES.staff.requests, tone: "amber", focal: false },
   { key: "booksToRelease", label: "Books to release", to: `${ROUTES.staff.requests}?tab=release`, tone: "forest", focal: false },
   { key: "activeLoans", label: "Active loans", to: ROUTES.staff.returns, tone: "green", focal: false },
-  { key: "pendingCor", label: "Pending COR", to: ROUTES.staff.corReview, tone: "brick", focal: true },
   { key: "waitingReservations", label: "Waiting reservations", to: `${ROUTES.staff.returns}?tab=waiting`, tone: "amber", focal: false },
+  { key: "pendingCor", label: "Pending COR", to: ROUTES.staff.corReview, tone: "brick", focal: true },
 ] as const;
 
 const ICONS = {
