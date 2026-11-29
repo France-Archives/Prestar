@@ -177,6 +177,14 @@ export interface CorDocumentInfo {
   fileName: string;
   simulated: boolean;
   url?: string;
+  mimeType?: string;
+  fileSize?: number;
+}
+
+/** Raw URL builder for the staff verification document endpoint. */
+export function getCorDocumentRawUrl(id: UUID): string {
+  const base = apiClient.defaults.baseURL || "/api";
+  return `${base}/staff/verifications/${encodeURIComponent(id)}/document`;
 }
 
 /** GET /staff/verifications/:id/document: Streams the stored COR document for authorized staff. */
@@ -188,8 +196,10 @@ export async function getCorDocumentInfo(id: UUID): Promise<CorDocumentInfo> {
   let fileName = "cor_document.jpg";
   const match = disposition.match(/filename="?([^";]+)"?/i);
   if (match?.[1]) fileName = match[1];
+  const mimeType = response.data?.type || (response.headers as Record<string, string | undefined>)["content-type"] || "image/jpeg";
+  const fileSize = response.data?.size ?? 0;
   const url = URL.createObjectURL(response.data);
-  return { fileName, simulated: false, url };
+  return { fileName, simulated: false, url, mimeType, fileSize };
 }
 
 /** GET /me/verifications/:id/document: Streams the student's own stored COR document. */
@@ -201,8 +211,10 @@ export async function getMyCorDocumentInfo(id: UUID): Promise<CorDocumentInfo> {
   let fileName = "cor_document.jpg";
   const match = disposition.match(/filename="?([^";]+)"?/i);
   if (match?.[1]) fileName = match[1];
+  const mimeType = response.data?.type || (response.headers as Record<string, string | undefined>)["content-type"] || "image/jpeg";
+  const fileSize = response.data?.size ?? 0;
   const url = URL.createObjectURL(response.data);
-  return { fileName, simulated: false, url };
+  return { fileName, simulated: false, url, mimeType, fileSize };
 }
 
 /** GET /staff/verifications/:id: fetch detail of a single verification for staff review. */
