@@ -20,7 +20,7 @@ interface Props {
 
 export default function BookCopiesPanel({ bookId }: Props) {
   const { user } = useAuth();
-  const canMove = can(user, "CATALOG_MANAGE");
+  const canMove = can(user, "SHELF_MANAGE");
   const copies = useAsync(() => booksService.getBookCopies(bookId), [bookId]);
   const overview = useAsync(() => booksService.listShelfOverview(), []);
   const [shelfByCopy, setShelfByCopy] = useState<Record<string, string>>({});

@@ -48,6 +48,12 @@ describe("shared staff account form", () => {
     });
   });
 
+  it("sends the chosen RBAC roles for a Librarian", async () => {
+    const create = vi.fn().mockResolvedValue({});
+    await submitStaffAccountForm("Librarian", validValues, ["LIBRARIAN_FULL"], create);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ roles: ["LIBRARIAN_FULL"] }));
+  });
+
   it.each(["Librarian", "Admin"] as const)("maps %s Server validation errors to their field", async (role) => {
     const create = vi.fn().mockRejectedValue(new Error("Password must be at least 8 characters long."));
     const result = await submitStaffAccountForm(role, validValues, [], create);

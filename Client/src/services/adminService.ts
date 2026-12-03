@@ -1,8 +1,14 @@
 import type {
   AcademicTerm,
-  AccountStatus,
+  AdminRole,
   AdminUserListParams,
+  AdminUserListRow,
   AdminUserRow,
+  LiveAdminUserRow,
+  Permission,
+  PermissionInfo,
+  RoleRef,
+  RoleRequest,
   AuditLog,
   AuditLogParams,
   CorSummary,
@@ -11,8 +17,6 @@ import type {
   CreateStaffAccountRequest,
   CreatedStaffAccount,
   FineSummary,
-  InviteLibrarianRequest,
-  LibrarianAccount,
   Loan,
   NotificationItem,
   NotificationType,
@@ -25,12 +29,11 @@ import type {
   StudentProfile,
   UUID,
   UpdateAcademicTermRequest,
-  UpdateLibrarianPermissionsRequest,
   UpdateSettingRequest,
   UpdateUserStatusRequest,
 } from "@/types";
-import { apiClient, apiGet, apiGetPage } from "@/services/apiClient";
-import { ApiError, fail, toApiError } from "@/utils/errors";
+import { apiClient, apiGet, apiGetPage, apiPatch, apiPost, apiPut } from "@/services/apiClient";
+import { fail, toApiError } from "@/utils/errors";
 import {
   validateEmail,
   validateName,
@@ -38,12 +41,6 @@ import {
   validateRequired,
 } from "@/utils/validators";
 
-export type LiveAdminUserRow = Pick<AdminUserRow, "role"> & {
-  name: string;
-  status: "Active" | "Inactive" | "Suspended";
-};
-
-export type AdminUserListRow = AdminUserRow | LiveAdminUserRow;
 
 const check = (message: string | null): void => {
   if (message) fail("VALIDATION_ERROR", message, 422);
@@ -73,6 +70,7 @@ async function createStaffAccount(
         firstName: req.firstName.trim(),
         lastName: req.lastName.trim(),
         employeeNumber: req.employeeNumber?.trim() || null,
+        ...(req.roles?.length ? { roles: req.roles } : {}),
       },
     );
     return response.data.user;
@@ -140,6 +138,9 @@ export async function listUsers(params: AdminUserListParams = {}): Promise<Pagin
           throw new Error("The Server returned an unsupported user role or status.");
         }
         return {
+          id: row.id == null ? undefined : String(row.id),
+          email: typeof row.email === "string" ? row.email : undefined,
+          roles: Array.isArray(row.roles) ? (row.roles as RoleRef[]).map((r) => ({ code: r.code, name: r.name })) : [],
           name: row.name,
           role: role as LiveAdminUserRow["role"],
           status: status === "active" ? "Active" : status === "inactive" ? "Inactive" : "Suspended",
@@ -152,7 +153,7 @@ export async function listUsers(params: AdminUserListParams = {}): Promise<Pagin
 
     const search = params.search?.trim().toLowerCase();
     const filtered = search
-      ? rows.filter((row) => "name" in row && row.name.toLowerCase().includes(search))
+      ? rows.filter((row) => "name" in row && `${row.name} ${row.email ?? ""}`.toLowerCase().includes(search))
       : rows;
     const page = params.page ?? 1;
     const start = (page - 1) * pageSize;
@@ -201,59 +202,6 @@ export async function updateUserStatus(userId: UUID, req: UpdateUserStatusReques
   } catch (error) {
     throw toApiError(error);
   }
-}
-
-// ---------- librarians ----------
-
-/** Admin list of Librarian accounts. */
-export async function listLibrarians(): Promise<LibrarianAccount[]> {
-  const result = await listUsers({ role: "LIBRARIAN" });
-  return result.data.map((row, idx) => {
-    const rawStatus = "status" in row ? row.status : row.accountStatus;
-    const accountStatus = (rawStatus ? rawStatus.toUpperCase() : "ACTIVE") as AccountStatus;
-    const displayName = "name" in row ? row.name : row.displayName;
-    const userId = String("userId" in row && row.userId ? row.userId : "id" in row && row.id ? row.id : idx + 1);
-    const email = "email" in row ? row.email : "";
-    return {
-      userId,
-      email,
-      accountStatus,
-      displayName,
-      employeeNumber: null,
-      permissions: [],
-      invitation: "ACCEPTED" as const,
-      createdAt: new Date().toISOString(),
-    };
-  });
-}
-
-/** A9 POST /admin/librarians/invitations. Creates a librarian account directly. */
-export async function inviteLibrarian(req: InviteLibrarianRequest): Promise<{ librarian: LibrarianAccount; mockInvitationToken: string }> {
-  const account = await createLibrarian({
-    email: req.email,
-    password: "TempPassword123!",
-    firstName: req.firstName,
-    lastName: req.lastName,
-    employeeNumber: req.employeeNumber,
-  });
-  return {
-    librarian: {
-      userId: account.userId,
-      email: account.email,
-      accountStatus: "ACTIVE",
-      displayName: account.displayName,
-      employeeNumber: account.employeeNumber,
-      permissions: [],
-      invitation: "ACCEPTED",
-      createdAt: new Date().toISOString(),
-    },
-    mockInvitationToken: "",
-  };
-}
-
-/** P15 PUT /admin/librarians/:userId/permissions — BLOCKED: librarians table has no permissions column. */
-export async function updateLibrarianPermissions(_userId: UUID, _req: UpdateLibrarianPermissionsRequest): Promise<LibrarianAccount> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Granular librarian permissions are not supported by the database schema.", 501);
 }
 
 // ---------- academic terms ----------
@@ -370,9 +318,33 @@ export async function listSettings(): Promise<Setting[]> {
 }
 
 /** D8 PATCH /admin/settings/:key — BLOCKED: system settings table does not exist. */
-export async function updateSetting(_key: string, _req: UpdateSettingRequest): Promise<Setting> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "System settings are configured in server rules. Dynamic updates are not supported by the database schema.", 501);
+export async function updateSetting(key: string, req: UpdateSettingRequest): Promise<Setting> {
+  try {
+    return await apiPatch<Setting>(`/admin/settings/${encodeURIComponent(key)}`, { value: req.value });
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
+
+// ---- Roles and permissions (RBAC, stored in the database) ----
+
+const wrap = async <T>(call: () => Promise<T>): Promise<T> => {
+  try {
+    return await call();
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
+export const listPermissions = (): Promise<PermissionInfo[]> => wrap(() => apiGet<PermissionInfo[]>("/admin/permissions"));
+export const listRoles = (): Promise<AdminRole[]> => wrap(() => apiGet<AdminRole[]>("/admin/roles"));
+export const createRole = (req: RoleRequest): Promise<AdminRole> => wrap(() => apiPost<AdminRole>("/admin/roles", req));
+export const updateRole = (id: UUID, req: RoleRequest): Promise<AdminRole> =>
+  wrap(() => apiPatch<AdminRole>(`/admin/roles/${encodeURIComponent(id)}`, req));
+export const deleteRole = (id: UUID): Promise<void> =>
+  wrap(async () => { await apiClient.delete(`/admin/roles/${encodeURIComponent(id)}`); });
+export const setUserRoles = (userId: UUID, roles: string[]): Promise<{ roles: RoleRef[]; permissions: Permission[] }> =>
+  wrap(() => apiPut(`/admin/users/${encodeURIComponent(userId)}/roles`, { roles }));
 
 // ---------- audit logs ----------
 

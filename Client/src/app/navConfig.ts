@@ -121,6 +121,7 @@ export const ADMIN_SECTIONS: NavSection[] = [
       { label: "Users", to: A.users, capability: "ADMIN_AREA" },
       { label: "Create admin", to: A.createAdmin, capability: "ADMIN_AREA" },
       { label: "Librarians", to: A.librarians, capability: "MANAGE_LIBRARIANS" },
+      { label: "Roles", to: A.roles, capability: "ROLE_MANAGE" },
     ],
   },
   {

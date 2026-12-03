@@ -424,6 +424,7 @@ export async function returnLoan(loanId: UUID, req: ReturnRequest): Promise<Retu
   const response = backendRow((await apiClient.post<unknown>(`/borrowed-books/${id}/return`, {
     condition: req.condition,
     notes: req.notes?.trim() || null,
+    ...(req.fineType ? { fineType: req.fineType } : {}),
   })).data);
   const loanRow = backendRow(response.loan);
   const rawCopyStatus = String(response.copyStatus ?? "AVAILABLE").toUpperCase();

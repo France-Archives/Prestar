@@ -61,6 +61,7 @@ export const ROUTES = {
     users: "/admin/users",
     studentDetails: (studentId: string) => `/admin/users/students/${studentId}`,
     librarians: "/admin/librarians",
+    roles: "/admin/roles",
     books: "/admin/books",
     circulation: "/admin/circulation",
     cor: "/admin/cor",
@@ -107,4 +108,4 @@ export function postLoginPathFor(user: SessionUser, next: string | null | undefi
   return capability && can(user, capability) ? destination : homePathFor(user);
 }
 
-
+

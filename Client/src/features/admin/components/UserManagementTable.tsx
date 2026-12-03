@@ -3,53 +3,73 @@ import Button from "@/components/common/Button";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import { ROUTES } from "@/app/routeConfig";
-import type { AdminUserListRow, AdminUserRow } from "@/types";
+import type { AccountStatus, AdminUserListRow, AdminUserRow } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 
 interface Props {
   rows: AdminUserListRow[];
   currentUserId: string | undefined;
   onChangeStatus: (u: AdminUserRow) => void;
-  live?: boolean;
+  /** Shown when the viewer may assign roles (USER_MANAGE). */
+  onEditRoles?: (u: AdminUserListRow & { id: string }) => void;
+}
+
+const LIVE_STATUS: Record<string, AccountStatus> = { Active: "ACTIVE", Suspended: "SUSPENDED", Inactive: "DISABLED" };
+
+/** The status dialog only reads id, displayName and accountStatus. */
+function asAccountRow(u: AdminUserListRow): AdminUserRow | null {
+  if ("displayName" in u) return u;
+  if (!u.id) return null;
+  return { id: u.id, displayName: u.name, accountStatus: LIVE_STATUS[u.status] ?? "ACTIVE" } as AdminUserRow;
 }
 
 // The service handles paging for this view; the table only renders the current page.
-export default function UserManagementTable({ rows, currentUserId, onChangeStatus, live = false }: Props) {
-  const columns: Column<AdminUserListRow>[] = live
-    ? [
-        { key: "name", header: "Name", render: (u) => <b>{"name" in u ? u.name : u.displayName}</b> },
-        { key: "role", header: "Role", render: (u) => <StatusBadge status={u.role} /> },
-        { key: "status", header: "Status", render: (u) => <StatusBadge status={"status" in u ? u.status : u.accountStatus} /> },
-        {
-          key: "actions",
-          header: "",
-          render: () => <Button variant="ghost" size="sm" disabled title="Not available yet">Change status · Not available yet</Button>,
-        },
-      ]
-    : [
-        { key: "displayName", header: "Name", render: (u) => <b>{"displayName" in u ? u.displayName : u.name}</b> },
-        { key: "email", header: "Email", render: (u) => "email" in u ? u.email : "—" },
-        { key: "role", header: "Role", render: (u) => <StatusBadge status={u.role} /> },
-        { key: "number", header: "Number", render: (u) => "studentNumber" in u ? u.studentNumber ?? u.employeeNumber ?? "—" : "—" },
-        { key: "accountStatus", header: "Status", render: (u) => <StatusBadge status={"accountStatus" in u ? u.accountStatus : u.status} /> },
-        { key: "emailVerifiedAt", header: "Email verified", render: (u) => "emailVerifiedAt" in u && u.emailVerifiedAt ? formatDate(u.emailVerifiedAt) : "No" },
-        { key: "createdAt", header: "Created", render: (u) => "createdAt" in u ? formatDate(u.createdAt) : "—" },
-        {
-          key: "actions",
-          header: "",
-          render: (u) => "id" in u ? (
-            <div className="row-actions">
-              {u.studentId && (
-                <Link to={ROUTES.admin.studentDetails(u.studentId)} className="btn btn-ghost btn-sm" style={{ textDecoration: "none" }}>
-                  Details
-                </Link>
-              )}
-              <Button variant="ghost" size="sm" disabled={u.id === currentUserId} onClick={() => onChangeStatus(u)}>
-                Change status
+export default function UserManagementTable({ rows, currentUserId, onChangeStatus, onEditRoles }: Props) {
+  const columns: Column<AdminUserListRow>[] = [
+    { key: "name", header: "Name", render: (u) => <b>{"displayName" in u ? u.displayName : u.name}</b> },
+    { key: "email", header: "Email", render: (u) => u.email ?? "—" },
+    { key: "role", header: "Account", render: (u) => <StatusBadge status={u.role} /> },
+    {
+      key: "roles",
+      header: "Roles",
+      render: (u) => ("roles" in u && u.roles?.length ? u.roles.map((r) => r.name).join(", ") : "—"),
+    },
+    { key: "status", header: "Status", render: (u) => <StatusBadge status={"accountStatus" in u ? u.accountStatus : u.status} /> },
+    { key: "createdAt", header: "Created", render: (u) => ("createdAt" in u ? formatDate(u.createdAt) : "—") },
+    {
+      key: "actions",
+      header: "",
+      render: (u) => {
+        const account = asAccountRow(u);
+        if (!account) return null;
+        const studentId = "studentId" in u ? u.studentId : null;
+        return (
+          <div className="row-actions">
+            {studentId && (
+              <Link to={ROUTES.admin.studentDetails(studentId)} className="btn btn-ghost btn-sm" style={{ textDecoration: "none" }}>
+                Details
+              </Link>
+            )}
+            {onEditRoles && (
+              <Button variant="ghost" size="sm" onClick={() => onEditRoles({ ...u, id: account.id })}>
+                Edit roles
               </Button>
-            </div>
-          ) : null,
-        },
-      ];
-  return <DataTable columns={columns} rows={rows} rowKey={(u) => "id" in u ? u.id : `${u.role}-${u.name}`} empty="No users match." pageSize={100} />;
+            )}
+            <Button variant="ghost" size="sm" disabled={account.id === currentUserId} onClick={() => onChangeStatus(account)}>
+              Change status
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+  return (
+    <DataTable
+      columns={columns}
+      rows={rows}
+      rowKey={(u) => ("id" in u && u.id ? u.id : `${u.role}-${"name" in u ? u.name : u.displayName}`)}
+      empty="No users match."
+      pageSize={100}
+    />
+  );
 }

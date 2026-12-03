@@ -3,15 +3,15 @@ import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import { InputField } from "@/components/forms/FormField";
-import type { CreateStaffAccountRequest, LibrarianPermission } from "@/types";
+import { useAsync } from "@/hooks/useAsync";
+import * as adminService from "@/services/adminService";
+import type { CreateStaffAccountRequest } from "@/types";
 import { describeError } from "@/utils/errors";
 import { passwordChecks, validateEmail, validateName, validatePassword, validatePasswordMatch } from "@/utils/validators";
+import RoleChecklist from "./RoleChecklist";
 
-export const PERMISSION_LABELS: Record<LibrarianPermission, string> = {
-  COR_REVIEW: "Review CORs",
-  CATALOG_MANAGE: "Manage the catalog (books, copies, categories, authors)",
-  FINE_PAYMENT: "Assess fines and record payments",
-};
+/** New librarians start with desk work only; an admin can add roles later. */
+const DEFAULT_LIBRARIAN_ROLE = "LIBRARIAN_CIRCULATION";
 
 export interface StaffAccountFormValues {
   firstName: string;
@@ -59,7 +59,7 @@ export interface StaffAccountSubmissionResult {
 export async function submitStaffAccountForm(
   _role: "Librarian" | "Admin",
   values: StaffAccountFormValues,
-  _permissions: LibrarianPermission[],
+  roles: string[],
   onCreate: (request: CreateStaffAccountRequest) => Promise<unknown>,
 ): Promise<StaffAccountSubmissionResult> {
   const fieldErrors = validateStaffAccountForm(values);
@@ -71,6 +71,7 @@ export async function submitStaffAccountForm(
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       employeeNumber: values.employeeNumber.trim() || null,
+      ...(roles.length ? { roles } : {}),
     });
     return { fieldErrors: {}, formError: null, success: true };
   } catch (error) {
@@ -115,6 +116,10 @@ export default function StaffAccountForm({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const submitting = useRef(false);
+  // Only librarians choose roles; system roles (Student, Administrator) aren't offered here.
+  const roleList = useAsync(() => (role === "Librarian" ? adminService.listRoles() : Promise.resolve([])), [role]);
+  const librarianRoles = (roleList.data ?? []).filter((r) => !r.isSystem);
+  const [roles, setRoles] = useState<string[]>([DEFAULT_LIBRARIAN_ROLE]);
 
   const change = (field: keyof StaffAccountFormValues) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -125,7 +130,12 @@ export default function StaffAccountForm({
     submitting.current = true;
     setBusy(true);
     try {
-      const result = await submitStaffAccountForm(role, values, [], onCreate);
+      if (role === "Librarian" && roles.length === 0) {
+        setFormError("Choose at least one role.");
+        if (requireConfirmation) throw new Error("Choose at least one role.");
+        return;
+      }
+      const result = await submitStaffAccountForm(role, values, role === "Librarian" ? roles : [], onCreate);
       setErrors(result.fieldErrors);
       setFormError(result.formError);
       if (!result.success) {
@@ -134,6 +144,7 @@ export default function StaffAccountForm({
         return;
       }
       setValues(EMPTY_VALUES);
+      setRoles([DEFAULT_LIBRARIAN_ROLE]);
       setErrors({});
       setSuccess(`${role} account created successfully.`);
       onDone?.();
@@ -177,6 +188,9 @@ export default function StaffAccountForm({
             {new TextEncoder().encode(values.password).length <= 72 ? "✓" : "○"} Maximum 72 bytes
           </li>
         </ul>
+        {role === "Librarian" && (roleList.error
+          ? <Alert kind="error">{roleList.error}</Alert>
+          : librarianRoles.length > 0 && <RoleChecklist roles={librarianRoles} selected={roles} onChange={setRoles} disabled={busy} />)}
         {formError && <Alert kind="error">{formError}</Alert>}
         <div className="row-actions">
           {onCancel && <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>}

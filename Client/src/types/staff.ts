@@ -4,6 +4,7 @@ import type {
   BookCopyStatus,
   BorrowingRequestStatus,
   CopyCondition,
+  FineType,
   HandoverAction,
 } from "./enums";
 import type { EffectiveCorStatus } from "./verification";
@@ -88,6 +89,8 @@ export interface ClaimRequest {
 export interface ReturnRequest {
   condition: CopyCondition;
   notes?: string;
+  /** DAMAGED/UNUSABLE only: the server records the matching fixed damage fine with the return. */
+  fineType?: Extract<FineType, "DAMAGE_MINOR" | "DAMAGE_MAJOR">;
 }
 /**
  * H7 POST /staff/loans/:loanId/mark-lost. The body is not defined in the source. TO CONFIRM.

@@ -1,5 +1,6 @@
 import type { ISODateTime, PageParams, UUID } from "./api";
-import type { AccountStatus, LibrarianPermission, SettingValueType, UserRole } from "./enums";
+import type { AccountStatus, LibrarianPermission, Permission, SettingValueType, UserRole } from "./enums";
+import type { RoleRef } from "./user";
 
 // system_settings -> Setting (derived)
 export interface Setting {
@@ -7,7 +8,9 @@ export interface Setting {
   value: string | number | boolean | Record<string, unknown>;
   valueType: SettingValueType;
   description: string;
-  updatedAt: ISODateTime;
+  updatedAt: ISODateTime | null;
+  min?: number | null;
+  max?: number | null;
 }
 
 /** D8 PATCH /admin/settings/:key */
@@ -31,6 +34,9 @@ export interface AdminUserRow {
 
 /** Exact shape returned by the live GET /admin/users endpoint. */
 export interface LiveAdminUserRow {
+  id?: UUID;
+  email?: string;
+  roles?: RoleRef[];
   name: string;
   role: UserRole;
   status: "Active" | "Inactive" | "Suspended";
@@ -66,6 +72,30 @@ export interface CreateStaffAccountRequest {
   lastName: string;
   employeeNumber?: string | null;
   permissions?: LibrarianPermission[];
+  /** RBAC role codes; empty = the server's default role for the account type. */
+  roles?: string[];
+}
+
+/** GET /admin/roles row. */
+export interface AdminRole {
+  id: UUID;
+  code: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissions: Permission[];
+  userCount: number;
+}
+
+export interface PermissionInfo {
+  code: Permission;
+  description: string;
+}
+
+export interface RoleRequest {
+  name: string;
+  description?: string | null;
+  permissions: Permission[];
 }
 
 export interface CreatedStaffAccount {
