@@ -5,8 +5,6 @@ import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";

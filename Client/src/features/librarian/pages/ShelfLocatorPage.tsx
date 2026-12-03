@@ -13,8 +13,6 @@ import { SelectField } from "@/components/forms/FormField";
 import Modal from "@/components/ui/Modal";
 import StatStrip from "@/components/layout/StatStrip";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as booksService from "@/services/booksService";
 import { useAuth } from "@/hooks/useAuth";

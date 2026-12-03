@@ -227,7 +227,7 @@ export function AreaLineChart({
                   fill="var(--color-muted, #5e6c64)"
                   fontSize="11"
                   fontWeight="600"
-                  fontVariantNumeric="tabular-nums"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
                 >
                   {tick}
                 </text>

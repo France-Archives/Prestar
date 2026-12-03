@@ -7,8 +7,6 @@ import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as verificationService from "@/services/verificationService";
 import type { StaffCorVerification, VerificationStatus } from "@/types";

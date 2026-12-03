@@ -9,8 +9,6 @@ import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
 import Modal from "@/components/ui/Modal";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import AvailabilityBadge from "@/features/books/components/AvailabilityBadge";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";

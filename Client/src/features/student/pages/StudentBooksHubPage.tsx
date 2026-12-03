@@ -1,8 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import Tabs from "@/components/ui/Tabs";
-import { ROUTES } from "@/app/routeConfig";
 import { MyBorrowingsPanel } from "./MyBorrowingsPage";
 import { MyRequestsPanel } from "./MyRequestsPage";
 import { MyReservationsPanel } from "./MyReservationsPage";

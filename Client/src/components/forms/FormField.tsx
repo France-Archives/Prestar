@@ -78,7 +78,7 @@ export function InputField({ label, error, hint, required, type, ...rest }: Fiel
   );
 }
 
-import CustomSelectField, { type CustomSelectFieldProps, type SelectOption } from "./CustomSelectField";
+import CustomSelectField from "./CustomSelectField";
 export { default as CustomSelectField, type CustomSelectFieldProps, type SelectOption } from "./CustomSelectField";
 
 export function SelectField({

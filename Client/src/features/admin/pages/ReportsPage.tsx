@@ -8,7 +8,6 @@ import StatusBadge from "@/components/data-display/StatusBadge";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
 import Pagination from "@/components/data-display/Pagination";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as reportsService from "@/services/reportsService";
 import type { BorrowingReportRow, FinesReportRow, OverdueReportRow } from "@/types";

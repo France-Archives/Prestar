@@ -4,8 +4,6 @@ import LoadingState from "@/components/feedback/LoadingState";
 import SearchInput from "@/components/forms/SearchInput";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as booksService from "@/services/booksService";
 import type { StaffCopyRow } from "@/types";

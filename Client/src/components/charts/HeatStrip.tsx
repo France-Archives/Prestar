@@ -48,7 +48,7 @@ export function HeatStrip({
   ];
 
   const handlePointerEnter = (
-    e: React.PointerEvent<HTMLButtonElement>,
+    e: React.SyntheticEvent<HTMLButtonElement>, // pointer or keyboard focus; only currentTarget is read
     row: "Issued" | "Returns",
     date: string,
     value: number

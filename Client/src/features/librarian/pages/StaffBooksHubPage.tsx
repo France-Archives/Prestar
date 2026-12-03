@@ -1,9 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import Tabs from "@/components/ui/Tabs";
-import { ROUTES } from "@/app/routeConfig";
-import { useAuth } from "@/hooks/useAuth";
 import { ManageBooksPanel } from "./ManageBooksPage";
 import { ManageCategoriesPanel } from "./ManageCategoriesPage";
 import { ManageAuthorsPanel } from "./ManageAuthorsPage";
@@ -23,7 +20,6 @@ const TAB_CONFIG: { key: StaffBookTab; label: string }[] = [
 ];
 
 export default function StaffBooksHubPage() {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
   const activeTab: StaffBookTab = rawTab && VALID_TABS.includes(rawTab as StaffBookTab)

@@ -6,8 +6,6 @@ import LoadingState from "@/components/feedback/LoadingState";
 import Alert from "@/components/feedback/Alert";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as adminService from "@/services/adminService";
 import type { AcademicTerm } from "@/types";

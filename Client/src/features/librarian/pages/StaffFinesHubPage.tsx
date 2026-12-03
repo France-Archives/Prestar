@@ -1,9 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import Tabs from "@/components/ui/Tabs";
-import { ROUTES } from "@/app/routeConfig";
-import { useAuth } from "@/hooks/useAuth";
 import { FinesManagementPanel } from "./FinesManagementPage";
 import { PaymentRecordingPanel } from "./PaymentRecordingPage";
 
@@ -15,7 +12,6 @@ const TAB_CONFIG: { key: StaffFineTab; label: string }[] = [
 ];
 
 export default function StaffFinesHubPage() {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
   const fineId = searchParams.get("fineId");

@@ -8,7 +8,6 @@ import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import { CheckboxField, InputField, SelectField } from "@/components/forms/FormField";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import { ROUTES } from "@/app/routeConfig";
 import { useBorrowList } from "@/context/BorrowListContext";
 import { useAsync } from "@/hooks/useAsync";

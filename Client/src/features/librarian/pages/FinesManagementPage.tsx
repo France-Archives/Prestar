@@ -11,7 +11,6 @@ import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import Alert from "@/components/feedback/Alert";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
@@ -121,7 +120,6 @@ export function FinesManagementPanel() {
 }
 
 export default function FinesManagementPage() {
-  const { user } = useAuth();
   return (
     <div className="page">
       <PageHero

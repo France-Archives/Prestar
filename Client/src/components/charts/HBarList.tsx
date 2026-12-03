@@ -51,7 +51,6 @@ export function HBarList({
       {displayed.map((item, index) => {
         const ratio = item.count / maxCount;
         const percentOfTop = Math.round(ratio * 100);
-        const bookId = item.bookId ?? item.id;
         // Direct link to the book copies or catalog
         const linkTo = `/staff/books?q=${encodeURIComponent(item.title)}`;
         const isImageBroken = brokenImages[item.id] || !item.coverImageUrl;

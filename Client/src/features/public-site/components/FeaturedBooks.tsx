@@ -1,6 +1,6 @@
 import React, { useRef, useCallback, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ROUTES } from "@/app/routeConfig";
 import { useScreenEnter } from "@/hooks/useScreenEnter";
 import { staggerIn, fadeIn } from "@/lib/motion";

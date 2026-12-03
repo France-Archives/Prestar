@@ -81,7 +81,7 @@ export default function CustomSelectField<T extends string | number = string | n
     const extracted: SelectOption<T>[] = [];
     Children.forEach(children, (child) => {
       if (isValidElement(child) && (child as ReactElement).type === "option") {
-        const props = (child as ReactElement).props;
+        const props = (child as ReactElement<{ value?: unknown; children?: unknown }>).props;
         extracted.push({
           value: props.value as T,
           label: String(props.children ?? props.value),

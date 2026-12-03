@@ -9,8 +9,6 @@ import Money from "@/components/data-display/Money";
 import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/hooks/useAuth";
@@ -166,7 +164,6 @@ export function PaymentRecordingPanel() {
 }
 
 export default function PaymentRecordingPage() {
-  const { user } = useAuth();
   return (
     <div className="page">
       <PageHero
