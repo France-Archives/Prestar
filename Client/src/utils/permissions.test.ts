@@ -104,3 +104,22 @@ describe("staff access and navigation", () => {
     expect(navPaths("STUDENT")).not.toContain(ROUTES.staff.corReview);
   });
 });
+
+describe("database permissions (RBAC)", () => {
+  it("uses /me permissions for feature capabilities and account type for areas", () => {
+    const circulation = { ...sessionUser("LIBRARIAN"), permissions: ["CIRCULATION", "COR_REVIEW", "FINE_PAYMENT", "SHELF_MANAGE"] as const };
+    const user = { ...circulation, permissions: [...circulation.permissions] };
+    expect(can(user, "STAFF_AREA")).toBe(true);
+    expect(can(user, "FINE_MANAGE")).toBe(true);
+    expect(can(user, "SHELF_MANAGE")).toBe(true);
+    expect(can(user, "CATALOG_MANAGE")).toBe(false);
+    expect(can(user, "FINE_WAIVE")).toBe(false);
+    expect(can(user, "ADMIN_AREA")).toBe(false);
+  });
+
+  it("lets an admin with ROLE_MANAGE manage roles but not one whose roles lack it", () => {
+    expect(can({ ...sessionUser("ADMIN"), permissions: ["ROLE_MANAGE"] }, "ROLE_MANAGE")).toBe(true);
+    expect(can({ ...sessionUser("ADMIN"), permissions: ["REPORTS_VIEW"] }, "ROLE_MANAGE")).toBe(false);
+    expect(can({ ...sessionUser("ADMIN"), permissions: [] }, "ADMIN_AREA")).toBe(true);
+  });
+});

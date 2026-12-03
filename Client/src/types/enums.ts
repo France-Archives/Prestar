@@ -100,6 +100,14 @@ export type RelatedEntityType = (typeof RELATED_ENTITY_TYPES)[number];
 export const SETTING_VALUE_TYPES = ["STRING", "NUMBER", "BOOLEAN", "JSON"] as const;
 export type SettingValueType = (typeof SETTING_VALUE_TYPES)[number];
 
+// RBAC permission codes stored in the database (Server migrations/20261203_rbac.sql). /auth/me returns the user's set.
+export const PERMISSIONS = [
+  "STUDENT_SELF", "CIRCULATION", "COR_REVIEW", "FINE_PAYMENT", "FINE_WAIVE", "CATALOG_MANAGE", "SHELF_MANAGE",
+  "USER_MANAGE", "ROLE_MANAGE", "TERM_MANAGE", "SETTINGS_MANAGE", "REPORTS_VIEW", "AUDIT_VIEW", "NOTIFY_BROADCAST",
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+export const isPermission = (code: unknown): code is Permission => PERMISSIONS.includes(code as Permission);
+
 // Librarian permission keys. Names and storage are TO CONFIRM (TC-08, P15).
 // Admin always passes every permission check.
 export const LIBRARIAN_PERMISSIONS = ["COR_REVIEW", "CATALOG_MANAGE", "FINE_PAYMENT"] as const;

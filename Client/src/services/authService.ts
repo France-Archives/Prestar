@@ -14,6 +14,7 @@ import type {
   UpdateProfileRequest,
   VerifyEmailRequest,
 } from "@/types";
+import { isPermission } from "@/types";
 import { apiClient, apiGet, apiPatch, apiPost, apiPut } from "@/services/apiClient";
 import { ApiError, fail, toApiError } from "@/utils/errors";
 
@@ -52,7 +53,9 @@ interface BackendSessionUser {
     program: string | null;
     yearLevel: number | null;
   } | null;
-  librarian: null;
+  librarian: unknown;
+  roles?: { id: number | string; code: string; name: string }[];
+  permissions?: string[];
 }
 
 function isAccountStatus(status: string): status is AccountStatus {
@@ -98,6 +101,8 @@ function mapBackendSessionUser(user: BackendSessionUser): SessionUser {
         }
       : null,
     librarian: null,
+    roles: (user.roles ?? []).map((r) => ({ id: String(r.id), code: r.code, name: r.name })),
+    permissions: [...new Set((user.permissions ?? []).filter(isPermission))],
   };
 }
 

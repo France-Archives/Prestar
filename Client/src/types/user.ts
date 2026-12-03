@@ -1,5 +1,5 @@
 import type { ISODateTime, UUID } from "./api";
-import type { AccountStatus, LibrarianPermission, UserRole } from "./enums";
+import type { AccountStatus, LibrarianPermission, Permission, UserRole } from "./enums";
 
 // users -> AuthUser
 export interface AuthUser {
@@ -42,6 +42,16 @@ export interface SessionUser extends AuthUser {
   displayName: string;
   student: StudentProfile | null;
   librarian: LibrarianProfile | null;
+  /** RBAC roles from /auth/me. */
+  roles?: RoleRef[];
+  /** RBAC permissions from /auth/me (union of roles). Missing = fall back to account-type rules. */
+  permissions?: Permission[];
+}
+
+export interface RoleRef {
+  id?: string;
+  code: string;
+  name: string;
 }
 
 /** Short student reference used by staff tables. */

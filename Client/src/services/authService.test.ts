@@ -144,6 +144,21 @@ describe("live signup and session requests", () => {
       .resolves.toMatchObject({ role: frontendRole });
   });
 
+  it("maps RBAC roles and keeps only known permission codes from /me", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { message: "Login successful." } });
+    vi.mocked(apiGet).mockResolvedValue({
+      ...sessionResponse,
+      role: "Librarian",
+      student: null,
+      roles: [{ id: 2, code: "LIBRARIAN_CIRCULATION", name: "Librarian – Circulation" }],
+      permissions: ["CIRCULATION", "COR_REVIEW", "NOT_A_PERMISSION", "CIRCULATION"],
+    });
+
+    const user = await login({ email: sessionResponse.email, password: "StrongPassword123!" });
+    expect(user.roles).toEqual([{ id: "2", code: "LIBRARIAN_CIRCULATION", name: "Librarian – Circulation" }]);
+    expect(user.permissions).toEqual(["CIRCULATION", "COR_REVIEW"]);
+  });
+
   it("maps the backend invalid-credentials response to the login-specific error", async () => {
     vi.mocked(apiClient.post).mockRejectedValue({
       isAxiosError: true,
