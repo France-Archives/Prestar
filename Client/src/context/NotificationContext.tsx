@@ -1,9 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NotificationItem } from "@/types";
 import * as notificationsService from "@/services/notificationsService";
-import { subscribeStore } from "@/services/mockStore";
 import { useAuth } from "@/hooks/useAuth";
-import { USE_MOCKS } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 
 const RECENT_COUNT = 5;
@@ -24,8 +22,8 @@ export const NotificationContext = createContext<NotificationContextValue | null
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [unreadCount, setUnreadCount] = useState<number | null>(USE_MOCKS ? 0 : null);
-  const [recent, setRecent] = useState<NotificationItem[] | null>(USE_MOCKS ? [] : null);
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [recent, setRecent] = useState<NotificationItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
@@ -59,8 +57,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [userId, refresh]);
 
-  // TEMPORARY MOCK: refresh after any mock mutation.
-  useEffect(() => (userId && USE_MOCKS ? subscribeStore(() => void refresh()) : undefined), [userId, refresh]);
+
 
   useEffect(() => {
     if (!userId) return;

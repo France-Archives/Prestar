@@ -1,6 +1,6 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BookCopy, Menu, Search } from "lucide-react";
+import { BookCopy, Menu, Search, X } from "lucide-react";
 import logoSrc from "@/assets/images/prestar-logo.png";
 import SearchInput from "@/components/forms/SearchInput";
 import { ROUTES, homePathFor } from "@/app/routeConfig";
@@ -20,7 +20,7 @@ interface AppNavbarProps {
 // Student pages whose own data the header search filters (live, via ?q=).
 const LIVE_SEARCH: Record<string, string> = {
   [ROUTES.student.books]: "Search books by title, author or ISBN…",
-  [ROUTES.student.borrowings]: "Search my borrowings…",
+  [ROUTES.student.borrowings]: "Search my books…",
   [ROUTES.student.requests]: "Search my requests…",
   [ROUTES.student.reservations]: "Search my reservations…",
   [ROUTES.student.renewals]: "Search my renewals…",
@@ -59,6 +59,22 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { items: borrowListItems } = useBorrowList();
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  // Close mobile search on route change or when switching to desktop
+  useEffect(() => {
+    setMobileSearchOpen(false);
+  }, [pathname, isDesktop]);
+
+  // Close mobile search on Escape
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileSearchOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileSearchOpen]);
 
   if (!user) return null;
   const isStudent = user.role === "STUDENT";
@@ -67,6 +83,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
   const isStaffArea = path === "/staff" || path.startsWith("/staff/");
   const livePlaceholder = isStudent ? LIVE_SEARCH[path] : undefined;
   const catalogSearch = isStudent && !livePlaceholder && (path === ROUTES.student.dashboard || path.startsWith(`${ROUTES.student.books}/`));
+  const hasSearch = Boolean(livePlaceholder || catalogSearch);
   const borrowListCount = borrowListItems.length;
 
   const menuLabel = !isDesktop ? (drawerOpen ? "Close menu" : "Open menu") : collapsed ? "Expand sidebar" : "Collapse sidebar";
@@ -74,10 +91,11 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
   return (
     <header className="app-header">
       <div className="app-header__inner">
+        {/* Left cell: Burger + Logo + Role badge + Dashboard chip */}
         <div className="app-header__lead">
           <button
             type="button"
-            className="app-iconbtn"
+            className="app-header__burger"
             aria-label={menuLabel}
             aria-expanded={isDesktop ? !collapsed : drawerOpen}
             aria-controls="app-sidebar"
@@ -86,7 +104,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             <Menu size={22} strokeWidth={1.9} aria-hidden="true" />
           </button>
           <Link to={homePathFor(user)} className="app-header__brand" aria-label="PRESTAR home">
-            <span className="app-brand-art" style={{ "--h": "3.25rem" } as CSSProperties}>
+            <span className="app-brand-art">
               <img src={logoSrc} alt="" />
             </span>
           </Link>
@@ -102,15 +120,29 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
           )}
         </div>
 
-        {/* key={path}: a fresh search box on every page, so text never leaks from one page to another. */}
-        {livePlaceholder ? (
-          <LiveSearch key={path} placeholder={livePlaceholder} />
-        ) : catalogSearch ? (
-          <CatalogSearch key={path} />
-        ) : (
-          <div />
-        )}
+        {/* Center cell: Truly centered search bar (empty when role has no search) */}
+        <div className="app-header__center">
+          {hasSearch ? (
+            isDesktop ? (
+              livePlaceholder ? (
+                <LiveSearch key={path} placeholder={livePlaceholder} />
+              ) : (
+                <CatalogSearch key={path} />
+              )
+            ) : (
+              <button
+                type="button"
+                className="app-header__icon-btn"
+                aria-label="Open search"
+                onClick={() => setMobileSearchOpen(true)}
+              >
+                <Search size={20} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            )
+          ) : null}
+        </div>
 
+        {/* Right cell: Notifications + Borrow list + Profile */}
         <div className="app-header__end">
           <NotificationBell />
           {isStudent && (
@@ -118,8 +150,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
               to={ROUTES.student.borrowList}
               aria-label={borrowListCount > 0 ? `My Borrow List, ${borrowListCount} item${borrowListCount === 1 ? "" : "s"}` : "My Borrow List"}
               title="My Borrow List"
-              className="relative grid h-10 w-10 place-items-center rounded-lg text-forest hover:bg-mist"
-              style={{ textDecoration: "none" }}
+              className="app-header__icon-btn"
             >
               <BookCopy size={20} strokeWidth={1.8} aria-hidden="true" />
               {borrowListCount > 0 && (
@@ -132,6 +163,28 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
           <UserMenu />
         </div>
       </div>
+
+      {/* Mobile search overlay */}
+      {hasSearch && !isDesktop && mobileSearchOpen && (
+        <div className="app-header__search-overlay" role="dialog" aria-modal="true" aria-label="Search">
+          <button
+            type="button"
+            className="app-header__burger"
+            style={{ marginLeft: 0 }}
+            aria-label="Close search"
+            onClick={() => setMobileSearchOpen(false)}
+          >
+            <X size={20} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+          <div className="app-header__search-overlay-input">
+            {livePlaceholder ? (
+              <LiveSearch key={`overlay-${path}`} placeholder={livePlaceholder} />
+            ) : (
+              <CatalogSearch key={`overlay-${path}`} />
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

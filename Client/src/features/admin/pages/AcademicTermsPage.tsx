@@ -45,7 +45,7 @@ export default function AcademicTermsPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="System" title="Academic terms" description="Configure term dates and COR deadlines. Approved CORs are valid from the term start to the term end." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact actions={<Button onClick={() => setEditing("new")}>Add term</Button>} />
+      <PageHero eyebrow="System" title="Academic terms" description="Configure term dates and COR deadlines. Approved CORs are valid from the term start to the term end." compact actions={<Button onClick={() => setEditing("new")}>Add term</Button>} />
       {editError && <Alert kind="error">{editError}</Alert>}
       {list.loading && !list.data ? (
         <LoadingState rows={3} />

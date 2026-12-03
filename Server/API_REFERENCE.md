@@ -23,8 +23,15 @@
 8. [Reservations (FIFO Queue System)](#8-reservations-fifo-queue-system)
    - [Renewals](#8b-renewals)
 9. [Notifications](#9-notifications)
+   - [Broadcast Notice (`POST /api/admin/notifications/broadcast`)](#95-post-apiadminnotificationsbroadcast)
+   - [List All Notifications (`GET /api/admin/notifications`)](#96-get-apiadminnotifications)
 10. [Admin Account Management & Audit Logs](#10-admin-account-management)
    - [Audit Logs (`GET /api/admin/audit-logs`)](#103-get-apiadminaudit-logs)
+   - [Student Details for Admin (`GET /api/admin/students/:studentId`)](#104-get-apiadminstudentsstudentid)
+   - [System Settings (`GET /api/admin/settings`)](#105-get-apiadminsettings)
+11. [Users](#11-users)
+   - [List Users (`GET /api/users`)](#111-get-apiusers)
+   - [Update User Status (`PATCH /api/admin/users/:id/status`)](#112-patch-apiadminusersidstatus)
 12. [Fines & Payments (Cash Only)](#12-fines--payments-cash-only)
 13. [Shelf Locator & Inventory Management](#13-shelf-locator--inventory-management)
    - [Search Shelf Copies (`GET /api/shelf-locator`)](#131-get-apishelf-locator-or-get-apishelf-locations)
@@ -33,6 +40,10 @@
    - [Get Copies of a Book (`GET /api/books/:id/copies`)](#134-get-apibooksidcopies)
    - [Update Copy Shelf Location (`PATCH /api/shelf-locator/copies/:copyId`)](#135-patch-apishelf-locatorcopiescopyid)
    - [Bulk Update Shelf Locations (`PATCH /api/shelf-locator/bulk`)](#136-patch-apishelf-locatorbulk)
+14. [Staff Circulation & Student Lookup](#14-staff-circulation--student-lookup)
+   - [List Students for Staff (`GET /api/staff/students`)](#141-get-apistaffstudents)
+   - [Student Penalty & Eligibility Check (`GET /api/staff/students/:studentId/penalty-check`)](#142-get-apistaffstudentsstudentidpenalty-check)
+15. [Not Available Yet (Blocked Features & Schema Requirements)](#15-not-available-yet-blocked-features--schema-requirements)
 
 ---
 
@@ -2765,6 +2776,94 @@ Mark all of the authenticated user's unread notifications as read.
 
 ---
 
+### 9.5 `POST /api/admin/notifications/broadcast`
+Broadcast a general in-app notice to a targeted audience of active users (`ALL_STUDENTS`, `ALL_STAFF`, or all active users). Creates individual notifications and an audit log record.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Admin only |
+
+**Request body**
+```json
+{
+  "audience": "ALL_STUDENTS",
+  "title": "Scheduled Library System Maintenance",
+  "message": "The online catalog will be offline for maintenance this Sunday from 1:00 AM to 4:00 AM."
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `audience` | string | Optional target audience: `"ALL_STUDENTS"` (role Student), `"ALL_STAFF"` (roles Librarian and Admin), or omitted/empty for all active users. |
+| `title` | string | Required, non-empty notice title. |
+| `message` | string | Required, non-empty notice body. |
+
+**Success `200`**
+```json
+{
+  "message": "Notice broadcast to 150 recipients.",
+  "recipients": 150
+}
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not an Admin |
+| `422` | Title or message missing or empty |
+
+---
+
+### 9.6 `GET /api/admin/notifications`
+List all notifications across the system for administrative oversight, sorted by creation date descending. Supports search and pagination.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Admin only |
+
+**Query parameters**
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `page` | integer | `1` | Page number (min 1). |
+| `pageSize` / `limit` | integer | `10` | Number of items per page (1 to 100). |
+| `type` | string | — | Filter by notification type code (e.g. `GENERAL`, `LOAN_DUE_SOON`, `FINE_ASSESSED`). |
+| `search` | string | — | Case-insensitive substring match against `title` and `message`. |
+
+**Success `200`**
+```json
+{
+  "data": [
+    {
+      "id": "101",
+      "type": "GENERAL",
+      "title": "Scheduled Library System Maintenance",
+      "message": "The online catalog will be offline for maintenance this Sunday from 1:00 AM to 4:00 AM.",
+      "relatedEntityType": null,
+      "relatedEntityId": null,
+      "readAt": null,
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "recipientName": "Juan Dela Cruz"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "pageSize": 10,
+    "total": 1
+  }
+}
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not an Admin |
+
+---
+
 ## 10. Admin Account Management
 
 **Prefix**: `/api/admin`  
@@ -2946,6 +3045,94 @@ Retrieve immutable audit logs tracking actions by administrators and librarians 
 
 ---
 
+### 10.4 `GET /api/admin/students/:studentId`
+Composed student profile and administrative overview for Admin users. Combines user account information, profile details, current term COR summary, all verification history, loans, reservations, penalties, and real-time eligibility check.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Admin only |
+
+**Path parameters**
+| Param | Type | Description |
+|---|---|---|
+| `studentId` | string / integer | Target student's user ID or student number. |
+
+**Success `200`**
+```json
+{
+  "user": {
+    "id": "12",
+    "email": "student@wmsu.edu.ph",
+    "role": "STUDENT",
+    "accountStatus": "ACTIVE",
+    "emailVerifiedAt": "2026-10-15T08:00:00.000Z",
+    "displayName": "Juan Dela Cruz",
+    "studentId": "12",
+    "studentNumber": "2024-00123",
+    "employeeNumber": null,
+    "createdAt": "2026-10-15T08:00:00.000Z"
+  },
+  "profile": {
+    "id": "12",
+    "studentNumber": "2024-00123",
+    "firstName": "Juan",
+    "lastName": "Dela Cruz",
+    "program": "BSCS",
+    "email": "student@wmsu.edu.ph",
+    "accountStatus": "ACTIVE"
+  },
+  "cor": {
+    "status": "APPROVED",
+    "termName": "First Semester 2026-2027",
+    "effectiveStartDate": "2026-08-01",
+    "effectiveEndDate": "2026-12-31",
+    "verifiedAt": "2026-08-05T09:00:00.000Z"
+  },
+  "verifications": [
+    {
+      "id": "5",
+      "termId": "1",
+      "termName": "First Semester 2026-2027",
+      "status": "APPROVED",
+      "submittedAt": "2026-08-01T10:00:00.000Z",
+      "reviewedAt": "2026-08-05T09:00:00.000Z",
+      "effectiveStartDate": "2026-08-01",
+      "effectiveEndDate": "2026-12-31"
+    }
+  ],
+  "loans": [],
+  "reservations": [],
+  "fines": [],
+  "penaltyCheck": {
+    "studentId": "12",
+    "checkedAt": "2026-11-28T12:00:00.000Z",
+    "eligible": true,
+    "accountStatus": "ACTIVE",
+    "emailVerified": true,
+    "corStatus": "APPROVED",
+    "activeCommitmentCount": 0,
+    "reasons": [],
+    "overdueLoans": [],
+    "unpaidFines": []
+  }
+}
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not an Admin |
+| `404` | We could not find that student |
+
+---
+
+### 10.5 `GET /api/admin/settings`
+Returns `{ data: Setting[] }` from the `system_settings` table (permission `SETTINGS_MANAGE`). Settings can be edited with `PATCH /api/admin/settings/:key`. See section 16.
+
+---
+
 ## 11. Users
 
 **Prefix**: `/api/users` (staff) or `/api/admin/users` (admin only)
@@ -2992,6 +3179,60 @@ Retrieve all users in the system. Returns only **name**, **status**, and **role*
 |---|---|
 | `401` | Authentication required |
 | `403` | Role is not Admin or Librarian (for `/api/users`) or not Admin (for `/api/admin/users`) |
+
+---
+
+### 11.2 `PATCH /api/admin/users/:id/status`
+*(Alias: `PUT /api/admin/users/:id/status`)*  
+Change an account status (`ACTIVE`, `SUSPENDED`, `DISABLED` / `INACTIVE`) with an audited reason. Emits an audit log entry (`USER_STATUS_CHANGED`) and automatically generates in-app notifications (`ACCOUNT_SUSPENDED` or `ACCOUNT_REACTIVATED`) for the user. Self-status changes are strictly prevented.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Admin only |
+
+**Path parameters**
+| Param | Type | Description |
+|---|---|---|
+| `id` | integer / string | Target user's ID. |
+
+**Request body**
+```json
+{
+  "status": "SUSPENDED",
+  "reason": "Repeated failure to return books on time after grace period."
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | string | Target account status: `"ACTIVE"`, `"SUSPENDED"`, or `"DISABLED"` / `"INACTIVE"`. |
+| `reason` | string | Required, non-empty explanation for changing the user's status. |
+
+**Success `200`**
+```json
+{
+  "id": "12",
+  "email": "student@wmsu.edu.ph",
+  "role": "STUDENT",
+  "accountStatus": "SUSPENDED",
+  "emailVerifiedAt": "2026-10-15T08:00:00.000Z",
+  "displayName": "Juan Dela Cruz",
+  "studentId": "12",
+  "studentNumber": "2024-00123",
+  "employeeNumber": null,
+  "createdAt": "2026-10-15T08:00:00.000Z"
+}
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not an Admin, or attempting to change the status of your own account |
+| `404` | We could not find that user |
+| `409` | The account already has this status |
+| `422` | Reason required, or invalid status value |
 
 ---
 
@@ -3159,7 +3400,7 @@ Waive an unpaid penalty with an audited reason. Only unpaid penalties can be wai
 | Property | Value |
 |---|---|
 | **Auth required** | Yes |
-| **Role** | `Admin`, `Librarian` |
+| **Role** | Admin only |
 
 **URL parameters**
 | Param | Type | Description |
@@ -3183,6 +3424,8 @@ Waive an unpaid penalty with an audited reason. Only unpaid penalties can be wai
 
 | Status | Condition | Code |
 |---|---|---|
+| `401` | Not authenticated | `UNAUTHENTICATED` |
+| `403` | Not an Admin | `FORBIDDEN` |
 | `404` | Penalty not found | `NOT_FOUND` |
 | `409` | Penalty already `Paid` or `Waived` | `INVALID_STATE` |
 | `422` | Missing or empty reason | `VALIDATION_ERROR` |
@@ -3562,7 +3805,130 @@ Get all physical copies and their shelf locations for a specific book title.
 
 ---
 
-## 14. Access Control (RBAC), Settings & Notification Management
+## 14. Staff Circulation & Student Lookup
+
+**Prefix**: `/api/staff`  
+Routes for circulation desk staff (`Librarian`, `Admin`) to search student records, verify enrollment status, and run real-time borrow eligibility and penalty checks.
+
+### 14.1 `GET /api/staff/students`
+Search and list student accounts for circulation operations.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Librarian or Admin |
+
+**Query parameters**
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `search` | string | — | Case-insensitive substring match against `student_number`, `first_name`, `last_name`, or `email`. |
+
+**Success `200`**
+```json
+[
+  {
+    "id": "12",
+    "studentNumber": "2024-00123",
+    "firstName": "Juan",
+    "lastName": "Dela Cruz",
+    "program": "BSCS",
+    "email": "juan@wmsu.edu.ph",
+    "accountStatus": "ACTIVE"
+  }
+]
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not a Librarian or Admin |
+
+---
+
+### 14.2 `GET /api/staff/students/:studentId/penalty-check`
+Run a real-time circulation penalty and borrowing eligibility check for a student at the desk. Evaluates account status, email verification, active academic term COR approval, overdue loans, and unpaid penalty balances.
+
+| Property | Value |
+|---|---|
+| **Auth required** | Yes |
+| **Role** | Librarian or Admin |
+
+**Path parameters**
+| Param | Type | Description |
+|---|---|---|
+| `studentId` | string / integer | Target student's user ID or student number. |
+
+**Success `200`**
+```json
+{
+  "studentId": "12",
+  "checkedAt": "2026-11-28T12:00:00.000Z",
+  "eligible": false,
+  "accountStatus": "ACTIVE",
+  "emailVerified": true,
+  "corStatus": "APPROVED",
+  "activeCommitmentCount": 2,
+  "reasons": [
+    {
+      "code": "UNPAID_FINE",
+      "message": "Student has an outstanding penalty balance.",
+      "blocking": true
+    }
+  ],
+  "overdueLoans": [
+    {
+      "loanId": "5",
+      "bookTitle": "Clean Architecture",
+      "dueAt": "2026-11-20T10:00:00.000Z",
+      "daysOverdue": 8
+    }
+  ],
+  "unpaidFines": [
+    {
+      "fineId": "3",
+      "fineType": "DAMAGE_MINOR",
+      "fineTypeLabel": "Minor damage",
+      "balance": 50
+    }
+  ]
+}
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `401` | Not authenticated |
+| `403` | Not a Librarian or Admin |
+| `404` | We could not find that student |
+
+---
+
+## 15. Not Available Yet (Blocked Features & Schema Requirements)
+
+Editable system settings and fine-grained staff permissions are now available; see section 16.
+
+The following capabilities are blocked in the live API due to missing database columns, tables, or backend routes. Each item identifies the required database change:
+
+### 1. Hold Handover Window
+- **Current state**: Ready borrow requests do not transition into a dedicated `'On Hold'` state to enforce an expiring pickup hold window.
+- **Required DB change**: Add an `'On Hold'` value to the status constraint/enum on `public.borrow_requests`, along with hold timestamp columns (`hold_expires_at TIMESTAMPTZ`) and an automated background expiry worker.
+
+### 2. Staff Cancellation Tracking
+- **Current state**: Borrow requests and reservations do not record which staff member performed a cancellation or the formal cancellation reason.
+- **Required DB change**: Add `cancelled_by BIGINT REFERENCES users(user_id)` and `cancellation_reason TEXT` columns to `public.borrow_requests` and `public.reservations`.
+
+### 3. Adding a Single Book Copy
+- **Current state**: Adding a single copy of an existing catalog title without a full bulk catalog import does not have an explicit standalone API endpoint.
+- **Required DB change**: **No database change required.** The `public.book_copies` table already supports individual copy rows. Requires a new route and controller handler (e.g. `POST /api/books/:id/copies`).
+
+### 4. Manual Fines Assessment
+- **Current state**: Fines/penalties are created automatically by the backend return process for damaged or lost books (`DAMAGE_MINOR`, `DAMAGE_MAJOR`, `LOST`). Arbitrary manual fines cannot be created by staff.
+- **Required DB change**: Add `assessed_by BIGINT REFERENCES users(user_id)`, `assessment_reason TEXT`, and support for manual penalty categories on the `public.penalties` table, alongside a `POST /api/fines` creation endpoint.
+
+---
+
+## 16. Access Control (RBAC), Settings & Notification Management
 
 Authorization is **role-based and stored in the database** (`migrations/20261203_rbac.sql`): `roles`, `permissions`, `role_permissions`, `user_roles`. A user may hold **many roles**; their permissions are the union. `users.role` is only the account type (Student / Librarian / Admin: profile table and home page). Every protected route checks a permission with `requirePermission(...)`, never a role name.
 

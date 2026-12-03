@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  user: { current: { role: "LIBRARIAN", librarian: { permissions: ["CATALOG_MANAGE"] } } },
+  user: { current: { role: "LIBRARIAN" } },
   getBookCopies: vi.fn(),
   listShelfOverview: vi.fn(),
   updateCopyShelf: vi.fn(),
@@ -46,7 +47,7 @@ const overview = {
 
 describe("BookCopiesPanel", () => {
   beforeEach(() => {
-    mocks.user.current = { role: "LIBRARIAN", librarian: { permissions: ["CATALOG_MANAGE"] } };
+    mocks.user.current = { role: "LIBRARIAN" };
     mocks.getBookCopies.mockReset().mockResolvedValue(result);
     mocks.listShelfOverview.mockReset().mockResolvedValue(overview);
     mocks.updateCopyShelf.mockReset().mockResolvedValue(undefined);
@@ -72,7 +73,7 @@ describe("BookCopiesPanel", () => {
   });
 
   it("shows copy details read-only without catalog capability", async () => {
-    mocks.user.current = { role: "LIBRARIAN", librarian: { permissions: [] } };
+    mocks.user.current = { role: "STUDENT" };
     render(<BookCopiesPanel bookId="42" />);
     expect(await screen.findByText("Copy locations are read-only for your account.")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "New shelf for ACC-101" })).toBeNull();

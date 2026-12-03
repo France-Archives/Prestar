@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Alert from "@/components/feedback/Alert";
@@ -18,7 +17,6 @@ import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
 import type { BookDetail } from "@/types";
-import { USE_MOCKS } from "@/utils/constants";
 import { formatPeso } from "@/utils/formatCurrency";
 import { can } from "@/utils/permissions";
 import BookForm from "../components/BookForm";
@@ -27,7 +25,11 @@ import BookCopiesPanel from "../components/BookCopiesPanel";
 const PAGE_SIZE = 10;
 type Dialog = { kind: "form"; book: BookDetail | null } | { kind: "archive"; book: BookDetail } | { kind: "copies"; book: BookDetail } | null;
 
-export default function ManageBooksPage() {
+export function ManageBooksPanel() {
+  return <ManageBooksPage hideHero />;
+}
+
+export default function ManageBooksPage({ hideHero = false }: { hideHero?: boolean } = {}) {
   const toast = useToast();
   const { user } = useAuth();
   const canManage = can(user, "CATALOG_MANAGE");
@@ -79,11 +81,7 @@ export default function ManageBooksPage() {
       <div className="manage-books-actions">
         <div className="row-actions manage-books-actions__desktop">
           {canManage && <Button variant="secondary" size="sm" onClick={edit}>Edit</Button>}
-          {USE_MOCKS ? (
-            <Link to={ROUTES.staff.bookCopies(book.id)} className="btn btn-secondary btn-sm" style={{ textDecoration: "none" }}>Copies</Link>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={copies}>Copies</Button>
-          )}
+          <Button variant="secondary" size="sm" onClick={copies}>Copies</Button>
           {canManage && <Button variant={book.isArchived ? "secondary" : "danger-outline"} size="sm" onClick={archive}>{book.isArchived ? "Restore" : "Archive"}</Button>}
         </div>
         <details
@@ -102,9 +100,7 @@ export default function ManageBooksPage() {
           <summary className="btn btn-secondary book-actions-menu__trigger" aria-haspopup="menu" aria-label={`Actions for ${book.title}`}>⋯</summary>
           <div className="book-actions-menu__items" role="menu" aria-label={`Actions for ${book.title}`}>
             {canManage && <button type="button" role="menuitem" onClick={edit}>Edit</button>}
-            {USE_MOCKS
-              ? <Link role="menuitem" to={ROUTES.staff.bookCopies(book.id)}>Copies</Link>
-              : <button type="button" role="menuitem" onClick={copies}>Copies</button>}
+            <button type="button" role="menuitem" onClick={copies}>Copies</button>
             {canManage && <button type="button" role="menuitem" className={!book.isArchived ? "book-actions-menu__archive" : undefined} onClick={archive}>{book.isArchived ? "Restore" : "Archive"}</button>}
           </div>
         </details>
@@ -142,15 +138,16 @@ export default function ManageBooksPage() {
   ];
 
   return (
-    <div className="page manage-books-page">
-      <PageHero
-        eyebrow="Catalog"
-        title="Books"
-        description="Search and browse the catalog. Titles with active loans, requests, or reservations cannot be archived."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
-        compact
-        actions={canManage ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
-      />
+    <div className={hideHero ? "panel-content manage-books-page" : "page manage-books-page"}>
+      {!hideHero && (
+        <PageHero
+          eyebrow="Catalog"
+          title="Books"
+          description="Search and browse the catalog. Titles with active loans, requests, or reservations cannot be archived."
+          compact
+          actions={canManage ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
+        />
+      )}
       <div className="toolbar manage-books-toolbar" style={{ marginTop: 0 }}>
         <SearchInput
           value={search}
@@ -174,6 +171,7 @@ export default function ManageBooksPage() {
             {(categories.data ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </label>
+        {hideHero && canManage && <Button onClick={() => openForm(null)}>Add book</Button>}
       </div>
       <Alert kind="info">Archived titles stay in the catalog so they can be restored. Copy status and condition are updated through circulation.</Alert>
       {categories.error && <p className="subtle" role="status">Category filtering is unavailable: {categories.error}</p>}

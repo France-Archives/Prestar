@@ -2,9 +2,8 @@ import { useRef, useState, type FormEvent } from "react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
-import { CheckboxField, InputField } from "@/components/forms/FormField";
-import { LIBRARIAN_PERMISSIONS, type CreateStaffAccountRequest, type LibrarianPermission } from "@/types";
-import { USE_MOCKS } from "@/utils/constants";
+import { InputField } from "@/components/forms/FormField";
+import type { CreateStaffAccountRequest, LibrarianPermission } from "@/types";
 import { describeError } from "@/utils/errors";
 import { passwordChecks, validateEmail, validateName, validatePassword, validatePasswordMatch } from "@/utils/validators";
 
@@ -58,9 +57,9 @@ export interface StaffAccountSubmissionResult {
 }
 
 export async function submitStaffAccountForm(
-  role: "Librarian" | "Admin",
+  _role: "Librarian" | "Admin",
   values: StaffAccountFormValues,
-  permissions: LibrarianPermission[],
+  _permissions: LibrarianPermission[],
   onCreate: (request: CreateStaffAccountRequest) => Promise<unknown>,
 ): Promise<StaffAccountSubmissionResult> {
   const fieldErrors = validateStaffAccountForm(values);
@@ -72,7 +71,6 @@ export async function submitStaffAccountForm(
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       employeeNumber: values.employeeNumber.trim() || null,
-      ...(role === "Librarian" && USE_MOCKS ? { permissions } : {}),
     });
     return { fieldErrors: {}, formError: null, success: true };
   } catch (error) {
@@ -111,7 +109,6 @@ export default function StaffAccountForm({
   requireConfirmation = false,
 }: StaffAccountFormProps) {
   const [values, setValues] = useState(EMPTY_VALUES);
-  const [permissions, setPermissions] = useState<LibrarianPermission[]>([]);
   const [errors, setErrors] = useState<StaffAccountFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -123,18 +120,12 @@ export default function StaffAccountForm({
     setValues((current) => ({ ...current, [field]: event.target.value }));
   };
 
-  const togglePermission = (permission: LibrarianPermission) => {
-    setPermissions((current) => current.includes(permission)
-      ? current.filter((value) => value !== permission)
-      : [...current, permission]);
-  };
-
   const create = async () => {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     try {
-      const result = await submitStaffAccountForm(role, values, permissions, onCreate);
+      const result = await submitStaffAccountForm(role, values, [], onCreate);
       setErrors(result.fieldErrors);
       setFormError(result.formError);
       if (!result.success) {
@@ -143,7 +134,6 @@ export default function StaffAccountForm({
         return;
       }
       setValues(EMPTY_VALUES);
-      setPermissions([]);
       setErrors({});
       setSuccess(`${role} account created successfully.`);
       onDone?.();
@@ -187,14 +177,6 @@ export default function StaffAccountForm({
             {new TextEncoder().encode(values.password).length <= 72 ? "✓" : "○"} Maximum 72 bytes
           </li>
         </ul>
-        {role === "Librarian" && USE_MOCKS && (
-          <fieldset className="stack" style={{ gap: 6 }}>
-            <legend style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-forest)" }}>Extra permissions</legend>
-            {LIBRARIAN_PERMISSIONS.map((permission) => (
-              <CheckboxField key={permission} label={PERMISSION_LABELS[permission]} checked={permissions.includes(permission)} onChange={() => togglePermission(permission)} />
-            ))}
-          </fieldset>
-        )}
         {formError && <Alert kind="error">{formError}</Alert>}
         <div className="row-actions">
           {onCancel && <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>}

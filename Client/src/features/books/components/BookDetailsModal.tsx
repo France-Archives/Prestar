@@ -76,7 +76,7 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
     try {
       await reservationsService.createReservation({ bookId: book.id, requestedDurationDays: 7 });
       toast.success("You joined the reservation queue.");
-      go(ROUTES.student.reservations);
+      go(`${ROUTES.student.borrowings}?tab=waiting`);
     } catch (e) {
       setProblem({ message: describeError(e), code: (e as { code?: string }).code });
       reload(); // availability may have changed (409 conflicts)
@@ -170,28 +170,44 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
       {mode === "request" && modal && (
         <p className="bk-modal__helper">
           <Info size={15} aria-hidden="true" />
-          <span>Add titles to your borrow list, review each quantity and duration, then submit. Approved copies are held for pickup; loans start at handover.</span>
+          <span>Approved requests are held for pickup; loan starts at handover.</span>
         </p>
       )}
       {borrowDialogOpen && modal && (
         <ConfirmDialog
-          title={`Borrow ${book.title}?`}
-          message={`We will submit a ${duration}-day borrowing request. Pickup details are provided after approval, and the loan due date is set at handover.`}
-          details={[{ label: "Book", value: book.title }, { label: "Loan duration", value: `${duration} days` }]}
+          title="Borrow this book?"
+          className="borrow-confirm-dialog"
           confirmLabel="Confirm Borrow"
           loading={busy}
           onClose={() => setBorrowDialogOpen(false)}
           onConfirm={borrow}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "12px 0" }}>
-            <BookCover src={book.coverImageUrl} title={book.title} author={authors} />
-            <p className="subtle" style={{ margin: 0 }}>
-              Pickup deadline and instructions will be available once the request is approved. Your loan period begins when the book is handed over.
-            </p>
+          <div className="borrow-confirm__layout">
+            <div className="borrow-confirm__cover">
+              <BookCover src={book.coverImageUrl} title={book.title} author={authors} />
+            </div>
+            <div className="borrow-confirm__details">
+              <div className="borrow-confirm__meta">
+                <h3 className="borrow-confirm__title" title={book.title}>{book.title}</h3>
+                <p className="borrow-confirm__author">by <strong>{authors}</strong></p>
+              </div>
+              <SelectField
+                custom
+                label="Loan duration"
+                value={duration}
+                onChange={(event) => setDuration(Number(event.target.value) as AllowedDurationDays)}
+              >
+                {DURATION_OPTIONS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
+              </SelectField>
+              <p className="borrow-confirm__note">
+                Pickup details are given after approval. Your loan period starts at handover.
+              </p>
+            </div>
           </div>
-          <SelectField label="Loan duration" value={duration} onChange={(event) => setDuration(Number(event.target.value) as AllowedDurationDays)}>
-            {DURATION_OPTIONS.map((days) => <option key={days} value={days}>{days} days</option>)}
-          </SelectField>
         </ConfirmDialog>
       )}
       {reservationConfirmOpen && (

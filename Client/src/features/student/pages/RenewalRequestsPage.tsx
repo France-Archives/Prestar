@@ -23,26 +23,29 @@ const COLUMNS: Column<RenewalView>[] = [
   { key: "decisionReason", header: "Reason", render: (r) => r.decisionReason ?? "—" },
 ];
 
-// Renewals are decided automatically. To renew, use "Renew" on an active loan.
-export default function RenewalRequestsPage() {
+export function RenewalRequestsPanel() {
   const list = useAsync(() => renewalsService.listMyRenewals(), []);
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
 
   // Search runs on the loaded renewal records (book, result, reason).
   const rows = (list.data ?? []).filter((r) => matchesSearch(q, r.bookTitle, statusLabel(r.status), r.decisionReason));
 
+  if (list.loading) return <LoadingState rows={3} />;
+  if (list.error) return <ErrorState message={list.error} onRetry={() => void list.reload()} />;
+
+  return (
+    <div className="card">
+      <DataTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} empty={q.trim() ? "No renewals match your search." : "No renewals yet."} />
+    </div>
+  );
+}
+
+// Renewals are decided automatically. To renew, use "Renew" on an active loan.
+export default function RenewalRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="Renewal history" description="Renewals are approved automatically when you are eligible and nobody is waiting for the title. The new due date counts from the approval date." leading={<BackButton fallback={ROUTES.student.dashboard} />} actions={<Link to={ROUTES.student.borrowings} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Renew a loan</Link>} />
-      {list.loading ? (
-        <LoadingState rows={3} />
-      ) : list.error ? (
-        <ErrorState message={list.error} onRetry={() => void list.reload()} />
-      ) : (
-        <div className="card">
-          <DataTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} empty={q.trim() ? "No renewals match your search." : "No renewals yet."} />
-        </div>
-      )}
+      <PageHero eyebrow="Student" title="Renewal history" description="Renewals are approved automatically when you are eligible and nobody is waiting for the title. The new due date counts from the approval date." compact actions={<Link to={`${ROUTES.student.borrowings}?tab=loans`} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Renew a loan</Link>} />
+      <RenewalRequestsPanel />
     </div>
   );
 }

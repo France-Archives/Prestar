@@ -10,14 +10,13 @@ import { useAsync } from "@/hooks/useAsync";
 import * as librarianService from "@/services/librarianService";
 import RequestQueueTable from "../components/RequestQueueTable";
 
-export default function BooksToReleasePage() {
+export function BooksToReleasePanel() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const list = useAsync(() => librarianService.listBooksToRelease({ search: search || undefined }), [search]);
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Circulation" title="Books to Release" description="Approved borrowing requests and reservation offers are released here. Verify the student and copy; a loan starts only when you confirm handover." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+    <div className="panel-content">
       <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, book or barcode…" />
       </div>
@@ -30,6 +29,15 @@ export default function BooksToReleasePage() {
           <RequestQueueTable rows={list.data ?? []} onOpen={(r) => navigate(ROUTES.staff.handover(r.requestId))} />
         </div>
       )}
+    </div>
+  );
+}
+
+export default function BooksToReleasePage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Circulation" title="Books to Release" description="Approved borrowing requests and reservation offers are released here. Verify the student and copy; a loan starts only when you confirm handover." compact />
+      <BooksToReleasePanel />
     </div>
   );
 }

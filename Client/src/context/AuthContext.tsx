@@ -2,13 +2,11 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState, type 
 import type { Interest, LoginRequest, SessionUser, UpdateInterestsRequest } from "@/types";
 import * as authService from "@/services/authService";
 import { UNAUTHENTICATED_EVENT } from "@/services/apiClient";
-import { subscribeStore } from "@/services/mockStore";
+
 import { normalizeUserRole } from "@/utils/permissions";
 import { describeError } from "@/utils/errors";
 
 // Holds the signed-in user for the UI. This is a UX convenience only: the backend decides what a user may do.
-// authService selects mock or live authentication based on VITE_USE_MOCKS.
-// subscribeStore re-reads the session after mock mutations so profile or status changes show up.
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 export type InterestsStatus = "not-required" | "loading" | "loaded" | "error";
@@ -110,8 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setInterestsStatus("not-required");
   }, [user?.id, user?.role, refreshInterests]);
 
-  // Re-read the session after mock mutations.
-  useEffect(() => subscribeStore(() => void refresh()), [refresh]);
+
 
   // The API client raises this on a 401 UNAUTHENTICATED response (real backend).
   useEffect(() => {

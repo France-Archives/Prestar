@@ -33,7 +33,6 @@ describe("finesService live API mapping", () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    vi.stubEnv("VITE_USE_MOCKS", "false");
     get.mockReset();
     post.mockReset();
     service = await import("./finesService");

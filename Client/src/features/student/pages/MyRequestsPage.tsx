@@ -19,7 +19,7 @@ import RequestStatusCard from "../components/RequestStatusCard";
 type Tab = "open" | "closed";
 const OPEN = ["APPROVED", "ON_HOLD"];
 
-export default function MyRequestsPage() {
+export function MyRequestsPanel() {
   const toast = useToast();
   const list = useAsync(() => borrowingService.listMyBorrowingRequests(), []);
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
@@ -41,8 +41,7 @@ export default function MyRequestsPage() {
   };
 
   return (
-    <div className="page">
-      <PageHero eyebrow="Student" title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+    <div className="stack">
       <Tabs<Tab> tabs={[{ key: "open", label: "Open", count: open.length }, { key: "closed", label: "Closed", count: closed.length }]} active={tab} onChange={setTab} />
       {list.loading ? (
         <LoadingState rows={3} />
@@ -66,9 +65,17 @@ export default function MyRequestsPage() {
           confirmLabel="Cancel request"
           onConfirm={cancel}
           onClose={() => setTarget(null)}
-        >
-        </ConfirmDialog>
+        />
       )}
+    </div>
+  );
+}
+
+export default function MyRequestsPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Student" title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." compact />
+      <MyRequestsPanel />
     </div>
   );
 }

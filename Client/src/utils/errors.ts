@@ -78,6 +78,7 @@ function isErrorCode(value: unknown): value is ErrorCode {
 function errorCodeForStatus(status: number): ErrorCode | ClientErrorCode {
   switch (status) {
     case 400:
+    case 422:
       return "VALIDATION_ERROR";
     case 401:
       return "UNAUTHENTICATED";
@@ -156,8 +157,8 @@ export function describeError(e: unknown): string {
 export const errorMessage = describeError;
 
 /** Helper for mock services: throw a spec-shaped error. */
-export function fail(code: ErrorCode, message?: string, status?: number, details?: Record<string, unknown>): never {
-  const defaultStatus: Partial<Record<ErrorCode, number>> = {
+export function fail(code: ErrorCode | ClientErrorCode, message?: string, status?: number, details?: Record<string, unknown>): never {
+  const defaultStatus: Partial<Record<ErrorCode | ClientErrorCode, number>> = {
     UNAUTHENTICATED: 401,
     FORBIDDEN: 403,
     VALIDATION_ERROR: 422,
@@ -181,14 +182,7 @@ export function fail(code: ErrorCode, message?: string, status?: number, details
     TOKEN_INVALID_OR_EXPIRED: 400,
     FILE_TYPE_NOT_ALLOWED: 422,
     FILE_TOO_LARGE: 422,
+    UNSUPPORTED_OPERATION: 501,
   };
   throw new ApiError(code, message ?? FALLBACK[code] ?? "Request failed.", status ?? defaultStatus[code] ?? 400, details);
-}
-
-export function unsupportedOperation(operation: string): never {
-  throw new ApiError(
-    "UNSUPPORTED_OPERATION",
-    `${operation} is not available in the live Server API yet.`,
-    501,
-  );
 }

@@ -65,16 +65,16 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
     case "BORROW_REQUEST_ON_HOLD":
     case "BORROW_REQUEST_EXPIRED":
     case "HANDOVER_REJECTED":
-      return ROUTES.student.requests;
+      return `${ROUTES.student.borrowings}?tab=requests`;
     case "LOAN_ISSUED":
-      return ROUTES.student.borrowings;
+      return `${ROUTES.student.borrowings}?tab=loans`;
     case "RESERVATION_CONFIRMED":
     case "RESERVATION_OFFERED":
     case "RESERVATION_REMINDER":
     case "RESERVATION_EXPIRED":
       return item.relatedEntityId
-        ? `${ROUTES.student.reservations}?reservationId=${encodeURIComponent(item.relatedEntityId)}`
-        : ROUTES.student.reservations;
+        ? `${ROUTES.student.borrowings}?tab=waiting&reservationId=${encodeURIComponent(item.relatedEntityId)}`
+        : `${ROUTES.student.borrowings}?tab=waiting`;
     case "FINE_ASSESSED":
     case "FINE_RECORDED":
     case "FINE_PAYMENT_RECORDED":
@@ -86,23 +86,25 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
       return ROUTES.student.cor;
     case "RENEWAL_APPROVED":
     case "RENEWAL_REJECTED":
+      return `${ROUTES.student.borrowings}?tab=renewals`;
     case "DUE_SOON":
     case "PICKUP_REMINDER":
     case "OVERDUE_RESTRICTION":
+      return `${ROUTES.student.borrowings}?tab=loans`;
     case "LOAN_RETURNED":
-      return ROUTES.student.borrowings;
+      return `${ROUTES.student.borrowings}?tab=history`;
     case "EMAIL_VERIFIED":
     case "EMAIL_VERIFICATION_REQUIRED":
     case "ACCOUNT_SUSPENDED":
     case "ACCOUNT_REACTIVATED":
       return ROUTES.student.profile;
     default:
-      if (item.relatedEntityType === "BORROWING_REQUEST") return ROUTES.student.requests;
-      if (item.relatedEntityType === "LOAN") return ROUTES.student.borrowings;
+      if (item.relatedEntityType === "BORROWING_REQUEST") return `${ROUTES.student.borrowings}?tab=requests`;
+      if (item.relatedEntityType === "LOAN") return `${ROUTES.student.borrowings}?tab=loans`;
       if (item.relatedEntityType === "RESERVATION") {
         return item.relatedEntityId
-          ? `${ROUTES.student.reservations}?reservationId=${encodeURIComponent(item.relatedEntityId)}`
-          : ROUTES.student.reservations;
+          ? `${ROUTES.student.borrowings}?tab=waiting&reservationId=${encodeURIComponent(item.relatedEntityId)}`
+          : `${ROUTES.student.borrowings}?tab=waiting`;
       }
       if (item.relatedEntityType === "STUDENT_VERIFICATION") return ROUTES.student.cor;
       if (item.relatedEntityType === "USER") return ROUTES.student.profile;

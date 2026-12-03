@@ -1,7 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { ClipboardCheck, PackageCheck } from "lucide-react";
 import PageHero from "@/components/layout/PageHero";
-import BackButton from "@/components/navigation/BackButton";
 import OperationalCountCards from "@/features/dashboard/OperationalCountCards";
 import { DashboardLiveStatus } from "@/features/dashboard/DashboardVisuals";
 import { ROUTES } from "@/app/routeConfig";
@@ -19,15 +18,22 @@ export default function LibrarianDashboardPage() {
         eyebrow={adminView ? "Admin · circulation" : "Librarian"}
         title="Circulation dashboard"
         description="Current circulation activity across the library."
-        leading={<BackButton fallback={ROUTES.staff.dashboard} />}
-        actions={
-          <div className="dashboard-actions">
-            <Link to={ROUTES.staff.booksToRelease}><PackageCheck size={15} aria-hidden="true" /> Books to release</Link>
-            <Link to={ROUTES.staff.requests}><ClipboardCheck size={15} aria-hidden="true" /> Borrowing requests</Link>
-            <DashboardLiveStatus />
-          </div>
-        }
       />
+      <div className="dashboard-action-row">
+        <div className="dashboard-action-row__chips">
+          <Link to={`${ROUTES.staff.requests}?tab=release`} className="dashboard-action-chip">
+            <PackageCheck size={15} aria-hidden="true" />
+            <span>Books to release</span>
+          </Link>
+          <Link to={ROUTES.staff.requests} className="dashboard-action-chip">
+            <ClipboardCheck size={15} aria-hidden="true" />
+            <span>Borrowing requests</span>
+          </Link>
+        </div>
+        <div className="dashboard-action-row__live">
+          <DashboardLiveStatus />
+        </div>
+      </div>
       <OperationalCountCards />
     </div>
   );

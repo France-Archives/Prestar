@@ -3,8 +3,6 @@ import { ALLOWED_DURATION_DAYS } from "@/types";
 
 // ---------- Environment ----------
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "/api";
-// Mocks stay ON by default. Set VITE_USE_MOCKS=false to enable live auth endpoints.
-export const USE_MOCKS: boolean = import.meta.env.VITE_USE_MOCKS !== "false";
 
 export const TIME_ZONE = "Asia/Manila";
 export const DEFAULT_PAGE_SIZE = 20;

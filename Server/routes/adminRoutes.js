@@ -9,6 +9,8 @@ import {
 import {
   createAdminAccount,
   createLibrarianAccount,
+  getAdminStudentDetailsHandler,
+  updateUserStatusHandler,
 } from "../controllers/adminController.js";
 import { getAdminDashboard } from "../controllers/adminDashboardController.js";
 import {
@@ -61,6 +63,11 @@ router.get("/roles", can("ROLE_MANAGE", "USER_MANAGE"), getRolesHandler);
 router.post("/roles", can("ROLE_MANAGE"), createRoleHandler);
 router.patch("/roles/:id", can("ROLE_MANAGE"), updateRoleHandler);
 router.delete("/roles/:id", can("ROLE_MANAGE"), deleteRoleHandler);
+
+// Account status and student details
+router.patch("/users/:id/status", can("USER_MANAGE"), updateUserStatusHandler);
+router.put("/users/:id/status", can("USER_MANAGE"), updateUserStatusHandler);
+router.get("/students/:studentId", can("USER_MANAGE"), getAdminStudentDetailsHandler);
 
 // COR verification aliases
 router.get("/verifications", can("COR_REVIEW"), getStaffQueue);

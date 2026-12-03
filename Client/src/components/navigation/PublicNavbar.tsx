@@ -5,14 +5,23 @@ import { Menu, X } from "lucide-react";
 import logoSrc from "@/assets/images/prestar-logo.png";
 import { ROUTES, homePathFor } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
-import { useScrollHide } from "@/hooks/useScrollHide";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 export default function PublicNavbar() {
   const { user, status } = useAuth();
-  const { visible, scrolled } = useScrollHide(60);
+  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
@@ -43,8 +52,9 @@ export default function PublicNavbar() {
 
   // Lock body scroll when menu open
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    if (!menuOpen) return;
+    const releaseLock = acquireScrollLock();
+    return () => { releaseLock(); };
   }, [menuOpen]);
 
   const link = ({ isActive }: { isActive: boolean }) =>
@@ -54,152 +64,123 @@ export default function PublicNavbar() {
     `pub-mobile-link${isActive ? " pub-mobile-link--active" : ""}`;
 
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.header
-          className={`pub-navbar${scrolled ? " pub-navbar--scrolled" : ""}`}
-          initial={{ y: 0, opacity: 1 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+    <header className={`pub-navbar${scrolled ? " pub-navbar--scrolled" : ""}`}>
+      <div className="pub-navbar__inner">
+        {/* Logo */}
+        <Link
+          to={ROUTES.home}
+          className="pub-navbar__brand"
+          aria-label="PRESTAR home"
+          style={{ textDecoration: "none" }}
         >
-          <div className="pub-navbar__inner">
-            {/* Logo */}
+          <span className="app-brand-art" style={{ "--h": "2.875rem" } as CSSProperties}>
+            <img src={logoSrc} alt="" />
+          </span>
+        </Link>
+
+        {/* Desktop nav links */}
+        <nav className="pub-navbar__links" aria-label="Site navigation">
+          <NavLink to={ROUTES.home} end className={link} style={{ textDecoration: "none" }}>
+            Home
+          </NavLink>
+          <NavLink to={ROUTES.contact} className={link} style={{ textDecoration: "none" }}>
+            Contact
+          </NavLink>
+        </nav>
+
+        {/* Desktop auth buttons — Log in only */}
+        <div className="pub-navbar__actions pub-navbar__actions--desktop">
+          {status === "loading" ? null : user ? (
             <Link
-              to={ROUTES.home}
-              className="pub-navbar__brand"
-              aria-label="PRESTAR home"
+              to={homePathFor(user)}
+              className="btn btn-primary pub-navbar__cta"
               style={{ textDecoration: "none" }}
             >
-              <span className="app-brand-art" style={{ "--h": "2.875rem" } as CSSProperties}>
-                <img src={logoSrc} alt="" />
-              </span>
+              Go to dashboard
             </Link>
+          ) : (
+            <Link
+              to={ROUTES.login}
+              className="btn btn-primary pub-navbar__cta"
+              style={{ textDecoration: "none", color: "#fff" }}
+            >
+              Log in
+            </Link>
+          )}
+        </div>
 
-            {/* Desktop nav links */}
-            <nav className="pub-navbar__links" aria-label="Site navigation">
-              <NavLink to={ROUTES.home} end className={link} style={{ textDecoration: "none" }}>
+        {/* Hamburger — mobile/tablet only */}
+        <button
+          ref={hamburgerRef}
+          type="button"
+          className="pub-hamburger"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          aria-controls="pub-mobile-menu"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+
+      {/* Mobile dropdown */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            id="pub-mobile-menu"
+            ref={menuRef}
+            className="pub-mobile-menu"
+            role="dialog"
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <nav aria-label="Mobile site navigation">
+              <NavLink
+                to={ROUTES.home}
+                end
+                className={mobileLink}
+                style={{ textDecoration: "none" }}
+                onClick={closeMenu}
+              >
                 Home
               </NavLink>
-              <NavLink to={ROUTES.contact} className={link} style={{ textDecoration: "none" }}>
+              <NavLink
+                to={ROUTES.contact}
+                className={mobileLink}
+                style={{ textDecoration: "none" }}
+                onClick={closeMenu}
+              >
                 Contact
               </NavLink>
             </nav>
-
-            {/* Desktop auth buttons */}
-            <div className="pub-navbar__actions pub-navbar__actions--desktop">
+            <div className="pub-mobile-menu__divider" />
+            <div className="pub-mobile-menu__actions">
               {status === "loading" ? null : user ? (
                 <Link
                   to={homePathFor(user)}
-                  className="btn btn-primary pub-navbar__cta"
-                  style={{ textDecoration: "none" }}
+                  className="btn btn-primary"
+                  style={{ textDecoration: "none", width: "100%", justifyContent: "center" }}
+                  onClick={closeMenu}
                 >
                   Go to dashboard
                 </Link>
               ) : (
-                <>
-                  <Link
-                    to={ROUTES.login}
-                    className="btn btn-ghost pub-navbar__btn"
-                    style={{ textDecoration: "none" }}
-                  >
-                    Log in
-                  </Link>
-                  <Link
-                    to={ROUTES.signup}
-                    className="btn btn-primary pub-navbar__cta"
-                    style={{ textDecoration: "none", color: "#fff" }}
-                  >
-                    Create account
-                  </Link>
-                </>
+                <Link
+                  to={ROUTES.login}
+                  className="btn btn-primary"
+                  style={{ textDecoration: "none", width: "100%", justifyContent: "center", color: "#fff" }}
+                  onClick={closeMenu}
+                >
+                  Log in
+                </Link>
               )}
             </div>
-
-            {/* Hamburger — mobile/tablet only */}
-            <button
-              ref={hamburgerRef}
-              type="button"
-              className="pub-hamburger"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls="pub-mobile-menu"
-              onClick={() => setMenuOpen((o) => !o)}
-            >
-              {menuOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
-          </div>
-
-          {/* Mobile dropdown */}
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                id="pub-mobile-menu"
-                ref={menuRef}
-                className="pub-mobile-menu"
-                role="dialog"
-                aria-label="Mobile navigation"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <nav aria-label="Mobile site navigation">
-                  <NavLink
-                    to={ROUTES.home}
-                    end
-                    className={mobileLink}
-                    style={{ textDecoration: "none" }}
-                    onClick={closeMenu}
-                  >
-                    Home
-                  </NavLink>
-                  <NavLink
-                    to={ROUTES.contact}
-                    className={mobileLink}
-                    style={{ textDecoration: "none" }}
-                    onClick={closeMenu}
-                  >
-                    Contact
-                  </NavLink>
-                </nav>
-                <div className="pub-mobile-menu__divider" />
-                <div className="pub-mobile-menu__actions">
-                  {status === "loading" ? null : user ? (
-                    <Link
-                      to={homePathFor(user)}
-                      className="btn btn-primary"
-                      style={{ textDecoration: "none", width: "100%", justifyContent: "center" }}
-                      onClick={closeMenu}
-                    >
-                      Go to dashboard
-                    </Link>
-                  ) : (
-                    <>
-                      <Link
-                        to={ROUTES.login}
-                        className="btn btn-ghost"
-                        style={{ textDecoration: "none", width: "100%", justifyContent: "center" }}
-                        onClick={closeMenu}
-                      >
-                        Log in
-                      </Link>
-                      <Link
-                        to={ROUTES.signup}
-                        className="btn btn-primary"
-                        style={{ textDecoration: "none", width: "100%", justifyContent: "center", color: "#fff" }}
-                        onClick={closeMenu}
-                      >
-                        Create account
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.header>
-      )}
-    </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
   );
 }

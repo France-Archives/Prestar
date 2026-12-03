@@ -78,14 +78,37 @@ export function InputField({ label, error, hint, required, type, ...rest }: Fiel
   );
 }
 
+import CustomSelectField, { type CustomSelectFieldProps, type SelectOption } from "./CustomSelectField";
+export { default as CustomSelectField, type CustomSelectFieldProps, type SelectOption } from "./CustomSelectField";
+
 export function SelectField({
   label,
   error,
   hint,
   required,
   children,
+  custom = false,
   ...rest
-}: FieldShellProps & SelectHTMLAttributes<HTMLSelectElement>) {
+}: FieldShellProps & SelectHTMLAttributes<HTMLSelectElement> & { custom?: boolean }) {
+  if (custom) {
+    return (
+      <CustomSelectField
+        label={label}
+        error={error}
+        hint={hint}
+        required={required}
+        value={(rest.value ?? "") as string | number}
+        onChange={rest.onChange as any}
+        id={rest.id}
+        name={rest.name}
+        disabled={rest.disabled}
+        className={rest.className}
+      >
+        {children}
+      </CustomSelectField>
+    );
+  }
+
   return (
     <Shell
       label={label}

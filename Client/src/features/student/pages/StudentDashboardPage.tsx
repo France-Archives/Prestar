@@ -7,10 +7,11 @@ import LoadingState from "@/components/feedback/LoadingState";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
-import { TIME_ZONE, USE_MOCKS } from "@/utils/constants";
+import { TIME_ZONE } from "@/utils/constants";
 import * as booksService from "@/services/booksService";
 import * as reportsService from "@/services/reportsService";
 import BookGrid from "@/features/books/components/BookGrid";
+import PageHero from "@/components/layout/PageHero";
 import DueDateAlert from "../components/DueDateAlert";
 import RecommendedBooks from "../components/RecommendedBooks";
 
@@ -40,9 +41,8 @@ function Section({ eyebrow, title, note, action, children }: { eyebrow: string; 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const dash = useAsync(() => reportsService.getStudentDashboard(), []);
-  // Mock popular-book rows need a larger catalog lookup; live rows include book summaries.
   const catalog = useAsync(
-    () => booksService.listBooks({ pageSize: USE_MOCKS ? 100 : 6 }),
+    () => booksService.listBooks({ pageSize: 6 }),
     [],
   );
 
@@ -66,14 +66,15 @@ export default function StudentDashboardPage() {
   const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} loans</span>]));
   return (
     <div className="page">
-         <header className="dash-hello">
-        <div className="dash-hello__text">
-          <span className="eyebrow">Student library</span>
-          <h1>{greeting()}, {firstName}.</h1>
-          <p className="subtle">Find your next book to borrow.</p>
-          <Link to={S.books} className="btn btn-primary btn-sm dash-hello__cta">Browse the catalog</Link>
-        </div>
-      </header>
+      <PageHero
+        eyebrow="Student library"
+        title={`${greeting()}, ${firstName}.`}
+        description="Find your next book to borrow."
+      />
+
+      <div className="student-dashboard__actions">
+        <Link to={S.books} className="btn btn-primary">Browse the catalog</Link>
+      </div>
 
       <div className="dash-notices">
         {d.accountStatus === "SUSPENDED" && <Alert kind="warn">Your account is suspended. You can browse and see your history, but you cannot start new borrowing.</Alert>}
@@ -103,13 +104,7 @@ export default function StudentDashboardPage() {
           note="What other students are reading right now."
           action={<Link to={`${ROUTES.admin.reports}#most-borrowed`} className="link-btn">View all</Link>}
         >
-          {USE_MOCKS && catalog.loading && !catalog.data ? (
-            <div className="book-row" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, i) => <div key={i} className="book-skel skeleton" />)}
-            </div>
-          ) : (
-            popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />
-          )}
+          {popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />}
         </Section>
       )}
 

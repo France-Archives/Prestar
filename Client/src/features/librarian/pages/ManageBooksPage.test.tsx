@@ -7,10 +7,6 @@ import ManageBooksPage from "./ManageBooksPage";
 import * as booksService from "@/services/booksService";
 import { useAuth } from "@/hooks/useAuth";
 
-vi.mock("@/utils/constants", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/utils/constants")>();
-  return { ...actual, USE_MOCKS: false };
-});
 vi.mock("@/services/booksService", () => ({
   listBooksForStaff: vi.fn(),
   listCategories: vi.fn(),
@@ -61,7 +57,8 @@ describe("ManageBooksPage live list states", () => {
       resolveBooks = resolve;
     }));
     renderPage();
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.getAllByRole("status").length).toBeGreaterThanOrEqual(1);
     await act(async () => resolveBooks({ data: [], meta: { page: 1, pageSize: 10, total: 0 } }));
   });
 
@@ -78,9 +75,9 @@ describe("ManageBooksPage live list states", () => {
     expect(await screen.findByText("No books match.")).toBeTruthy();
   });
 
-  it("renders the server page and keeps catalog actions hidden for read-only staff", async () => {
+  it("renders the server page and keeps catalog actions hidden for users without catalog capability", async () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: { role: "LIBRARIAN", librarian: { permissions: [] } } as unknown as ReturnType<typeof useAuth>["user"],
+      user: { role: "STUDENT" } as unknown as ReturnType<typeof useAuth>["user"],
     } as ReturnType<typeof useAuth>);
     vi.mocked(booksService.listBooksForStaff).mockResolvedValue({
       data: [record],
@@ -94,7 +91,20 @@ describe("ManageBooksPage live list states", () => {
     expect(screen.getAllByText("Active").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Add book" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Copies" }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("renders catalog actions for librarians", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { role: "LIBRARIAN" } as unknown as ReturnType<typeof useAuth>["user"],
+    } as ReturnType<typeof useAuth>);
+    vi.mocked(booksService.listBooksForStaff).mockResolvedValue({
+      data: [record],
+      meta: { page: 1, pageSize: 10, total: 13 },
+    });
+    renderPage();
+    expect(await screen.findAllByText("Systems Thinking")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add book" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Edit" }).length).toBeGreaterThan(0);
   });
 
   it("filters by category and submits paginated searches to the service", async () => {

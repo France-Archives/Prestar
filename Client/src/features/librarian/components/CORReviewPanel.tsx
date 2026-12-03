@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
-import { Image } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ExternalLink,
+  FileQuestion,
+  FileText,
+  RotateCw,
+  ZoomIn,
+} from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -38,12 +45,20 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [messageError, setMessageError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [docNote, setDocNote] = useState<string | null>(null);
+
+  // Document preview state
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
-  const [showDoc, setShowDoc] = useState(false);
+  const [docFileName, setDocFileName] = useState<string>(item.originalFileName || "");
+  const [isPdf, setIsPdf] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [, setImageLoaded] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+
   const pending = item.status === "PENDING";
+  const hasFile = Boolean(item.originalFileName && item.originalFileName !== "Not provided yet");
+  const rawDocumentUrl = verificationService.getCorDocumentRawUrl(item.id);
 
   const confirmRejection = () => {
     const nextReasonError = reason ? null : "Choose a reason for rejection.";
@@ -55,11 +70,72 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
     if (!nextReasonError && !nextMessageError) setReviewConfirmation("reject");
   };
 
+  const loadDocument = useCallback(async () => {
+    if (!hasFile) {
+      setDocUrl(null);
+      setDocLoading(false);
+      return;
+    }
+
+    setDocLoading(true);
+    setDocError(null);
+    setImageError(false);
+    setImageLoaded(false);
+
+    try {
+      const info = await verificationService.getCorDocumentInfo(item.id);
+      if (info.fileName) {
+        setDocFileName(info.fileName);
+      }
+      const pdf = Boolean(
+        info.mimeType?.toLowerCase().includes("pdf") ||
+        info.fileName?.toLowerCase().endsWith(".pdf") ||
+        item.originalFileName?.toLowerCase().endsWith(".pdf")
+      );
+      setIsPdf(pdf);
+
+      if (info.url) {
+        setDocUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return info.url!;
+        });
+        // If non-PDF file payload is smaller than 64 bytes, it is a corrupted/truncated stub file
+        if (!pdf && info.fileSize !== undefined && info.fileSize < 64) {
+          setImageError(true);
+        }
+      }
+    } catch (e) {
+      setDocError(describeError(e) || "Could not load the COR photo. The file may be missing from the server.");
+    } finally {
+      setDocLoading(false);
+    }
+  }, [hasFile, item.id, item.originalFileName]);
+
+  useEffect(() => {
+    void loadDocument();
+  }, [loadDocument]);
+
   useEffect(() => {
     return () => {
       if (docUrl) URL.revokeObjectURL(docUrl);
     };
   }, [docUrl]);
+
+  // Escape key listener for the zoomed lightbox view (capture phase to intercept before Modal)
+  useEffect(() => {
+    if (!zoomed) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setZoomed(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [zoomed]);
 
   const run = async (kind: "approve" | "reject") => {
     if (kind === "reject" && (!reason || (reason === "Other" && !message.trim()))) {
@@ -84,174 +160,380 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
     }
   };
 
-  const openDocument = async () => {
-    if (docUrl) {
-      setShowDoc(!showDoc);
-      return;
-    }
-    setDocLoading(true);
-    setDocError(null);
-    setDocNote(null);
-    try {
-      const info = await verificationService.getCorDocumentInfo(item.id);
-      if (info.simulated) {
-        setDocNote(`${info.fileName}: Demo mode (simulated document).`);
-      } else if (info.url) {
-        setDocUrl(info.url);
-        setShowDoc(true);
-      }
-    } catch (e) {
-      setDocError(describeError(e));
-    } finally {
-      setDocLoading(false);
-    }
-  };
-
   return (
-    <Modal
-      title="Review COR"
-      size="data"
-      onClose={busy ? () => undefined : onClose}
-      footer={
-        pending ? (
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={busy !== null}>
+    <>
+      <Modal
+        title="Review COR"
+        size="data"
+        className="cor-review-modal"
+        onClose={busy ? () => undefined : onClose}
+        footer={
+          pending ? (
+            <>
+              <Button
+                variant="ghost"
+                onClick={rejecting ? () => setRejecting(false) : onClose}
+                disabled={busy !== null}
+              >
+                {rejecting ? "Cancel" : "Close"}
+              </Button>
+              {!rejecting ? (
+                <Button
+                  variant="danger-outline"
+                  onClick={() => setRejecting(true)}
+                  disabled={busy !== null}
+                >
+                  Reject…
+                </Button>
+              ) : (
+                <Button
+                  variant="danger-solid"
+                  onClick={confirmRejection}
+                  loading={busy === "reject"}
+                >
+                  Confirm rejection
+                </Button>
+              )}
+              <Button
+                onClick={() => setReviewConfirmation("approve")}
+                loading={busy === "approve"}
+                disabled={rejecting}
+              >
+                Approve
+              </Button>
+            </>
+          ) : (
+            <Button variant="ghost" onClick={onClose}>
               Close
             </Button>
-            {!rejecting ? (
-              <Button variant="danger-outline" onClick={() => setRejecting(true)} disabled={busy !== null}>
-                Reject…
-              </Button>
-            ) : (
-              <Button variant="danger-solid" onClick={confirmRejection} loading={busy === "reject"}>
-                Confirm rejection
-              </Button>
-            )}
-            <Button onClick={() => setReviewConfirmation("approve")} loading={busy === "approve"} disabled={rejecting}>
-              Approve
-            </Button>
-          </>
-        ) : (
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
-        )
-      }
-    >
-      <div className="cor-review-grid">
-      <dl className="kv cor-review-details">
-        <div><dt>Student</dt><dd>{item.student.name}</dd></div>
-        <div><dt>Student number</dt><dd>{item.student.studentNumber || "—"}</dd></div>
-        {item.student.email && <div><dt>Email</dt><dd className="cor-review-email">{item.student.email}</dd></div>}
-        {(item.student.college || item.student.course) && (
-          <div>
-            <dt>College / Course</dt>
-            <dd>{[item.student.college, item.student.course].filter(Boolean).join(" · ")}</dd>
-          </div>
-        )}
-        {(item.student.yearLevel != null || item.student.studentType) && (
-          <div>
-            <dt>Level / Type</dt>
-            <dd>{[item.student.yearLevel != null ? `Year ${item.student.yearLevel}` : null, item.student.studentType].filter(Boolean).join(" · ")}</dd>
-          </div>
-        )}
-        <div><dt>Term</dt><dd>{item.termName}</dd></div>
-        <div><dt>Status</dt><dd><StatusBadge status={item.status} /></dd></div>
-        <div><dt>Submitted</dt><dd>{formatDate(item.submittedAt)}</dd></div>
-        {item.effectiveFrom && item.validUntil && (
-          <div><dt>Valid</dt><dd>{formatDate(item.effectiveFrom)} – {formatDate(item.validUntil)}</dd></div>
-        )}
-        {item.reviewer && (
-          <div>
-            <dt>Reviewed by</dt>
-            <dd>{item.reviewer.name} {item.reviewer.role ? `(${item.reviewer.role})` : ""}</dd>
-          </div>
-        )}
-        {item.reviewedAt && <div><dt>Reviewed on</dt><dd>{formatDate(item.reviewedAt)}</dd></div>}
-        {item.rejectionReason && <div><dt>Rejection reason</dt><dd>{item.rejectionReason}</dd></div>}
-      </dl>
+          )
+        }
+      >
+        <div className="cor-review-grid">
+          {/* Left Column: Student Details + Rejection Form */}
+          <div className="cor-review-left">
+            <dl className="kv cor-review-details">
+              <div>
+                <dt>Student</dt>
+                <dd>{item.student.name}</dd>
+              </div>
+              <div>
+                <dt>Student number</dt>
+                <dd>{item.student.studentNumber || "—"}</dd>
+              </div>
+              {item.student.email && (
+                <div>
+                  <dt>Email</dt>
+                  <dd className="cor-review-email">{item.student.email}</dd>
+                </div>
+              )}
+              {(item.student.college || item.student.course) && (
+                <div>
+                  <dt>College / Course</dt>
+                  <dd>{[item.student.college, item.student.course].filter(Boolean).join(" · ")}</dd>
+                </div>
+              )}
+              {(item.student.yearLevel != null || item.student.studentType) && (
+                <div>
+                  <dt>Level / Type</dt>
+                  <dd>
+                    {[
+                      item.student.yearLevel != null ? `Year ${item.student.yearLevel}` : null,
+                      item.student.studentType,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Term</dt>
+                <dd>{item.termName}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <StatusBadge status={item.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>Submitted</dt>
+                <dd>{formatDate(item.submittedAt)}</dd>
+              </div>
+              {item.effectiveFrom && item.validUntil && (
+                <div>
+                  <dt>Valid</dt>
+                  <dd>
+                    {formatDate(item.effectiveFrom)} – {formatDate(item.validUntil)}
+                  </dd>
+                </div>
+              )}
+              {item.reviewer && (
+                <div>
+                  <dt>Reviewed by</dt>
+                  <dd>
+                    {item.reviewer.name} {item.reviewer.role ? `(${item.reviewer.role})` : ""}
+                  </dd>
+                </div>
+              )}
+              {item.reviewedAt && (
+                <div>
+                  <dt>Reviewed on</dt>
+                  <dd>{formatDate(item.reviewedAt)}</dd>
+                </div>
+              )}
+              {item.rejectionReason && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <dt>Rejection reason</dt>
+                  <dd>{item.rejectionReason}</dd>
+                </div>
+              )}
+            </dl>
 
-      <div className="cor-review-photo">
-        <span className="cor-review-filename" title={item.originalFileName || "cor_proof.jpg"}>{item.originalFileName || "cor_proof.jpg"}</span>
-        <div className="cor-review-photo__frame">
-        <div className="cor-review-photo__actions">
-          <Button variant="secondary" onClick={openDocument} loading={docLoading}>
-            <Image size={18} aria-hidden="true" />
-            {docUrl ? (showDoc ? "Hide document photo" : "Show document photo") : "View captured COR photo"}
-          </Button>
-          {docUrl && (
-            <a
-              href={docUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-ghost btn-sm"
-              style={{ textDecoration: "none", fontSize: "0.85rem" }}
-            >
-              Open in new tab ↗
-            </a>
-          )}
+            {pending && rejecting && (
+              <div className="cor-review-reject-box">
+                <SelectField
+                  label="Reason"
+                  value={reason}
+                  error={reasonError}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setReasonError(null);
+                    setMessageError(null);
+                  }}
+                  required
+                >
+                  <option value="">Choose a reason</option>
+                  {REJECTION_REASONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextareaField
+                  label="Message"
+                  hint="Optional, except when the reason is Other."
+                  value={message}
+                  error={messageError}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    setMessageError(null);
+                  }}
+                  required={reason === "Other"}
+                />
+              </div>
+            )}
+
+            {error && (
+              <div style={{ marginTop: 12 }}>
+                <Alert kind="error">{error}</Alert>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Prominent Document / Photo Preview */}
+          <div className="cor-review-photo">
+            <div className="cor-review-photo__toolbar">
+              <span
+                className="cor-review-filename"
+                title={docFileName || item.originalFileName || "Certificate of Registration"}
+              >
+                <FileText size={14} aria-hidden="true" />
+                {docFileName || item.originalFileName || "Certificate of Registration"}
+              </span>
+              <div className="cor-review-photo__tools">
+                {docUrl && !imageError && !docError && !isPdf && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setZoomed(true)}
+                    title="Enlarge preview"
+                  >
+                    <ZoomIn size={14} aria-hidden="true" />
+                    Enlarge
+                  </Button>
+                )}
+                {docUrl && !imageError && !docError && (
+                  <a
+                    href={docUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-ghost btn-sm"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <ExternalLink size={14} aria-hidden="true" />
+                    Open in new tab
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="cor-review-photo__frame">
+              {!hasFile ? (
+                <div className="cor-review-empty-card">
+                  <div className="cor-review-empty-icon">
+                    <FileQuestion size={36} aria-hidden="true" />
+                  </div>
+                  <p className="cor-review-empty-title">No COR file uploaded</p>
+                  <p className="cor-review-empty-desc">
+                    The student submitted this record without an attached document.
+                  </p>
+                </div>
+              ) : docLoading ? (
+                <div className="cor-review-skeleton" aria-label="Loading document preview…">
+                  <div className="cor-review-skeleton__doc">
+                    <div className="cor-review-skeleton__line" style={{ width: "60%" }} />
+                    <div className="cor-review-skeleton__line" style={{ width: "85%" }} />
+                    <div className="cor-review-skeleton__line" style={{ width: "70%" }} />
+                    <div
+                      className="cor-review-skeleton__line"
+                      style={{ width: "90%", marginTop: "auto" }}
+                    />
+                  </div>
+                  <span className="cor-review-skeleton__text">Loading COR document…</span>
+                </div>
+              ) : docError || imageError ? (
+                <div className="cor-review-error-card">
+                  <div className="cor-review-error-icon">
+                    <AlertCircle size={32} aria-hidden="true" />
+                  </div>
+                  <p className="cor-review-error-title">Could not load the COR photo.</p>
+                  <p className="cor-review-error-desc">
+                    The file may be missing from the server or corrupted.
+                  </p>
+                  <div className="cor-review-error-actions">
+                    <Button size="sm" variant="secondary" onClick={() => void loadDocument()}>
+                      <RotateCw size={14} aria-hidden="true" />
+                      Retry
+                    </Button>
+                    <a
+                      href={docUrl || rawDocumentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-ghost btn-sm"
+                      style={{ textDecoration: "none" }}
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      Open in new tab
+                    </a>
+                  </div>
+                </div>
+              ) : isPdf && docUrl ? (
+                <div className="cor-review-pdf-container">
+                  <object
+                    data={docUrl}
+                    type="application/pdf"
+                    className="cor-review-pdf-object"
+                    title={`Certificate of Registration of ${item.student.name}`}
+                  >
+                    <div className="cor-review-pdf-fallback">
+                      <p>PDF preview is not supported directly in this browser.</p>
+                      <a
+                        href={docUrl}
+                        download={docFileName || "cor_document.pdf"}
+                        className="btn btn-secondary btn-sm"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Download / View PDF ↗
+                      </a>
+                    </div>
+                  </object>
+                </div>
+              ) : docUrl ? (
+                <div className="cor-review-photo__image">
+                  <button
+                    type="button"
+                    className="cor-review-photo__zoom-btn"
+                    onClick={() => setZoomed(true)}
+                    title="Click to zoom / inspect document"
+                    aria-label={`Enlarge Certificate of Registration of ${item.student.name}`}
+                  >
+                    <img
+                      src={docUrl}
+                      alt={`Certificate of Registration of ${item.student.name}`}
+                      className="cor-review-photo__img"
+                      onLoad={() => setImageLoaded(true)}
+                      onError={() => setImageError(true)}
+                    />
+                    <span className="cor-review-photo__zoom-hint">
+                      <ZoomIn size={14} aria-hidden="true" />
+                      Click to zoom
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
         </div>
-        {docNote && <div style={{ marginTop: 8 }}><Alert kind="info">{docNote}</Alert></div>}
-        {docError && <div style={{ marginTop: 8 }}><Alert kind="error">{docError}</Alert></div>}
-        {showDoc && docUrl && (
-          <div className="cor-review-photo__image">
+
+        {reviewConfirmation && (
+          <ConfirmDialog
+            title={
+              reviewConfirmation === "approve"
+                ? `Approve ${item.student.name}'s COR?`
+                : `Reject ${item.student.name}'s COR?`
+            }
+            message={
+              reviewConfirmation === "approve"
+                ? `This approves the Certificate of Registration for ${item.termName}.`
+                : `This rejects the Certificate of Registration for ${item.termName}; the student will need to resubmit.`
+            }
+            details={[
+              { label: "Student", value: item.student.name },
+              { label: "Term", value: item.termName },
+            ]}
+            variant={reviewConfirmation === "reject" ? "destructive" : "positive"}
+            confirmLabel={reviewConfirmation === "approve" ? "Approve COR" : "Reject COR"}
+            onClose={() => setReviewConfirmation(null)}
+            onConfirm={() => run(reviewConfirmation)}
+          />
+        )}
+      </Modal>
+
+      {/* Lightbox Modal for Fullscreen/Zoom View */}
+      {zoomed && docUrl && !isPdf && (
+        <div
+          className="cor-lightbox-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Enlarged Certificate of Registration of ${item.student.name}`}
+          onClick={() => setZoomed(false)}
+        >
+          <div className="cor-lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
+            <span className="cor-lightbox-title">
+              Certificate of Registration — {item.student.name}
+            </span>
+            <div className="cor-lightbox-actions">
+              <a
+                href={docUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost btn-sm"
+                style={{ color: "#fff", textDecoration: "none" }}
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                Open in new tab
+              </a>
+              <button
+                type="button"
+                className="cor-lightbox-close"
+                onClick={() => setZoomed(false)}
+                aria-label="Close enlarged view"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div className="cor-lightbox-content" onClick={(e) => e.stopPropagation()}>
             <img
               src={docUrl}
-              alt={`COR document for ${item.student.name}`}
-              className="cor-review-photo__img"
+              alt={`Certificate of Registration of ${item.student.name}`}
+              className="cor-lightbox-img"
             />
           </div>
-        )}
-        </div>
-      </div>
-      </div>
-
-      {pending && rejecting && (
-        <div style={{ marginTop: 12 }}>
-          <SelectField
-            label="Reason"
-            value={reason}
-            error={reasonError}
-            onChange={(e) => {
-              setReason(e.target.value);
-              setReasonError(null);
-              setMessageError(null);
-            }}
-            required
-          >
-            <option value="">Choose a reason</option>
-            {REJECTION_REASONS.map((option) => <option key={option} value={option}>{option}</option>)}
-          </SelectField>
-          <TextareaField
-            label="Message"
-            hint="Optional, except when the reason is Other."
-            value={message}
-            error={messageError}
-            onChange={(e) => {
-              setMessage(e.target.value);
-              setMessageError(null);
-            }}
-            required={reason === "Other"}
-          />
         </div>
       )}
-      {error && <div style={{ marginTop: 10 }}><Alert kind="error">{error}</Alert></div>}
-      {reviewConfirmation && (
-        <ConfirmDialog
-          title={reviewConfirmation === "approve" ? `Approve ${item.student.name}'s COR?` : `Reject ${item.student.name}'s COR?`}
-          message={reviewConfirmation === "approve"
-            ? `This approves the Certificate of Registration for ${item.termName}.`
-            : `This rejects the Certificate of Registration for ${item.termName}; the student will need to resubmit.`}
-          details={[
-            { label: "Student", value: item.student.name },
-            { label: "Term", value: item.termName },
-          ]}
-          variant={reviewConfirmation === "reject" ? "destructive" : "positive"}
-          confirmLabel={reviewConfirmation === "approve" ? "Approve COR" : "Reject COR"}
-          onClose={() => setReviewConfirmation(null)}
-          onConfirm={() => run(reviewConfirmation)}
-        />
-      )}
-    </Modal>
+    </>
   );
 }

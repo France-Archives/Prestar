@@ -8,6 +8,7 @@ import Sidebar from "@/components/navigation/Sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import StudentInterestsPrompt from "@/features/student/components/StudentInterestsPrompt";
+import { acquireScrollLock, syncScrollLockSafetyNet } from "@/utils/scrollLock";
 
 const COLLAPSED_KEY = "prestar:sidebar-rail";
 
@@ -51,10 +52,11 @@ export default function AppShell() {
     }
   }, [collapsed, user?.id]);
 
-  // Leaving a page or growing to desktop width closes the mobile drawer.
+  // Leaving a page or growing to desktop width closes the mobile drawer, and resets dangling locks.
   useEffect(() => {
     setDrawerOpen(false);
     window.scrollTo(0, 0);
+    syncScrollLockSafetyNet();
   }, [pathname]);
   useEffect(() => {
     if (isDesktop) setDrawerOpen(false);
@@ -65,11 +67,10 @@ export default function AppShell() {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOpen(false);
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseLock = acquireScrollLock();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      releaseLock();
     };
   }, [drawerOpen]);
 

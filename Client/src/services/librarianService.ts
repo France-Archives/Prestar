@@ -1,5 +1,6 @@
 import type {
   AccountStatus,
+  BookCopyStatus,
   BookToRelease,
   ClaimRequest,
   HandoverAttempt,
@@ -19,27 +20,8 @@ import type {
 } from "@/types";
 import { COPY_CONDITIONS } from "@/types";
 import { apiClient, apiGet } from "@/services/apiClient";
-import { USE_MOCKS } from "@/utils/constants";
-import { ApiError, fail, unsupportedOperation } from "@/utils/errors";
-import { isPast, overdueDays } from "@/utils/formatDate";
-import {
-  begin,
-  checkEligibility,
-  copyById,
-  createLoan,
-  recordAttempt,
-  recordFine,
-  releaseCopy,
-  studentName,
-  studentRef,
-  studentUserId,
-  toBookToRelease,
-  toLoan,
-  toStaffFine,
-  toStaffLoan,
-  toStaffRequest,
-} from "./mockEngine";
-import { audit, commit, db, matches, notify, nowIso, out, requireCapability } from "./mockStore";
+import { ApiError, fail } from "@/utils/errors";
+import { overdueDays } from "@/utils/formatDate";
 
 type BackendRow = Record<string, unknown>;
 
@@ -228,43 +210,20 @@ function mapPickupCheck(value: unknown, studentId: UUID): PenaltyCheck {
   };
 }
 
-// The live API supports request queue/review, reserved-book pickup checks, handover, COR review and reservation listing.
-// Every function here is available to Librarian AND Admin (Admin = Librarian + Admin-only). The real backend enforces
-// this in middleware and re-checks eligibility inside the handover transaction. There is no unlogged override:
-// mandatory restrictions cannot be bypassed by a staff click.
-// COR review lives in verificationService, fines and payments in finesService, reservations in reservationsService.
-
-const need = (value: string, message: string): string => {
-  if (!value.trim()) fail("VALIDATION_ERROR", message, 422);
-  return value.trim();
-};
-
-function findRequest(id: UUID) {
-  const request = db.requests.find((r) => r.id === id);
-  if (!request) fail("NOT_FOUND", "We could not find that borrowing request.");
-  return request;
+function matches(search: string | undefined, ...fields: (string | null | undefined)[]): boolean {
+  if (!search?.trim()) return true;
+  const q = search.trim().toLowerCase();
+  return fields.some((f) => f?.toLowerCase().includes(q));
 }
 
 // ---------- Books to Release and handover ----------
 
 /** H1 GET /staff/books-to-release: APPROVED and ON_HOLD requests, earliest pickup deadline first. */
 export async function listBooksToRelease(params: { search?: string } = {}): Promise<BookToRelease[]> {
-  if (!USE_MOCKS) {
-    return apiGet<BookToRelease[]>("/staff/books-to-release", params);
-  }
-  await begin();
-  requireCapability("STAFF_AREA");
-  return out(
-    db.requests
-      .filter((r) => r.status === "APPROVED" || r.status === "ON_HOLD")
-      .map(toBookToRelease)
-      .filter((b) => matches(params.search, b.student.firstName, b.student.lastName, b.student.studentNumber, b.book.title, b.copy.barcode))
-      .sort((a, b) => (a.pickupDeadline ?? "").localeCompare(b.pickupDeadline ?? "")),
-  );
+  return apiGet<BookToRelease[]>("/staff/books-to-release", params);
 }
 
 export interface HandoverDetails {
-  /** null once the request is no longer awaiting release (CLAIMED, EXPIRED, ...). */
   item: BookToRelease | null;
   request: StaffBorrowingRequest;
   attempts: HandoverAttempt[];
@@ -273,238 +232,141 @@ export interface HandoverDetails {
 
 /** Composed from H1 + P8 + handover_attempts for the handover details page. */
 export async function getHandoverDetails(requestId: UUID): Promise<HandoverDetails> {
-  if (!USE_MOCKS) {
-    positiveIntegerId(requestId, "Request id");
-    const list = await listBooksToRelease();
-    const item = list.find((b) => b.requestId === requestId) ?? null;
-    if (item) {
-      return {
-        item,
-        request: {
-          id: item.requestId,
-          bookId: item.book.id,
-          bookTitle: item.book.title,
-          assignedCopyId: item.copy.id,
-          requestedDurationDays: item.requestedDurationDays ?? 0,
-          status: item.status === "OFFERED" ? "APPROVED" : item.status,
-          requestedAt: item.approvedAt ?? "",
-          approvedAt: item.approvedAt,
-          pickupDeadline: item.pickupDeadline,
-          claimedAt: null,
-          decisionReason: null,
-          student: item.student,
-          copy: item.copy,
-        },
-        attempts: [],
-        attemptsAvailable: false,
-      };
-    }
-    const request = (await listStaffBorrowingRequests()).find((r) => r.id === requestId);
-    if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
-    const awaiting = request.status === "APPROVED";
+  positiveIntegerId(requestId, "Request id");
+  const list = await listBooksToRelease();
+  const item = list.find((b) => b.requestId === requestId) ?? null;
+  if (item) {
     return {
-      item: awaiting && request.copy ? toReleaseItem(request) : null,
-      request,
+      item,
+      request: {
+        id: item.requestId,
+        bookId: item.book.id,
+        bookTitle: item.book.title,
+        assignedCopyId: item.copy.id,
+        requestedDurationDays: item.requestedDurationDays ?? 0,
+        status: item.status === "OFFERED" ? "APPROVED" : item.status,
+        requestedAt: item.approvedAt ?? "",
+        approvedAt: item.approvedAt,
+        pickupDeadline: item.pickupDeadline,
+        claimedAt: null,
+        decisionReason: null,
+        student: item.student,
+        copy: item.copy,
+      },
       attempts: [],
       attemptsAvailable: false,
     };
   }
-  await begin();
-  requireCapability("STAFF_AREA");
-  const request = findRequest(requestId);
-  const awaiting = request.status === "APPROVED" || request.status === "ON_HOLD";
-  return out({
-    item: awaiting ? toBookToRelease(request) : null,
-    request: toStaffRequest(request),
-    attempts: db.attempts.filter((a) => a.requestId === requestId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    attemptsAvailable: true,
-  });
+  const request = (await listStaffBorrowingRequests()).find((r) => r.id === requestId);
+  if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
+  const awaiting = request.status === "APPROVED";
+  return {
+    item: awaiting && request.copy ? toReleaseItem(request) : null,
+    request,
+    attempts: [],
+    attemptsAvailable: false,
+  };
 }
 
-/** H2 POST /staff/borrowing-requests/:id/check-eligibility ("Check Penalties"). Live check; records a CHECKED attempt. */
+/** H2 POST /staff/borrowing-requests/:id/check-eligibility ("Check Penalties"). Live check. */
 export async function checkHandoverEligibility(requestId: UUID): Promise<PenaltyCheck> {
-  if (!USE_MOCKS) {
-    const id = positiveIntegerId(requestId, "Request id");
-    try {
-      const check = (await apiClient.get<unknown>(`/borrow-requests/${id}/pickup-check`)).data;
-      return mapPickupCheck(check, String(id));
-    } catch {
-      const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-        .find((item) => item.id === String(id));
-      if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
-      const loans = await reservedStaffLoans();
-      const reserved = loans.find((loan) => String(loan.requestId ?? loan.request_id) === String(id));
-      if (!reserved) fail("NOT_FOUND", "The reserved borrowing record was not found.");
-      const borrowId = positiveIntegerId(String(reserved.borrowId ?? reserved.borrow_id ?? reserved.id), "Borrow id");
-      const check = (await apiClient.get<unknown>(`/borrowed-books/${borrowId}/pickup-check`)).data;
-      return mapPickupCheck(check, request.student.id);
-    }
+  const id = positiveIntegerId(requestId, "Request id");
+  try {
+    const check = (await apiClient.get<unknown>(`/borrow-requests/${id}/pickup-check`)).data;
+    return mapPickupCheck(check, String(id));
+  } catch {
+    const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
+      .find((item) => item.id === String(id));
+    if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
+    const loans = await reservedStaffLoans();
+    const reserved = loans.find((loan) => String(loan.requestId ?? loan.request_id) === String(id));
+    if (!reserved) fail("NOT_FOUND", "The reserved borrowing record was not found.");
+    const borrowId = positiveIntegerId(String(reserved.borrowId ?? reserved.borrow_id ?? reserved.id), "Borrow id");
+    const check = (await apiClient.get<unknown>(`/borrowed-books/${borrowId}/pickup-check`)).data;
+    return mapPickupCheck(check, request.student.id);
   }
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED" && request.status !== "ON_HOLD") fail("INVALID_STATE", "This request is no longer awaiting release.", 409);
-  const check = checkEligibility(request.studentId);
-  recordAttempt(request.id, "CHECKED", staff, null, null);
-  commit();
-  return out(check);
 }
 
-/** H3 POST /staff/borrowing-requests/:id/hold. A resolvable issue; the copy stays assigned. Reason required. */
-export async function holdHandover(requestId: UUID, req: HoldHandoverRequest): Promise<StaffBorrowingRequest> {
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const reasonCode = need(req.reasonCode, "Choose a reason.");
-  const notes = need(req.notes, "Add notes explaining the hold.");
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED") fail("INVALID_STATE", "Only an approved request can be placed on hold.", 409);
-  request.status = "ON_HOLD"; // max hold time and whether the pickup deadline keeps running are TO CONFIRM (TC-09)
-  request.decisionReason = notes;
-  recordAttempt(request.id, "PLACED_ON_HOLD", staff, reasonCode, notes);
-  notify(studentUserId(request.studentId), "BORROW_REQUEST_ON_HOLD", "Pickup on hold", `Your pickup is on hold: ${notes}. Please resolve this with the library before ${request.pickupDeadline ? new Date(request.pickupDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "the deadline"}.`, ["BORROWING_REQUEST", request.id]);
-  audit(staff, "HANDOVER_HELD", "BORROWING_REQUEST", request.id, `Placed the pickup of ${request.bookTitle} for ${studentName(request.studentId)} on hold: ${notes}`);
-  commit();
-  return out(toStaffRequest(request));
+/** H3 POST /staff/borrowing-requests/:id/hold — BLOCKED: placing requests on hold is not supported by backend schema. */
+export async function holdHandover(_requestId: UUID, _req: HoldHandoverRequest): Promise<StaffBorrowingRequest> {
+  throw new ApiError("UNSUPPORTED_OPERATION", "Placing handovers on hold is not supported by the backend.", 501);
 }
 
 /** H4 POST /staff/borrowing-requests/:id/reject-handover. The release cannot proceed. Reason required. */
 export async function rejectHandover(requestId: UUID, req: RejectHandoverRequest): Promise<StaffBorrowingRequest> {
-  if (!USE_MOCKS) {
-    const id = positiveIntegerId(requestId, "Request id");
-    const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-      .find((item) => item.id === String(id));
-    if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
-    const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/reject-handover`, {
-      reason_code: req.reasonCode,
-      ...(req.notes?.trim() ? { remarks: req.notes.trim() } : {}),
-    })).data);
-    return {
-      ...request,
-      status: requestStatus(response.status ?? "Rejected"),
-      decisionReason: String(response.remarks ?? req.notes ?? req.reasonCode),
-    };
-  }
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const reasonCode = need(req.reasonCode, "Choose a reason.");
-  const notes = req.notes?.trim() ?? "";
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED" && request.status !== "ON_HOLD") fail("INVALID_STATE", "This request is no longer awaiting release.", 409);
-  request.status = "RELEASE_REJECTED";
-  request.decisionReason = notes || reasonCode;
-  recordAttempt(request.id, "REJECTED", staff, reasonCode, notes);
-  // TC-10 baseline: the copy is released (offered to the queue or made AVAILABLE) and the student must request again. TO CONFIRM.
-  const copy = request.assignedCopyId ? copyById(request.assignedCopyId) : undefined;
-  if (copy && copy.status === "RESERVED") releaseCopy(copy);
-  const decision = notes || reasonCode;
-  notify(studentUserId(request.studentId), "HANDOVER_REJECTED", "Handover not possible", `The library could not release ${request.bookTitle}: ${decision}. Contact the library for next steps.`, ["BORROWING_REQUEST", request.id]);
-  audit(staff, "HANDOVER_REJECTED", "BORROWING_REQUEST", request.id, `Rejected the handover of ${request.bookTitle} to ${studentName(request.studentId)}: ${decision}`);
-  commit();
-  return out(toStaffRequest(request));
+  const id = positiveIntegerId(requestId, "Request id");
+  const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
+    .find((item) => item.id === String(id));
+  if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
+  const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/reject-handover`, {
+    reason_code: req.reasonCode,
+    ...(req.notes?.trim() ? { remarks: req.notes.trim() } : {}),
+  })).data);
+  return {
+    ...request,
+    status: requestStatus(response.status ?? "Rejected"),
+    decisionReason: String(response.remarks ?? req.notes ?? req.reasonCode),
+  };
 }
 
 /** H5 POST /staff/borrowing-requests/:id/claim ("Confirm Handover"). The ONLY place a loan is created from a request. */
 export async function claimHandover(requestId: UUID, req: ClaimRequest): Promise<Loan> {
-  if (!USE_MOCKS) {
-    const id = positiveIntegerId(requestId, "Request id");
-    const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-      .find((item) => item.id === String(id));
-    if (!request?.copy) fail("NOT_FOUND", "The approved request or its assigned copy was not found.");
-    const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/confirm-handover`, {
-      copy_barcode: req.copyBarcode,
-    })).data);
-    return {
-      id: String(response.id ?? response.borrowId ?? response.borrow_id),
-      bookId: request.bookId,
-      bookTitle: request.bookTitle,
-      copyId: request.copy.id,
-      copyBarcode: request.copy.barcode,
-      status: "ACTIVE",
-      borrowedAt: String(response.borrowDate ?? response.borrowedAt ?? ""),
-      dueAt: String(response.dueAt ?? response.dueDate ?? ""),
-      returnedAt: null,
-      renewedCount: 0,
-    };
-  }
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED" && request.status !== "ON_HOLD") fail("INVALID_STATE", "This request is no longer awaiting release.", 409);
-  need(req.copyBarcode, "Scan or enter the copy barcode.");
-  if (isPast(request.pickupDeadline)) fail("INVALID_STATE", "The pickup deadline has passed.", 409);
-  const copy = request.assignedCopyId ? copyById(request.assignedCopyId) : undefined;
-  if (!copy) fail("INVALID_STATE", "The assigned copy could not be found.", 409);
-  if (copy.barcode !== req.copyBarcode.trim()) {
-    fail("VALIDATION_ERROR", "The barcode does not match the assigned copy. If the copy cannot be released, use Reject Handover.", 422);
-  }
-
-  // Eligibility is re-checked at the moment of handover (inside the transaction in the real backend).
-  const check = checkEligibility(request.studentId);
-  if (!check.eligible) {
-    audit(staff, "HANDOVER_CLAIM_FAILED", "BORROWING_REQUEST", request.id, `Handover of ${request.bookTitle} to ${studentName(request.studentId)} failed: ${check.reasons[0].message}`);
-    commit();
-    fail("ELIGIBILITY_FAILED", check.reasons[0].message, 403, { reasons: check.reasons });
-  }
-
-  const loan = createLoan(request.studentId, copy, request.bookTitle, request.requestedDurationDays);
-  request.status = "CLAIMED";
-  request.claimedAt = loan.borrowedAt;
-  recordAttempt(request.id, "CLAIMED", staff, null, null);
-  notify(studentUserId(request.studentId), "LOAN_ISSUED", "Book issued", `You borrowed ${request.bookTitle}. It is due on ${new Date(loan.dueAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`, ["LOAN", loan.id]);
-  audit(staff, "HANDOVER_CLAIMED", "BORROWING_REQUEST", request.id, `Confirmed handover of ${request.bookTitle} to ${studentName(request.studentId)}.`);
-  commit();
-  return out(toLoan(loan));
+  const id = positiveIntegerId(requestId, "Request id");
+  const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
+    .find((item) => item.id === String(id));
+  if (!request?.copy) fail("NOT_FOUND", "The approved request or its assigned copy was not found.");
+  const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/confirm-handover`, {
+    copy_barcode: req.copyBarcode,
+  })).data);
+  return {
+    id: String(response.id ?? response.borrowId ?? response.borrow_id),
+    bookId: request.bookId,
+    bookTitle: request.bookTitle,
+    copyId: request.copy.id,
+    copyBarcode: request.copy.barcode,
+    status: "ACTIVE",
+    borrowedAt: String(response.borrowDate ?? response.borrowedAt ?? ""),
+    dueAt: String(response.dueAt ?? response.dueDate ?? ""),
+    returnedAt: null,
+    renewedCount: 0,
+  };
 }
 
 // ---------- all requests, cancel, expire ----------
 
-/** P8 GET /staff/borrowing-requests (proposed): all requests including non-APPROVED. */
+/** P8 GET /staff/borrowing-requests: all requests including non-APPROVED. */
 export async function listStaffBorrowingRequests(params: { status?: BorrowingRequestStatus; search?: string } = {}): Promise<StaffBorrowingRequest[]> {
-  if (!USE_MOCKS) {
-    const statusMap: Partial<Record<BorrowingRequestStatus, string>> = {
-      PENDING: "Pending",
-      APPROVED: "Approved",
-      RELEASE_REJECTED: "Rejected",
-      CLAIMED: "Fulfilled",
-      CANCELLED: "Cancelled",
-      EXPIRED: "Expired",
-    };
-    if (params.status === "ON_HOLD") {
-      unsupportedOperation("Filtering the staff request queue by On Hold");
-    }
-    const statuses = params.status
-      ? [statusMap[params.status]].filter((status): status is string => Boolean(status))
-      : ["Pending", "Approved", "Rejected", "Cancelled", "Fulfilled", "Expired"];
-    const rowGroups = await Promise.all(statuses.map((status) =>
-      fetchPaginatedRows("/borrow-requests", { status }, "requests"),
-    ));
-    const rows = rowGroups.flat();
-    const reserved = statuses.includes("Approved") ? await reservedStaffLoans() : [];
-    const loansByRequest = new Map(reserved.map((loan) => [
-      String(loan.requestId ?? loan.request_id),
-      loan,
-    ]));
-    return rows
-      .map((row) => mapStaffRequest(row, loansByRequest.get(String(row.id ?? row.request_id))))
-      .filter((request) => !params.search || matches(
-        params.search,
-        request.bookTitle,
-        request.student.firstName,
-        request.student.lastName,
-        request.student.studentNumber,
-        request.copy?.barcode,
-      ))
-      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
-  }
-  await begin();
-  requireCapability("STAFF_AREA");
-  return out(
-    db.requests
-      .filter((r) => !params.status || r.status === params.status)
-      .map(toStaffRequest)
-      .filter((r) => matches(params.search, r.bookTitle, r.student.firstName, r.student.lastName, r.student.studentNumber, r.copy?.barcode))
-      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-  );
+  const statusMap: Partial<Record<BorrowingRequestStatus, string>> = {
+    PENDING: "Pending",
+    APPROVED: "Approved",
+    RELEASE_REJECTED: "Rejected",
+    CLAIMED: "Fulfilled",
+    CANCELLED: "Cancelled",
+    EXPIRED: "Expired",
+  };
+  const statuses = params.status && statusMap[params.status]
+    ? [statusMap[params.status]!]
+    : ["Pending", "Approved", "Rejected", "Cancelled", "Fulfilled", "Expired"];
+  const rowGroups = await Promise.all(statuses.map((status) =>
+    fetchPaginatedRows("/borrow-requests", { status }, "requests"),
+  ));
+  const rows = rowGroups.flat();
+  const reserved = statuses.includes("Approved") ? await reservedStaffLoans() : [];
+  const loansByRequest = new Map(reserved.map((loan) => [
+    String(loan.requestId ?? loan.request_id),
+    loan,
+  ]));
+  return rows
+    .map((row) => mapStaffRequest(row, loansByRequest.get(String(row.id ?? row.request_id))))
+    .filter((request) => !params.search || matches(
+      params.search,
+      request.bookTitle,
+      request.student.firstName,
+      request.student.lastName,
+      request.student.studentNumber,
+      request.copy?.barcode,
+    ))
+    .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 }
 
 /** POST /borrow-requests/:id/review. The Server accepts review decisions for pending requests. */
@@ -513,139 +375,117 @@ export async function reviewBorrowingRequest(
   decision: "approve" | "reject",
   remarks = "",
 ): Promise<void> {
-  if (!USE_MOCKS) {
-    const id = positiveIntegerId(requestId, "Request id");
-    if (decision === "reject" && !remarks.trim()) {
-      fail("VALIDATION_ERROR", "A reason is required to reject a request.", 422);
-    }
-    await apiClient.post(`/borrow-requests/${id}/review`, {
-      decision,
-      ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
-    });
-    return;
+  const id = positiveIntegerId(requestId, "Request id");
+  if (decision === "reject" && !remarks.trim()) {
+    fail("VALIDATION_ERROR", "A reason is required to reject a request.", 422);
   }
-  unsupportedOperation("Reviewing pending borrowing requests");
+  await apiClient.post(`/borrow-requests/${id}/review`, {
+    decision,
+    ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
+  });
 }
 
-/** P9 POST /staff/borrowing-requests/:id/cancel (proposed). Distinct from Hold, Reject Handover and Expire. */
-export async function cancelBorrowingRequestAsStaff(requestId: UUID, reason: string): Promise<StaffBorrowingRequest> {
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const why = need(reason, "A reason is required to cancel a request.");
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED" && request.status !== "ON_HOLD") fail("INVALID_STATE", "This request can no longer be cancelled.", 409);
-  request.status = "CANCELLED";
-  request.decisionReason = why;
-  const copy = request.assignedCopyId ? copyById(request.assignedCopyId) : undefined;
-  if (copy && copy.status === "RESERVED") releaseCopy(copy);
-  audit(staff, "REQUEST_CANCELLED", "BORROWING_REQUEST", request.id, `Cancelled the request for ${request.bookTitle} by ${studentName(request.studentId)}: ${why}`);
-  commit();
-  return out(toStaffRequest(request));
+/** P9 POST /staff/borrowing-requests/:id/cancel — BLOCKED: staff cancellation not supported; use Reject Handover. */
+export async function cancelBorrowingRequestAsStaff(_requestId: UUID, _reason: string): Promise<StaffBorrowingRequest> {
+  throw new ApiError("UNSUPPORTED_OPERATION", "Staff request cancellation is not supported; use Reject Handover instead.", 501);
 }
 
-/** P16 POST /staff/borrowing-requests/:id/expire (proposed). The system job is primary; manual behaviour is TO CONFIRM. */
-export async function expireBorrowingRequest(requestId: UUID): Promise<StaffBorrowingRequest> {
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const request = findRequest(requestId);
-  if (request.status !== "APPROVED" && request.status !== "ON_HOLD") fail("INVALID_STATE", "Only an approved or held request can be expired.", 409);
-  request.status = "EXPIRED";
-  request.decisionReason = "Expired by staff";
-  const copy = request.assignedCopyId ? copyById(request.assignedCopyId) : undefined;
-  if (copy && copy.status === "RESERVED") releaseCopy(copy);
-  notify(studentUserId(request.studentId), "BORROW_REQUEST_EXPIRED", "Pickup window expired", `Your pickup window for ${request.bookTitle} expired. The copy has been released.`, ["BORROWING_REQUEST", request.id]);
-  audit(staff, "REQUEST_EXPIRED", "BORROWING_REQUEST", request.id, `Expired the request for ${request.bookTitle} by ${studentName(request.studentId)}.`);
-  commit();
-  return out(toStaffRequest(request));
+/** P16 POST /staff/borrowing-requests/:id/expire — BLOCKED: requests expire automatically based on pickup deadline. */
+export async function expireBorrowingRequest(_requestId: UUID): Promise<StaffBorrowingRequest> {
+  throw new ApiError("UNSUPPORTED_OPERATION", "Expiring requests manually is not supported; requests expire automatically.", 501);
 }
 
 // ---------- loans, returns, lost ----------
 
-/** P4 GET /staff/loans (proposed) */
+/** P4 GET /staff/loans */
 export async function listStaffLoans(params: { status?: LoanStatus; overdueOnly?: boolean; search?: string } = {}): Promise<StaffLoan[]> {
-  if (!USE_MOCKS) {
-    const statuses = params.status === "ACTIVE" ? "Borrowed"
-      : params.status === "RETURNED" ? "Returned"
-        : params.status === "LOST" ? "Lost"
-          : "Borrowed,Returned,Lost";
-    return (await fetchPaginatedRows("/borrowed-books", {
-      status: statuses,
-      ...(params.search?.trim() ? { search: params.search.trim() } : {}),
-    }, "loans"))
-      .map(mapStaffLoan)
-      .filter((loan) => !params.status || loan.status === params.status)
-      .filter((loan) => !params.overdueOnly || loan.overdueDays > 0);
-  }
-  await begin();
-  requireCapability("STAFF_AREA");
-  return out(
-    db.loans
-      .map(toStaffLoan)
-      .filter((l) => !params.status || l.status === params.status)
-      .filter((l) => !params.overdueOnly || l.overdueDays > 0)
-      .filter((l) => matches(params.search, l.bookTitle, l.copyBarcode, l.student.firstName, l.student.lastName, l.student.studentNumber))
-      .sort((a, b) => (a.status === "ACTIVE" ? 0 : 1) - (b.status === "ACTIVE" ? 0 : 1) || a.dueAt.localeCompare(b.dueAt)),
-  );
+  const statuses = params.status === "ACTIVE" ? "Borrowed"
+    : params.status === "RETURNED" ? "Returned"
+      : params.status === "LOST" ? "Lost"
+        : "Borrowed,Returned,Lost";
+  const rows = await fetchPaginatedRows("/borrowed-books", {
+    status: statuses,
+    search: params.search?.trim() || undefined,
+  }, "loans");
+  return rows
+    .map(mapStaffLoan)
+    .filter((l) => !params.status || l.status === params.status)
+    .filter((l) => !params.overdueOnly || l.overdueDays > 0)
+    .filter((l) => matches(params.search, l.bookTitle, l.copyBarcode, l.student.firstName, l.student.lastName, l.student.studentNumber))
+    .sort((a, b) => (a.status === "ACTIVE" ? 0 : 1) - (b.status === "ACTIVE" ? 0 : 1) || a.dueAt.localeCompare(b.dueAt));
 }
 
-/** H6 POST /staff/loans/:loanId/return. Never blocked by overdue, fines or suspension. */
+/** H6 POST /staff/loans/:loanId/return (wired to POST /borrowed-books/:id/return) */
 export async function returnLoan(loanId: UUID, req: ReturnRequest): Promise<ReturnResult> {
-  if (!USE_MOCKS) unsupportedOperation("Loan returns");
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const loan = db.loans.find((l) => l.id === loanId);
-  if (!loan) fail("NOT_FOUND", "We could not find that loan.");
-  if (loan.status !== "ACTIVE") fail("INVALID_STATE", "This loan is already closed.", 409);
-  if (!COPY_CONDITIONS.includes(req.condition)) fail("VALIDATION_ERROR", "Choose the condition of the returned copy.", 422);
-  const copy = copyById(loan.copyId);
-  if (!copy) fail("INVALID_STATE", "The copy of this loan could not be found.", 409);
-
-  loan.status = "RETURNED";
-  loan.returnedAt = nowIso();
-  copy.condition = req.condition;
-  if (req.notes?.trim()) copy.notes = req.notes.trim();
-  // Usable condition: back to the shelf or offered to the first eligible reservation. Damaged: maintenance. Unusable: withdrawn.
-  if (req.condition === "DAMAGED") copy.status = "MAINTENANCE";
-  else if (req.condition === "UNUSABLE") copy.status = "WITHDRAWN";
-  else releaseCopy(copy);
-
-  const offered = db.reservations.find((r) => r.status === "OFFERED" && r.offeredCopyId === copy.id);
-  notify(studentUserId(loan.studentId), "LOAN_RETURNED", "Book returned", `Your return of ${loan.bookTitle} was recorded.`, ["LOAN", loan.id]);
-  audit(staff, "LOAN_RETURNED", "LOAN", loan.id, `Received ${loan.bookTitle} from ${studentName(loan.studentId)} in ${req.condition} condition.`);
-  commit();
-  return out({ loan: toLoan(loan), copyStatus: copy.status, offeredToReservationId: offered?.id ?? null });
+  const id = positiveIntegerId(loanId, "Loan id");
+  if (!COPY_CONDITIONS.includes(req.condition)) {
+    fail("VALIDATION_ERROR", "Choose the condition of the returned copy.", 422);
+  }
+  const response = backendRow((await apiClient.post<unknown>(`/borrowed-books/${id}/return`, {
+    condition: req.condition,
+    notes: req.notes?.trim() || null,
+  })).data);
+  const loanRow = backendRow(response.loan);
+  const rawCopyStatus = String(response.copyStatus ?? "AVAILABLE").toUpperCase();
+  const copyStatus: BookCopyStatus = (
+    rawCopyStatus === "AVAILABLE" || rawCopyStatus === "RESERVED" || rawCopyStatus === "ON_LOAN" ||
+    rawCopyStatus === "MAINTENANCE" || rawCopyStatus === "LOST" || rawCopyStatus === "WITHDRAWN"
+  ) ? rawCopyStatus : "AVAILABLE";
+  return {
+    loan: mapStaffLoan(loanRow),
+    copyStatus,
+    offeredToReservationId: response.offeredToReservationId ? String(response.offeredToReservationId) : null,
+  };
 }
 
-/**
- * H7 POST /staff/loans/:loanId/mark-lost. Only after confirming with the student; overdue never becomes lost by itself.
- * The server creates the ₱500 lost-book fine (body shape is TO CONFIRM).
- */
+/** H7 POST /staff/loans/:loanId/mark-lost (wired to POST /borrowed-books/:id/mark-lost) */
 export async function markLoanLost(loanId: UUID, req: MarkLostRequest = {}): Promise<StaffFine> {
-  await begin();
-  const staff = requireCapability("STAFF_AREA");
-  const loan = db.loans.find((l) => l.id === loanId);
-  if (!loan) fail("NOT_FOUND", "We could not find that loan.");
-  if (loan.status !== "ACTIVE") fail("INVALID_STATE", "Only an active loan can be marked lost.", 409);
-  const copy = copyById(loan.copyId);
-  if (!copy) fail("INVALID_STATE", "The copy of this loan could not be found.", 409);
-  loan.status = "LOST";
-  copy.status = "LOST";
-  copy.condition = "UNUSABLE";
-  copy.notes = req.notes?.trim() || "Marked lost after confirming with the borrower.";
-  const fine = recordFine(staff, loan, "LOST_BOOK", req.notes?.trim() || "Marked lost after confirming with the student.");
-  audit(staff, "LOAN_MARKED_LOST", "LOAN", loan.id, `Marked ${loan.bookTitle} lost for ${studentName(loan.studentId)}.`);
-  commit();
-  return out(toStaffFine(fine));
+  const id = positiveIntegerId(loanId, "Loan id");
+  const response = backendRow((await apiClient.post<unknown>(`/borrowed-books/${id}/mark-lost`, {
+    notes: req.notes?.trim() || null,
+  })).data);
+  const penalty = backendRow(response.penalty);
+  const loan = backendRow(response.loan);
+  const student = backendRow(loan.student);
+  const book = backendRow(loan.book);
+  return {
+    id: String(penalty.id ?? penalty.penaltyId ?? id),
+    penaltyId: String(penalty.id ?? penalty.penaltyId ?? id),
+    loanId: String(id),
+    borrowId: String(id),
+    returnId: null,
+    fineType: String(penalty.fineType ?? "Lost Book"),
+    fineTypeLabel: "Lost book",
+    amount: Number(penalty.amount ?? 500),
+    paidAmount: Number(penalty.paidAmount ?? 0),
+    balance: Number(penalty.balance ?? 500),
+    status: "UNPAID",
+    recordedAt: String(penalty.recordedAt ?? new Date().toISOString()),
+    student: {
+      id: String(student.id ?? student.userId ?? ""),
+      studentNumber: String(student.studentNumber ?? ""),
+      firstName: String(student.firstName ?? ""),
+      lastName: String(student.lastName ?? ""),
+    },
+    bookTitle: String(book.title ?? loan.bookTitle ?? "Lost book"),
+    book: {
+      id: String(book.id ?? loan.bookId ?? ""),
+      title: String(book.title ?? loan.bookTitle ?? "Lost book"),
+      isbn: book.isbn ? String(book.isbn) : null,
+    },
+    notes: req.notes?.trim() || null,
+    waivedAt: null,
+    waivedBy: null,
+    waiveRemarks: null,
+  };
 }
 
 // ---------- students ----------
 
 /** F3 GET /staff/students/:studentId/penalty-check */
 export async function getPenaltyCheck(studentId: UUID): Promise<PenaltyCheck> {
-  await begin();
-  requireCapability("STAFF_AREA");
-  studentRef(studentId); // 404 when unknown
-  return out(checkEligibility(studentId));
+  const response = await apiGet<PenaltyCheck>(`/staff/students/${encodeURIComponent(studentId)}/penalty-check`);
+  return response;
 }
 
 export interface StaffStudentRow {
@@ -658,18 +498,8 @@ export interface StaffStudentRow {
   accountStatus: AccountStatus;
 }
 
-/** P12 GET /staff/students (proposed): student lookup for staff. */
+/** P12 GET /staff/students: student lookup for staff. */
 export async function listStudents(params: { search?: string } = {}): Promise<StaffStudentRow[]> {
-  await begin();
-  requireCapability("STAFF_AREA");
-  return out(
-    db.accounts
-      .filter((a) => a.student)
-      .map((a): StaffStudentRow => {
-        const s = a.student!;
-        return { id: s.id, studentNumber: s.studentNumber, firstName: s.firstName, lastName: s.lastName, program: s.program, email: a.user.email, accountStatus: a.user.accountStatus };
-      })
-      .filter((s) => matches(params.search, s.firstName, s.lastName, s.studentNumber, s.email))
-      .sort((a, b) => a.lastName.localeCompare(b.lastName)),
-  );
+  const rows = await apiGet<StaffStudentRow[]>("/staff/students", { search: params.search });
+  return rows;
 }

@@ -49,7 +49,7 @@ describe("student penalties page", () => {
     renderPage();
 
     expect(await screen.findByText(/library accepts cash only in full/)).toBeTruthy();
-    expect(screen.getByText("Outstanding balance:")).toBeTruthy();
+    expect(screen.getByText(/Outstanding balance/i)).toBeTruthy();
     expect(screen.getByText("Damaged book")).toBeTruthy();
     expect(screen.getByText("Algorithms")).toBeTruthy();
     expect(screen.getByText(/unpaid/i)).toBeTruthy();

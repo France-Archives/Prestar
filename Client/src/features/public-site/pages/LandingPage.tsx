@@ -1,58 +1,58 @@
+import { Navigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { homePathFor } from "@/app/routeConfig";
+import { PageLoading } from "@/app/guards";
 import HeroSection from "../components/HeroSection";
 import HowItWorks from "../components/HowItWorks";
-import FeaturedBooks from "../components/FeaturedBooks";
 import WhyPrestar from "../components/WhyPrestar";
-import TestimonialsSection from "../components/TestimonialsSection";
+import FeaturedBooks from "../components/FeaturedBooks";
 import FAQSection from "../components/FAQSection";
 import CTABanner from "../components/CTABanner";
 import SnapLanding from "../components/SnapLanding";
 
-// Screen order for snap scroll and dot navigation
-// Each id must match the id= attribute on the corresponding section element
+// Section order for navigation and anchor links
 const SNAP_SECTIONS = [
-  { id: "snap-hero",         label: "Welcome & Overview" },
-  { id: "snap-books",        label: "Campus Holdings" },
-  { id: "snap-how",          label: "Borrowing Journey" },
-  { id: "snap-why",          label: "Academic Features" },
-  { id: "snap-testimonials", label: "Campus Voices" },
-  { id: "snap-faq",          label: "Frequently Asked Questions" },
-  { id: "snap-cta",          label: "Get Started" },
+  { id: "snap-hero",  label: "Overview" },
+  { id: "snap-how",   label: "How it works" },
+  { id: "snap-why",   label: "Why PRESTAR" },
+  { id: "snap-books", label: "Collection preview" },
+  { id: "snap-faq",   label: "FAQ" },
+  { id: "snap-cta",   label: "Get started" },
 ];
 
 export default function LandingPage() {
+  const { user, status } = useAuth();
+  if (status === "loading") return <PageLoading />;
+  if (user) return <Navigate to={homePathFor(user)} replace />;
+
   return (
     <SnapLanding sections={SNAP_SECTIONS}>
-      {/* Screen 1: Hero (includes stats row inside HeroSection) */}
+      {/* 1: Hero */}
       <div id="snap-hero" className="snap-screen">
         <HeroSection />
       </div>
 
-      {/* Screen 2: Browse the collection */}
-      <div id="snap-books" className="snap-screen">
-        <FeaturedBooks />
-      </div>
-
-      {/* Screen 3: How it works */}
+      {/* 2: How it works */}
       <div id="snap-how" className="snap-screen snap-screen--dark">
         <HowItWorks />
       </div>
 
-      {/* Screen 4: Why PRESTAR */}
+      {/* 3: Why PRESTAR */}
       <div id="snap-why" className="snap-screen snap-screen--mist">
         <WhyPrestar />
       </div>
 
-      {/* Screen 5: Testimonials */}
-      <div id="snap-testimonials" className="snap-screen">
-        <TestimonialsSection />
+      {/* 4: Browse the collection */}
+      <div id="snap-books" className="snap-screen">
+        <FeaturedBooks />
       </div>
 
-      {/* Screen 6: FAQ */}
+      {/* 5: FAQ */}
       <div id="snap-faq" className="snap-screen snap-screen--paper">
         <FAQSection />
       </div>
 
-      {/* Screen 7: CTA + compact footer (shared screen) */}
+      {/* 6: Final CTA */}
       <div id="snap-cta" className="snap-screen snap-screen--final">
         <CTABanner />
       </div>

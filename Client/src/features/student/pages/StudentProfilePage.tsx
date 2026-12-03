@@ -7,7 +7,7 @@ import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
 import BackButton from "@/components/navigation/BackButton";
 import { ROUTES } from "@/app/routeConfig";
-import { MOCK_COLLEGES } from "@/data";
+import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import * as authService from "@/services/authService";
@@ -29,7 +29,7 @@ export default function StudentProfilePage() {
 
   return (
     <div className="page profile-page">
-      <PageHero eyebrow="Account" title="My profile" leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Account" title="My profile" compact />
       <div className="profile-content">
         <div className="profile-overview">
           <section className="profile-identity" aria-label="Account identity">

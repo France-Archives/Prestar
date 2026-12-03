@@ -69,7 +69,7 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
           onConfirm={renew}
           onClose={() => setTarget(null)}
         >
-          <SelectField label="Renewal duration" value={duration} onChange={(e) => setDuration(Number(e.target.value) as AllowedDurationDays)}>
+          <SelectField custom label="Renewal duration" value={duration} onChange={(e) => setDuration(Number(e.target.value) as AllowedDurationDays)}>
             {DURATIONS.map((d) => (
               <option key={d} value={d}>{d} days</option>
             ))}

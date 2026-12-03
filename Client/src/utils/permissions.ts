@@ -1,12 +1,6 @@
-import type { LibrarianPermission, SessionUser, UserRole } from "@/types";
+import type { SessionUser, UserRole } from "@/types";
 import { USER_ROLES } from "@/types";
 import { HOME_BY_ROLE } from "@/utils/constants";
-
-// UI role/permission helpers. They only decide what to SHOW. The backend enforces every rule.
-//
-// Admin rule: Admin can perform every Librarian operation PLUS all Admin-only operations.
-// Staff screens are therefore allowed for both LIBRARIAN and ADMIN, and permission-gated Librarian
-// capabilities always pass for ADMIN.
 
 export const STAFF_ROLES: readonly UserRole[] = ["LIBRARIAN", "ADMIN"];
 
@@ -25,11 +19,6 @@ export type Capability =
   | "FINE_WAIVE" // Admin only, audited
   | "MANAGE_LIBRARIANS"; // invite librarians and assign permissions (Admin only)
 
-const GATED: Partial<Record<Capability, LibrarianPermission>> = {
-  CATALOG_MANAGE: "CATALOG_MANAGE",
-  FINE_MANAGE: "FINE_PAYMENT",
-};
-
 export const isStaffRole = (role: UserRole | null | undefined): boolean => {
   const normalized = normalizeUserRole(role ?? undefined);
   return !!normalized && STAFF_ROLES.includes(normalized);
@@ -45,10 +34,20 @@ export function can(user: SessionUser | null | undefined, capability: Capability
   if (role === "STUDENT") return capability === "STUDENT_AREA";
   if (role !== "LIBRARIAN") return false;
 
-  if (capability === "STAFF_AREA") return true;
-  if (capability === "COR_REVIEW") return true;
-  const needed = GATED[capability];
-  return needed ? (user.librarian?.permissions ?? []).includes(needed) : false;
+  switch (capability) {
+    case "STAFF_AREA":
+    case "COR_REVIEW":
+    case "CATALOG_MANAGE":
+    case "FINE_MANAGE":
+      return true;
+    case "STUDENT_AREA":
+    case "ADMIN_AREA":
+    case "FINE_WAIVE":
+    case "MANAGE_LIBRARIANS":
+      return false;
+    default:
+      return false;
+  }
 }
 
 /** For route guards: is the user's role one of the allowed roles? */

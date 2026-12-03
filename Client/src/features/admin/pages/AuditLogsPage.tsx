@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Alert, { MockTag } from "@/components/feedback/Alert";
+import Alert from "@/components/feedback/Alert";
 import ErrorState from "@/components/feedback/ErrorState";
 import { InputField } from "@/components/forms/FormField";
 import LoadingState from "@/components/feedback/LoadingState";
@@ -27,9 +27,7 @@ const ACTIONS = [
   "LIBRARIAN_CREATED", "ADMIN_CREATED", "USER_STATUS_CHANGED", "USER_UPDATED", "USER_REGISTERED",
   "TERM_CREATED", "TERM_UPDATED", "RESERVATION_PLACED", "RESERVATION_UPDATED",
 ] as const;
-const USING_MOCKS = import.meta.env.VITE_USE_MOCKS !== "false";
 
-// D12 GET /admin/audit-logs. Audit entries are append-only in the real system; staff and Admin mutations write them.
 export default function AuditLogsPage() {
   const [search, setSearch] = useState("");
   const deferredSearch = useDebounce(search);
@@ -48,14 +46,8 @@ export default function AuditLogsPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Administration" title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." leading={<BackButton fallback={ROUTES.admin.dashboard} />} compact />
-      {USING_MOCKS ? (
-        <Alert kind="warn">
-          <MockTag>Mock records</MockTag> These entries are sample and demo records held in browser memory. They are NOT persisted audit logs and reset on refresh. The real backend writes immutable audit rows to the database.
-        </Alert>
-      ) : (
-        <Alert kind="info">Entries are read from the backend audit log. They cannot be edited or deleted here.</Alert>
-      )}
+      <PageHero eyebrow="Administration" title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." compact />
+      <Alert kind="info">Entries are read from the backend audit log. They cannot be edited or deleted here.</Alert>
       <div className="toolbar" style={{ alignItems: "flex-end" }}>
         <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder="Search summary, actor or action…" />
         <select className="select" style={{ width: "auto" }} aria-label="Actor role" value={role} onChange={(e) => { setRole(e.target.value as "" | UserRole); reset(); }}>

@@ -15,7 +15,6 @@ export default function CreateAdminPage() {
         eyebrow="Administration"
         title="Create admin"
         description="Create an account with full administrative access."
-        leading={<BackButton fallback={ROUTES.admin.dashboard} />}
         compact
       />
       <Card>

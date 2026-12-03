@@ -13,7 +13,6 @@ import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as verificationService from "@/services/verificationService";
 import type { CorVerification } from "@/types";
-import { USE_MOCKS } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 import CORStatusCard from "../components/CORStatusCard";
 
@@ -22,7 +21,7 @@ export default function StudentVerificationPage() {
   const history = useAsync(() => verificationService.listMyVerifications(), []);
   const [docModal, setDocModal] = useState<{ url: string | null; note?: string; name: string } | null>(null);
   const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
-  const canUpload = USE_MOCKS || (
+  const canUpload = (
     !summary.loading
     && !summary.error
     && summary.data?.status !== "PENDING"
@@ -65,11 +64,11 @@ export default function StudentVerificationPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Account" title="Certificate of Registration" description="A COR is submitted once per academic term and reviewed by authorized staff." leading={<BackButton fallback={ROUTES.student.dashboard} />} actions={canUpload ? <Link to={ROUTES.student.uploadCor} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Upload COR</Link> : undefined} />
+      <PageHero eyebrow="Account" title="Registration (COR)" description="A COR is submitted once per academic term and reviewed by authorized staff." compact actions={canUpload ? <Link to={ROUTES.student.uploadCor} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Upload COR</Link> : undefined} />
       <div className="stack">
         <Alert kind="info">An expired or unapproved COR blocks only new borrowing, reservations and renewals. Your existing loans and due dates are not changed.</Alert>
         {summary.loading ? <LoadingState rows={2} /> : summary.error || !summary.data ? <ErrorState message={summary.error ?? ""} onRetry={() => void summary.reload()} /> : <CORStatusCard cor={summary.data} />}
-        {!USE_MOCKS && summary.data && (summary.data.status === "PENDING" || summary.data.status === "APPROVED") && (
+        {summary.data && (summary.data.status === "PENDING" || summary.data.status === "APPROVED") && (
           <Alert kind="info">You already submitted your COR for this term. Current status: <b>{summary.data.status}</b>.</Alert>
         )}
         <h2>Submission history</h2>

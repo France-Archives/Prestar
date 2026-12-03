@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router-do
 import type { Capability } from "@/utils/permissions";
 import { GuestOnly, PageLoading, RequireAuth, RequireCapability, RoleDashboardRedirect } from "./guards";
 import { ROUTES } from "./routeConfig";
+import RedirectKeepQuery from "@/components/navigation/RedirectKeepQuery";
 import PublicLayout from "@/layouts/PublicLayout";
 import StudentLayout from "@/layouts/StudentLayout";
 import StaffLayout from "@/layouts/StaffLayout";
@@ -33,6 +34,7 @@ const P = {
   BookDetails: page(() => import("@/features/books/pages/BookDetailsPage")),
   // student
   StudentDashboard: page(() => import("@/features/student/pages/StudentDashboardPage")),
+  StudentBooksHub: page(() => import("@/features/student/pages/StudentBooksHubPage")),
   MyBorrowings: page(() => import("@/features/student/pages/MyBorrowingsPage")),
   MyBorrowList: page(() => import("@/features/student/pages/MyBorrowListPage")),
   MyRequests: page(() => import("@/features/student/pages/MyRequestsPage")),
@@ -43,7 +45,10 @@ const P = {
   StudentProfile: page(() => import("@/features/student/pages/StudentProfilePage")),
   StudentVerification: page(() => import("@/features/student/pages/StudentVerificationPage")),
   UploadCOR: page(() => import("@/features/student/pages/UploadCORPage")),
-  // librarian / staff
+  StaffRequestsHub: page(() => import("@/features/librarian/pages/StaffRequestsHubPage")),
+  StaffCirculationHub: page(() => import("@/features/librarian/pages/StaffCirculationHubPage")),
+  StaffFinesHub: page(() => import("@/features/librarian/pages/StaffFinesHubPage")),
+  StaffBooksHub: page(() => import("@/features/librarian/pages/StaffBooksHubPage")),
   LibrarianDashboard: page(() => import("@/features/librarian/pages/LibrarianDashboardPage")),
   BooksToRelease: page(() => import("@/features/librarian/pages/BooksToReleasePage")),
   HandoverDetails: page(() => import("@/features/librarian/pages/HandoverDetailsPage")),
@@ -95,12 +100,13 @@ export const studentRoutes: RouteObject[] = [
   { path: "books/:bookId", element: el(P.BookDetails) },
   { path: "interests/welcome", element: <Navigate to={ROUTES.student.profile} replace /> },
   { path: "interests", element: <Navigate to={ROUTES.student.profile} replace /> },
-  { path: "borrowing", element: el(P.MyBorrowings) },
+  { path: "borrowing", element: el(P.StudentBooksHub) },
+  { path: "my-books", element: <RedirectKeepQuery to="/app/borrowing" /> },
   { path: "borrow-list", element: el(P.MyBorrowList) },
-  { path: "requests", element: el(P.MyRequests) },
-  { path: "reservations", element: el(P.MyReservations) },
-  { path: "renewals", element: el(P.RenewalRequests) },
-  { path: "history", element: el(P.BorrowingHistory) },
+  { path: "requests", element: <RedirectKeepQuery to="/app/borrowing?tab=requests" /> },
+  { path: "reservations", element: <RedirectKeepQuery to="/app/borrowing?tab=waiting" /> },
+  { path: "renewals", element: <RedirectKeepQuery to="/app/borrowing?tab=renewals" /> },
+  { path: "history", element: <RedirectKeepQuery to="/app/borrowing?tab=history" /> },
   { path: "penalties", element: el(P.StudentPenalties) },
   { path: "cor", element: el(P.StudentVerification) },
   { path: "cor/upload", element: el(P.UploadCOR) },
@@ -111,24 +117,24 @@ export const studentRoutes: RouteObject[] = [
 const staffRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="dashboard" replace /> },
   { path: "dashboard", element: el(P.LibrarianDashboard) },
-  { path: "books-to-release", element: el(P.BooksToRelease) },
+  { path: "books-to-release", element: <RedirectKeepQuery to="/staff/requests?tab=release" /> },
   { path: "handover/:requestId", element: el(P.HandoverDetails) },
-  { path: "requests", element: el(P.BorrowingRequests) },
-  { path: "returns", element: el(P.Returns) },
-  { path: "reservations", element: el(P.ReservationsQueue) },
-  { path: "renewals", element: el(P.RenewalManagement) },
+  { path: "requests", element: el(P.StaffRequestsHub) },
+  { path: "returns", element: el(P.StaffCirculationHub) },
+  { path: "reservations", element: <RedirectKeepQuery to="/staff/returns?tab=waiting" /> },
+  { path: "renewals", element: <RedirectKeepQuery to="/staff/returns?tab=extensions" /> },
   { path: "penalty-check", element: <RoleDashboardRedirect /> },
-  { path: "fines", element: el(P.FinesManagement) },
-  { path: "payments", element: el(P.PaymentRecording) },
+  { path: "fines", element: el(P.StaffFinesHub) },
+  { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
   { path: "notifications", element: el(P.Notifications) },
-  { path: "books", element: el(P.ManageBooks) },
+  { path: "books", element: el(P.StaffBooksHub) },
   gated("COR_REVIEW", [{ path: "cor-review", element: el(P.CORReview) }]),
   gated("CATALOG_MANAGE", [
     { path: "books/:bookId/copies", element: el(P.BookCopies) },
-    { path: "categories", element: el(P.ManageCategories) },
-    { path: "authors", element: el(P.ManageAuthors) },
-    { path: "maintenance", element: el(P.MaintenanceCopies) },
-    { path: "shelf-locator", element: el(P.ShelfLocator) },
+    { path: "categories", element: <RedirectKeepQuery to="/staff/books?tab=categories" /> },
+    { path: "authors", element: <RedirectKeepQuery to="/staff/books?tab=authors" /> },
+    { path: "maintenance", element: <RedirectKeepQuery to="/staff/books?tab=maintenance" /> },
+    { path: "shelf-locator", element: <RedirectKeepQuery to="/staff/books?tab=shelves" /> },
   ]),
 ];
 
@@ -144,8 +150,8 @@ const adminRoutes: RouteObject[] = [
   { path: "terms", element: el(P.AcademicTerms) },
   { path: "settings", element: el(P.SystemSettings) },
   { path: "policies", element: <Navigate to={ROUTES.admin.dashboard} replace /> },
-  { path: "fines", element: el(P.FinesManagement) },
-  { path: "payments", element: el(P.PaymentRecording) },
+  { path: "fines", element: <RedirectKeepQuery to="/staff/fines" /> },
+  { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
   { path: "reports", element: el(P.Reports) },
   { path: "audit-logs", element: el(P.AuditLogs) },
   { path: "notifications", element: el(P.NotificationsManagement) },

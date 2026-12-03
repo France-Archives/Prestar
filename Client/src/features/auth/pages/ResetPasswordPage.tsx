@@ -1,15 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import { InputField } from "@/components/forms/FormField";
 import { ROUTES } from "@/app/routeConfig";
 import AuthLayout from "@/layouts/AuthLayout";
 import * as authService from "@/services/authService";
-import { USE_MOCKS } from "@/utils/constants";
 import { describeError, toApiError } from "@/utils/errors";
 import { validateEmail } from "@/utils/validators";
-import SetPasswordForm from "../components/SetPasswordForm";
 import {
   cooldownAfterResendFailure,
   formatCooldown,
@@ -37,8 +35,6 @@ function numericCode(value: string): string {
 export default function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const legacyMockToken = USE_MOCKS ? searchParams.get("token") : null;
   const routeState = isRouteState(location.state) ? location.state : {};
   const carriedEmail = typeof routeState.email === "string" ? routeState.email : null;
   const sentMessage = typeof routeState.message === "string" ? routeState.message : null;
@@ -65,7 +61,7 @@ export default function ResetPasswordPage() {
   }, [cooldown > 0]);
 
   useEffect(() => {
-    if (!successMessage || legacyMockToken) return undefined;
+    if (!successMessage) return undefined;
     const timer = window.setTimeout(() => {
       navigate(ROUTES.login, {
         replace: true,
@@ -73,7 +69,7 @@ export default function ResetPasswordPage() {
       });
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [successMessage, legacyMockToken, navigate]);
+  }, [successMessage, navigate]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -125,12 +121,6 @@ export default function ResetPasswordPage() {
     }
   };
 
-  const legacyMockSubmit = async (newPassword: string) => {
-    if (!legacyMockToken) return;
-    await authService.resetPassword({ token: legacyMockToken, password: newPassword });
-    setSuccessMessage("Your password was updated.");
-  };
-
   return (
     <AuthLayout
       title="Choose a new password"
@@ -141,16 +131,7 @@ export default function ResetPasswordPage() {
       footer={<Link to={ROUTES.login}>Back to log in</Link>}
     >
       <div className="auth-reset-flow" aria-live="polite">
-        {legacyMockToken ? (
-          successMessage ? (
-            <div className="auth-reset-flow__stack">
-              <Alert kind="ok">{successMessage}</Alert>
-              <Link to={ROUTES.login} className="btn btn-primary auth-reset-flow__submit">Back to log in</Link>
-            </div>
-          ) : (
-            <SetPasswordForm submitLabel="Reset password" onSubmit={legacyMockSubmit} />
-          )
-        ) : successMessage ? (
+        {successMessage ? (
           <div className="auth-reset-flow__stack">
             <Alert kind="ok">{successMessage}</Alert>
             <p className="subtle">Password updated, you can log in.</p>

@@ -17,51 +17,15 @@ import BackButton from "@/components/navigation/BackButton";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as booksService from "@/services/booksService";
-import type { StaffCopyRow } from "@/types";
-import CopyForm from "../components/CopyForm";
-import { USE_MOCKS } from "@/utils/constants";
 import { useAuth } from "@/hooks/useAuth";
 import { can } from "@/utils/permissions";
 import type { ShelfCopy } from "@/services/booksService";
 
-export default function ShelfLocatorPage() {
-  if (!USE_MOCKS) return <LiveShelfLocatorPage />;
-  const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<StaffCopyRow | null>(null);
-  const copies = useAsync(() => booksService.listAllCopies({ search: search || undefined }), [search]);
-
-  const columns: Column<StaffCopyRow>[] = [
-    { key: "bookTitle", header: "Title" },
-    { key: "barcode", header: "Barcode" },
-    { key: "id", header: "Copy ID" },
-    { key: "status", header: "Copy status", render: (copy) => <StatusBadge status={copy.status} /> },
-    { key: "shelfLocation", header: "Physical location", render: (copy) => copy.shelfLocation || "Not set" },
-    { key: "notes", header: "Location notes", render: (copy) => copy.notes || "—" },
-    { key: "actions", header: "", render: (copy) => <Button variant="ghost" size="sm" onClick={() => setEditing(copy)}>Update location</Button> },
-  ];
-
-  return (
-    <div className="page">
-      <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find individual physical copies and update their recorded location." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
-      <Alert kind="info">Search includes title, author, ISBN, barcode, copy ID, and location. Current shelf codes are mock values; only one shelf-location field is modeled.</Alert>
-      <div className="toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search title, author, ISBN, barcode, copy ID or location…" />
-      </div>
-      {copies.loading ? (
-        <LoadingState rows={4} />
-      ) : copies.error ? (
-        <ErrorState message={copies.error} onRetry={() => void copies.reload()} />
-      ) : (
-        <div className="card">
-          <DataTable columns={columns} rows={copies.data ?? []} rowKey={(copy) => copy.id} empty="No physical copies match." />
-        </div>
-      )}
-      {editing && <CopyForm copy={editing} onClose={() => setEditing(null)} onDone={() => void copies.reload()} />}
-    </div>
-  );
+export function ShelfLocatorPanel() {
+  return <ShelfLocatorPage hideHero />;
 }
 
-function LiveShelfLocatorPage() {
+export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: boolean } = {}) {
   const { user } = useAuth();
   const canMove = can(user, "CATALOG_MANAGE");
   const [search, setSearch] = useState("");
@@ -158,8 +122,10 @@ function LiveShelfLocatorPage() {
     }
   };
   return (
-    <div className="page">
-      <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
+    <div className={hideHero ? "panel-content" : "page"}>
+      {!hideHero && (
+        <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." compact />
+      )}
       {overview.error && <ErrorState message={overview.error} onRetry={() => void overview.reload()} />}
       {overview.data && <StatStrip label="Shelf overview" items={[
         { label: "Shelves", value: overview.data.totalShelves, hint: "Distinct locations", icon: MapPinned },

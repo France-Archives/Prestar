@@ -96,7 +96,7 @@ export default function MyBorrowListPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My Borrow List" description="Review each title, quantity, and duration before submitting. Each title is processed independently." leading={<BackButton fallback={ROUTES.student.dashboard} />} />
+      <PageHero eyebrow="Student" title="My Borrow List" description="Review each title, quantity, and duration before submitting. Each title is processed independently." compact />
 
       {results && (
         <section className="stack" aria-live="polite">
@@ -112,7 +112,7 @@ export default function MyBorrowListPage() {
               </Alert>
             );
           })}
-          <Link to={ROUTES.student.requests}>View borrowing requests</Link>
+          <Link to={`${ROUTES.student.borrowings}?tab=requests`}>View borrowing requests</Link>
         </section>
       )}
 
@@ -152,7 +152,7 @@ export default function MyBorrowListPage() {
                     error={!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > LIMITS.MAX_ACTIVE_SAME_TITLE ? `Enter 1 to ${LIMITS.MAX_ACTIVE_SAME_TITLE} copies.` : null}
                     onChange={(event) => changeQuantity(item.book.id, Number(event.target.value))}
                   />
-                  <SelectField label="Borrowing duration" value={item.requestedDurationDays} onChange={(event) => updateItem(item.book.id, { requestedDurationDays: Number(event.target.value) as typeof item.requestedDurationDays })}>
+                  <SelectField custom label="Borrowing duration" value={item.requestedDurationDays} onChange={(event) => updateItem(item.book.id, { requestedDurationDays: Number(event.target.value) as typeof item.requestedDurationDays })}>
                     {[3, 7, 14, 21, 30, 60].map((days) => <option key={days} value={days}>{days} days</option>)}
                   </SelectField>
                 </div>

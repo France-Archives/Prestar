@@ -10,6 +10,7 @@ import { formatDate } from "@/utils/formatDate";
 import { formatPeso } from "@/utils/formatCurrency";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useInView } from "@/hooks/useInView";
+import { Sparkline } from "@/components/charts/Sparkline";
 import "./dashboard.css";
 
 type Tone = "forest" | "green" | "amber" | "teal" | "brick";
@@ -81,50 +82,59 @@ export function DashboardLiveStatus() {
 }
 
 export function AdminKpiStrip({ data }: { data: AdminDashboardData }) {
-  const maxIssued = Math.max(1, ...data.activityLast7Days.map((day) => day.loansIssued));
   const active = Math.max(0, data.activeLoans);
   const overdue = Math.max(0, data.overdueLoans);
   const ratio = active > 0 ? Math.min(1, overdue / active) : 0;
   const sparkCircumference = 2 * Math.PI * 16;
+  const totalUsers = Math.max(1, data.totalStudents + data.totalLibrarians);
+  const studentRatio = data.totalStudents / totalUsers;
+  const librarianRatio = data.totalLibrarians / totalUsers;
 
   return (
     <div className="admin-dashboard__kpis" role="group" aria-label="Library key performance indicators">
       <Link className="admin-kpi admin-kpi--active" to={ROUTES.staff.returns}>
         <span className="admin-kpi__label"><i />Active loans</span>
         <strong className="admin-kpi__number"><AdminCount value={data.activeLoans} /></strong>
-        {data.activityLast7Days.length ? (
-          <span className="admin-kpi__spark" role="img" aria-label="Loans issued during the last seven days">
-            {data.activityLast7Days.map((day, index) => (
-              <i
-                key={day.date}
-                className={index === data.activityLast7Days.length - 1 ? "is-latest" : ""}
-                style={{ height: `${(day.loansIssued / maxIssued) * 100}%`, "--i": index } as CSSProperties}
-                title={`${formatDate(day.date)}: ${day.loansIssued} issued`}
-              />
-            ))}
-          </span>
-        ) : <span className="admin-kpi__spark-empty">No activity data yet</span>}
+        <span className="admin-kpi__caption">active circulation</span>
+        <div className="admin-kpi__spark" style={{ alignSelf: "center", justifySelf: "end" }}>
+          {data.activityLast7Days && data.activityLast7Days.length > 1 ? (
+            <Sparkline
+              data={data.activityLast7Days.map((d) => d.loansIssued)}
+              width={64}
+              height={26}
+              color="var(--color-reading-forest, #0b3d32)"
+            />
+          ) : (
+            <span className="admin-kpi__spark-empty">No series</span>
+          )}
+        </div>
       </Link>
-      <Link className="admin-kpi admin-kpi--overdue" to={ROUTES.staff.returns}>
+      <Link className="admin-kpi admin-kpi--overdue" to={`${ROUTES.staff.returns}?tab=returns`}>
         <span className="admin-kpi__label"><i />Overdue loans</span>
         <strong className="admin-kpi__number"><AdminCount value={data.overdueLoans} /></strong>
         <svg className={`admin-kpi__mini-ring${overdue === 0 ? " is-clear" : ""}`} viewBox="0 0 40 40" role="img" aria-label={overdue === 0 ? "All clear: no overdue loans" : `${Math.round(ratio * 100)} percent of active loans are overdue`}>
           <circle cx="20" cy="20" r="16" />
           <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - (overdue === 0 ? 1 : ratio)) }} />
         </svg>
-        <span className="admin-kpi__caption">{overdue === 0 ? "All clear" : "needs attention"}</span>
+        <span className="admin-kpi__caption">{overdue === 0 ? "All clear" : `${Math.round(ratio * 100)}% of active`}</span>
       </Link>
       <Link className="admin-kpi admin-kpi--students" to={ROUTES.admin.users}>
         <span className="admin-kpi__label"><i />Students</span>
         <strong className="admin-kpi__number"><AdminCount value={data.totalStudents} /></strong>
-        <span className="admin-kpi__caption">registered readers</span>
-        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" /><circle cx="20" cy="20" r="16" /></svg>
+        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-label={`${Math.round(studentRatio * 100)}% of registered readers`}>
+          <circle cx="20" cy="20" r="16" />
+          <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - studentRatio) }} />
+        </svg>
+        <span className="admin-kpi__caption">{Math.round(studentRatio * 100)}% of users</span>
       </Link>
       <Link className="admin-kpi admin-kpi--librarians" to={ROUTES.admin.librarians}>
         <span className="admin-kpi__label"><i />Librarians</span>
         <strong className="admin-kpi__number"><AdminCount value={data.totalLibrarians} /></strong>
-        <span className="admin-kpi__caption">library team</span>
-        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" /><circle cx="20" cy="20" r="16" /></svg>
+        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-label={`${Math.round(librarianRatio * 100)}% of library staff`}>
+          <circle cx="20" cy="20" r="16" />
+          <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - librarianRatio) }} />
+        </svg>
+        <span className="admin-kpi__caption">{Math.round(librarianRatio * 100)}% staff share</span>
       </Link>
       <div className="admin-kpi admin-kpi--cor">
         <span className="admin-kpi__cor-dot" aria-hidden="true" />
@@ -418,12 +428,12 @@ export function DonutChart({
       <svg
         viewBox="0 0 140 140"
         role="group"
-      aria-label={`Status breakdown: ${entries.map((entry) => `${entry.label} ${entry.count}`).join(", ")}`}
+        aria-label={`Status breakdown: ${entries.map((entry) => `${entry.label} ${entry.count}`).join(", ")}`}
       >
         <circle cx="70" cy="70" r="52" className="dashboard-donut__track" />
-      {positiveEntries.map((entry, index) => {
-        const { key, count, tone, label } = entry;
-        const segment = total > 0 ? (count / total) * circumference : 0;
+        {positiveEntries.map((entry, index) => {
+          const { key, count, tone, label } = entry;
+          const segment = total > 0 ? (count / total) * circumference : 0;
           const gap = Math.min(5, segment);
           const dashLength = Math.max(segment < 4 ? 2 : 0, segment - gap);
           const isActive = activeStatus === key;

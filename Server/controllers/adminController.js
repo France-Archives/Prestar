@@ -1,7 +1,25 @@
 import bcrypt from "bcrypt";
-import { Admin, Librarian, User, sequelize } from "../models/index.js";
+import { Op } from "sequelize";
+import {
+  AcademicTerm,
+  Admin,
+  AuditLog,
+  Book,
+  BookCopy,
+  BorrowedBook,
+  BorrowRequest,
+  Librarian,
+  Notification,
+  Penalty,
+  Reservation,
+  Student,
+  StudentVerification,
+  User,
+  sequelize,
+} from "../models/index.js";
 import { assignRoles } from "../services/rbacService.js";
 import withActor from "../utils/withActor.js";
+import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
@@ -201,6 +219,353 @@ export async function createAdminAccount(req, res, next) {
     return res.status(201).json({
       message: "Admin account created successfully.",
       user: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * PATCH /api/admin/users/:id/status
+ * Admin-only: Change user status with audit log and self-deactivation guard
+ */
+export async function updateUserStatusHandler(req, res, next) {
+  try {
+    const targetUserId = req.params.id;
+    if (String(req.user?.id) === String(targetUserId)) {
+      const err = new Error("You cannot change the status of your own account.");
+      err.status = 403;
+      throw err;
+    }
+
+    const { status, reason } = req.body || {};
+    if (!reason || typeof reason !== "string" || !reason.trim()) {
+      const err = new Error("A reason is required to change account status.");
+      err.status = 422;
+      throw err;
+    }
+
+    const normalizedStatus = typeof status === "string" ? status.trim().toUpperCase() : "";
+    const statusMap = {
+      ACTIVE: "Active",
+      SUSPENDED: "Suspended",
+      DISABLED: "Inactive",
+      INACTIVE: "Inactive",
+    };
+    const targetStatus = statusMap[normalizedStatus];
+    if (!targetStatus) {
+      const err = new Error("Choose Active, Suspended or Disabled.");
+      err.status = 422;
+      throw err;
+    }
+
+    const result = await withActor(req.user?.id, async (transaction) => {
+      const user = await User.findByPk(targetUserId, {
+        include: [
+          { model: Student, as: "student" },
+          { model: Librarian, as: "librarian" },
+        ],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (!user) {
+        const err = new Error("We could not find that user.");
+        err.status = 404;
+        throw err;
+      }
+
+      const previousStatus = user.status;
+      if (previousStatus === targetStatus) {
+        const err = new Error("The account already has this status.");
+        err.status = 409;
+        throw err;
+      }
+
+      user.status = targetStatus;
+      await user.save({ transaction });
+
+      // Audit log
+      await AuditLog.create(
+        {
+          actor_user_id: req.user.id,
+          action: "USER_STATUS_CHANGED",
+          entity_table: "users",
+          entity_id: String(user.user_id),
+          old_values: { status: previousStatus },
+          new_values: { status: targetStatus, reason: reason.trim() },
+        },
+        { transaction },
+      );
+
+      // Notification
+      if (targetStatus === "Suspended") {
+        await Notification.create(
+          {
+            user_id: user.user_id,
+            type: "ACCOUNT_SUSPENDED",
+            title: "Account suspended",
+            message: `Your account is suspended: ${reason.trim()}. You cannot start new borrowing until it is reactivated.`,
+            related_entity_type: "USER",
+            related_entity_id: user.user_id,
+          },
+          { transaction },
+        );
+      } else if (previousStatus === "Suspended" && targetStatus === "Active") {
+        await Notification.create(
+          {
+            user_id: user.user_id,
+            type: "ACCOUNT_REACTIVATED",
+            title: "Account reactivated",
+            message: "Your account was reactivated. Other restrictions may still apply.",
+            related_entity_type: "USER",
+            related_entity_id: user.user_id,
+          },
+          { transaction },
+        );
+      }
+
+      const roleUpper = user.role.toUpperCase();
+      const accountStatus = targetStatus === "Active" ? "ACTIVE" : targetStatus === "Suspended" ? "SUSPENDED" : "DISABLED";
+
+      return {
+        id: String(user.user_id),
+        email: user.email,
+        role: roleUpper,
+        accountStatus,
+        emailVerifiedAt: user.email_verified ? user.updated_at.toISOString() : null,
+        displayName: `${user.first_name} ${user.last_name}`.trim(),
+        studentId: user.student ? String(user.student.user_id) : null,
+        studentNumber: user.student ? user.student.student_number : null,
+        employeeNumber: user.librarian ? user.librarian.employee_number : null,
+        createdAt: user.created_at.toISOString(),
+      };
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/admin/students/:studentId
+ * Composed student details for Admin: profile, COR, loans, reservations, fines, live penalty check
+ */
+export async function getAdminStudentDetailsHandler(req, res, next) {
+  try {
+    const studentId = req.params.studentId;
+    const student = await Student.findOne({
+      where: {
+        [Op.or]: [
+          { user_id: studentId },
+          { student_number: studentId },
+        ],
+      },
+      include: [{ model: User, as: "user" }],
+    });
+
+    if (!student || !student.user) {
+      const err = new Error("We could not find that student.");
+      err.status = 404;
+      throw err;
+    }
+
+    const user = student.user;
+    const userId = user.user_id;
+
+    // Load verifications, loans, reservations, fines, and eligibility in parallel
+    const [verifications, loans, reservations, penalties, penaltyCheck] = await Promise.all([
+      StudentVerification.findAll({
+        where: { user_id: userId },
+        include: [{ model: AcademicTerm, as: "term" }],
+        order: [["created_at", "DESC"]],
+      }),
+      BorrowedBook.findAll({
+        include: [
+          {
+            model: BorrowRequest,
+            as: "request",
+            where: { user_id: userId },
+            required: true,
+          },
+          { model: Book, as: "book" },
+          { model: BookCopy, as: "copy" },
+        ],
+        order: [["borrow_date", "DESC"]],
+      }),
+      Reservation.findAll({
+        where: { user_id: userId },
+        include: [{ model: Book, as: "book" }],
+        order: [["created_at", "DESC"]],
+      }),
+      Penalty.findAll({
+        include: [
+          {
+            model: BorrowedBook,
+            as: "borrow",
+            include: [
+              {
+                model: BorrowRequest,
+                as: "request",
+                where: { user_id: userId },
+                required: true,
+              },
+              { model: Book, as: "book" },
+            ],
+            required: true,
+          },
+        ],
+        order: [["created_at", "DESC"]],
+      }),
+      checkBorrowEligibility(userId),
+    ]);
+
+    const activeVerification = verifications.find((v) => v.status === "Approved");
+    const activeTerm = await AcademicTerm.findOne({ where: { status: "Active" } });
+
+    const roleUpper = user.role.toUpperCase();
+    const accountStatus = user.status === "Active" ? "ACTIVE" : user.status === "Suspended" ? "SUSPENDED" : "DISABLED";
+
+    const mappedUser = {
+      id: String(user.user_id),
+      email: user.email,
+      role: roleUpper,
+      accountStatus,
+      emailVerifiedAt: user.email_verified ? user.updated_at.toISOString() : null,
+      displayName: `${user.first_name} ${user.last_name}`.trim(),
+      studentId: String(student.user_id),
+      studentNumber: student.student_number,
+      employeeNumber: null,
+      createdAt: user.created_at.toISOString(),
+    };
+
+    const mappedProfile = {
+      id: String(student.user_id),
+      userId: String(student.user_id),
+      studentNumber: student.student_number,
+      firstName: user.first_name,
+      middleName: student.middle_name,
+      lastName: user.last_name,
+      suffix: student.suffix,
+      college: student.college,
+      program: student.course,
+      yearLevel: student.year_level,
+      registryStatus: "UNKNOWN",
+    };
+
+    const mappedVerifications = verifications.map((v) => ({
+      id: String(v.verification_id),
+      academicTermId: String(v.term_id),
+      termName: v.term?.name || "",
+      status: v.status.toUpperCase(),
+      rejectionReason: v.remarks,
+      originalFileName: v.proof_file || "",
+      submittedAt: v.created_at.toISOString(),
+      reviewedAt: v.reviewed_at ? v.reviewed_at.toISOString() : null,
+      effectiveFrom: v.valid_from ? v.valid_from.toISOString() : null,
+      validUntil: v.valid_until ? v.valid_until.toISOString() : null,
+    }));
+
+    const mappedLoans = loans.map((l) => ({
+      id: String(l.borrow_id),
+      bookId: String(l.book_id),
+      bookTitle: l.book?.title || "Unknown title",
+      copyId: String(l.copy_id),
+      copyBarcode: l.copy?.accession_no || "",
+      status: l.status === "Borrowed" ? "ACTIVE" : l.status.toUpperCase(),
+      borrowedAt: l.borrow_date.toISOString(),
+      dueAt: l.due_date.toISOString(),
+      returnedAt: l.returned_at ? l.returned_at.toISOString() : null,
+      renewedCount: l.renewed_count || 0,
+    }));
+
+    const mappedReservations = reservations.map((r) => ({
+      id: String(r.reservation_id),
+      bookId: String(r.book_id),
+      bookTitle: r.book?.title || "Unknown title",
+      requestedDurationDays: 3,
+      status: r.status === "Waiting" ? "WAITING" : r.status.toUpperCase(),
+      reservedAt: r.created_at.toISOString(),
+      pickupDeadline: r.expires_at ? r.expires_at.toISOString() : null,
+      offeredCopyId: null,
+    }));
+
+    const mappedFines = penalties.map((p) => ({
+      id: String(p.penalty_id),
+      penaltyId: String(p.penalty_id),
+      loanId: String(p.borrow_id),
+      borrowId: String(p.borrow_id),
+      returnId: null,
+      fineType: p.penalty_type,
+      fineTypeLabel: p.penalty_type === "DAMAGE_MINOR" ? "Minor damage" : p.penalty_type === "DAMAGE_MAJOR" ? "Major damage" : "Lost book",
+      amount: Number(p.amount),
+      paidAmount: Number(p.amount) - Number(p.balance),
+      balance: Number(p.balance),
+      status: p.status === "Unpaid" ? "UNPAID" : p.status === "Paid" ? "PAID" : "WAIVED",
+      recordedAt: p.created_at.toISOString(),
+      student: {
+        id: String(student.user_id),
+        userId: String(student.user_id),
+        studentNumber: student.student_number,
+        firstName: user.first_name,
+        lastName: user.last_name,
+        email: user.email,
+      },
+      bookTitle: p.borrow?.book?.title || "Unknown title",
+      book: {
+        id: String(p.borrow?.book_id || ""),
+        title: p.borrow?.book?.title || "Unknown title",
+        isbn: p.borrow?.book?.isbn || null,
+      },
+      notes: p.reason || null,
+      waivedAt: p.waived_at ? p.waived_at.toISOString() : null,
+      waivedBy: p.waived_by ? String(p.waived_by) : null,
+      waiveRemarks: p.waive_remarks || null,
+    }));
+
+    const corSummary = {
+      status: activeVerification ? "APPROVED" : verifications[0]?.status === "Pending" ? "PENDING" : "NONE",
+      currentTerm: activeTerm ? { id: String(activeTerm.term_id), name: activeTerm.name } : null,
+      latest: mappedVerifications[0] || null,
+    };
+
+    const mappedPenaltyCheck = {
+      studentId: String(student.user_id),
+      checkedAt: new Date().toISOString(),
+      eligible: penaltyCheck.eligible,
+      accountStatus,
+      emailVerified: user.email_verified,
+      corStatus: corSummary.status,
+      activeCommitmentCount: mappedLoans.filter((l) => l.status === "ACTIVE").length + mappedReservations.filter((r) => r.status === "WAITING").length,
+      reasons: penaltyCheck.reasons.map((r) => ({
+        code: r.code,
+        message: r.message,
+        blocking: true,
+      })),
+      overdueLoans: mappedLoans.filter((l) => l.status === "ACTIVE" && new Date(l.dueAt) < new Date()).map((l) => ({
+        loanId: l.id,
+        bookTitle: l.bookTitle,
+        dueAt: l.dueAt,
+        daysOverdue: Math.max(0, Math.floor((Date.now() - new Date(l.dueAt).getTime()) / 86400000)),
+      })),
+      unpaidFines: mappedFines.filter((f) => f.status === "UNPAID").map((f) => ({
+        fineId: f.id,
+        fineType: f.fineType,
+        fineTypeLabel: f.fineTypeLabel,
+        balance: f.balance,
+      })),
+    };
+
+    return res.status(200).json({
+      user: mappedUser,
+      profile: mappedProfile,
+      cor: corSummary,
+      verifications: mappedVerifications,
+      loans: mappedLoans,
+      reservations: mappedReservations,
+      fines: mappedFines,
+      penaltyCheck: mappedPenaltyCheck,
     });
   } catch (error) {
     return next(error);

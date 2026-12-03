@@ -31,9 +31,9 @@ export default function StudentPenaltiesPage() {
     <div className="page">
       <PageHero
         eyebrow="Student"
-        title="Penalties"
+        title="Fines"
         description="Penalties are settled in cash at the library counter."
-        leading={<BackButton fallback={ROUTES.student.dashboard} />}
+        compact
       />
       {penalties.loading && !penalties.data ? (
         <LoadingState rows={3} />

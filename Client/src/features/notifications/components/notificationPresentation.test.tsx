@@ -42,13 +42,13 @@ describe("notification presentation and destinations", () => {
   });
 
   it.each([
-    ["BORROW_REQUEST_APPROVED", "/app/requests"],
-    ["BORROW_REQUEST_REJECTED", "/app/requests"],
-    ["BORROW_REQUEST_EXPIRED", "/app/requests"],
-    ["HANDOVER_REJECTED", "/app/requests"],
-    ["LOAN_ISSUED", "/app/borrowing"],
-    ["RESERVATION_CONFIRMED", "/app/reservations?reservationId=req-7"],
-    ["RESERVATION_OFFERED", "/app/reservations?reservationId=req-7"],
+    ["BORROW_REQUEST_APPROVED", "/app/borrowing?tab=requests"],
+    ["BORROW_REQUEST_REJECTED", "/app/borrowing?tab=requests"],
+    ["BORROW_REQUEST_EXPIRED", "/app/borrowing?tab=requests"],
+    ["HANDOVER_REJECTED", "/app/borrowing?tab=requests"],
+    ["LOAN_ISSUED", "/app/borrowing?tab=loans"],
+    ["RESERVATION_CONFIRMED", "/app/borrowing?tab=waiting&reservationId=req-7"],
+    ["RESERVATION_OFFERED", "/app/borrowing?tab=waiting&reservationId=req-7"],
   ])("links %s to its student destination", (type, path) => {
     const entity = type.startsWith("RESERVATION_") ? "RESERVATION" : type === "LOAN_ISSUED" ? "LOAN" : "BORROWING_REQUEST";
     expect(getNotificationLink(item(type, entity), "STUDENT")).toBe(path);
@@ -68,8 +68,8 @@ describe("notification presentation and destinations", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Pick up details" }));
-    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/app/requests"));
+    fireEvent.click(screen.getByRole("link", { name: "View" }));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/app/borrowing"));
     expect(onRead).toHaveBeenCalledWith("n-1");
   });
 });

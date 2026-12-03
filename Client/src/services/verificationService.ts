@@ -8,15 +8,9 @@ import type {
   UUID,
   VerificationStatus,
 } from "@/types";
-import type { MockCorRecord } from "@/data";
 import { apiClient } from "@/services/apiClient";
-import { USE_MOCKS } from "@/utils/constants";
-import { ApiError, fail } from "@/utils/errors";
+import { ApiError } from "@/utils/errors";
 import { getStudentDashboard } from "./reportsService";
-import { formatDate } from "@/utils/formatDate";
-import { validateCorFile } from "@/utils/validators";
-import { begin, corSummaryOf, currentTerm, studentName, studentRef, studentUserId, toCor } from "./mockEngine";
-import { audit, commit, db, matches, newId, notify, notifyCorReviewers, nowIso, out, requireAccount, requireCapability, requireStudent } from "./mockStore";
 
 type BackendRow = Record<string, unknown>;
 
@@ -107,258 +101,130 @@ function backendStatus(status: VerificationStatus): string {
 }
 
 // Live Server submission records the selected filename; it does not receive or store the document bytes.
-// Late submissions are allowed in the mock (TC-05 is TO CONFIRM).
 
 /** P17 GET /academic-terms: read-only term list for the COR form and banners (any signed-in user). */
 export async function listAcademicTerms(): Promise<AcademicTerm[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>("/academic-terms")).data;
-    if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid academic-term list.");
-    return response.map(mapBackendTerm);
-  }
-  await begin();
-  requireAccount();
-  return out([...db.terms].sort((a, b) => a.startDate.localeCompare(b.startDate)));
+  const response = (await apiClient.get<unknown>("/academic-terms")).data;
+  if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid academic-term list.");
+  return response.map(mapBackendTerm);
 }
 
 /** S4 GET /me/verifications */
 export async function listMyVerifications(): Promise<CorVerification[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>("/me/verifications")).data;
-    if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid verification list.");
-    return response.map(mapBackendVerification);
-  }
-  await begin();
-  const { student } = requireStudent();
-  return out(db.cors.filter((c) => c.studentId === student.id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)).map(toCor));
+  const response = (await apiClient.get<unknown>("/me/verifications")).data;
+  if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid verification list.");
+  return response.map(mapBackendVerification);
 }
 
 /** Display summary for the student dashboard and COR page, composed from S4 + P17. */
 export async function getMyCorSummary(): Promise<CorSummary> {
-  if (!USE_MOCKS) {
-    const [dashboard, verifications, terms] = await Promise.all([
-      getStudentDashboard(),
-      listMyVerifications(),
-      listAcademicTerms(),
-    ]);
-    const dashboardTerm = dashboard.cor.currentTerm ?? null;
-    return {
-      status: dashboard.cor.status,
-      currentTerm: dashboardTerm ? terms.find((term) => term.id === dashboardTerm.id) ?? null : null,
-      latest: verifications[0] ?? null,
-    };
-  }
-  await begin();
-  const { student } = requireStudent();
-  return out(corSummaryOf(student.id));
+  const [dashboard, verifications, terms] = await Promise.all([
+    getStudentDashboard(),
+    listMyVerifications(),
+    listAcademicTerms(),
+  ]);
+  const dashboardTerm = dashboard.cor.currentTerm ?? null;
+  return {
+    status: dashboard.cor.status,
+    currentTerm: dashboardTerm ? terms.find((term) => term.id === dashboardTerm.id) ?? null : null,
+    latest: verifications[0] ?? null,
+  };
 }
 
 /** S5 POST /me/verifications using the documented binary multipart payload. */
 export async function submitCor(input: SubmitCorInput): Promise<CorVerification> {
-  if (!USE_MOCKS) {
-    const formData = new FormData();
-    formData.append("file", input.file, "camera_cor.jpg");
-    const response = (await apiClient.post<unknown>("/me/verifications", formData, {
-      headers: { "Content-Type": undefined },
-    })).data;
-    return mapBackendVerification(response);
-  }
-  await begin();
-  const { account, student } = requireStudent();
-  const fileError = validateCorFile(input.file);
-  if (fileError) {
-    const tooLarge = fileError.includes("MB");
-    fail(tooLarge ? "FILE_TOO_LARGE" : "FILE_TYPE_NOT_ALLOWED", fileError, 422);
-  }
-  const term = db.terms.find((t) => t.id === input.academicTermId);
-  if (!term) fail("NOT_FOUND", "We could not find that academic term.");
-  const open = currentTerm();
-  if (term.status === "COMPLETED" || (term.status === "UPCOMING" && open && term.startDate < open.startDate)) {
-    fail("VALIDATION_ERROR", "Submit your COR for the current or the next term.", 422);
-  }
-  db.cors.forEach((c) => {
-    if (c.studentId === student.id && c.academicTermId === term.id && c.status === "PENDING") c.status = "SUPERSEDED";
-  });
-  const record: MockCorRecord = {
-    id: newId(),
-    studentId: student.id,
-    academicTermId: term.id,
-    termName: term.name,
-    status: "PENDING",
-    rejectionReason: null,
-    originalFileName: input.file.name,
-    submittedAt: nowIso(),
-    reviewedAt: null,
-    effectiveFrom: null,
-    validUntil: null,
-    reviewedByUserId: null,
-    documentStorageKey: `mock://not-stored/${input.file.name}`, // MOCK: nothing is stored
-  };
-  db.cors.unshift(record);
-  notify(account.user.id, "COR_SUBMITTED", "COR submitted", "Your COR was submitted and is awaiting review.", ["STUDENT_VERIFICATION", record.id]);
-  notifyCorReviewers(record.id);
-  commit();
-  return out(toCor(record));
+  const formData = new FormData();
+  formData.append("file", input.file, "camera_cor.jpg");
+  const response = (await apiClient.post<unknown>("/me/verifications", formData, {
+    headers: { "Content-Type": undefined },
+  })).data;
+  return mapBackendVerification(response);
 }
 
 // ---------- staff review (Admin, or Librarian with COR_REVIEW) ----------
 
 /** V1 GET /staff/verifications */
 export async function listCorQueue(params: { status?: VerificationStatus; search?: string } = {}): Promise<StaffCorVerification[]> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>("/staff/verifications", {
-      params: {
-        ...(params.status ? { status: backendStatus(params.status) } : {}),
-        ...(params.search?.trim() ? { search: params.search.trim() } : {}),
-      },
-    })).data;
-    if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid verification queue.");
-    return response.map(mapBackendStaffVerification);
-  }
-  await begin();
-  requireCapability("COR_REVIEW");
-  const rows = db.cors
-    .filter((c) => !params.status || c.status === params.status)
-    .map((c): StaffCorVerification => {
-      const s = studentRef(c.studentId);
-      return { ...toCor(c), student: { id: s.id, studentNumber: s.studentNumber, name: `${s.firstName} ${s.lastName}` } };
-    })
-    .filter((c) => matches(params.search, c.student.name, c.student.studentNumber, c.termName, c.originalFileName))
-    .sort((a, b) => (a.status === "PENDING" ? 0 : 1) - (b.status === "PENDING" ? 0 : 1) || a.submittedAt.localeCompare(b.submittedAt));
-  return out(rows);
+  const response = (await apiClient.get<unknown>("/staff/verifications", {
+    params: {
+      ...(params.status ? { status: backendStatus(params.status) } : {}),
+      ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+    },
+  })).data;
+  if (!Array.isArray(response)) throw new ApiError("UNKNOWN", "The Server returned an invalid verification queue.");
+  return response.map(mapBackendStaffVerification);
 }
-
-const pendingRecord = (id: UUID): MockCorRecord => {
-  const record = db.cors.find((c) => c.id === id);
-  if (!record) fail("NOT_FOUND", "We could not find that COR submission.");
-  if (record.status !== "PENDING") fail("INVALID_STATE", "This submission was already reviewed or replaced.", 409);
-  return record;
-};
 
 /** V2 POST /staff/verifications/:id/approve. Valid from the term start to the term end. */
 export async function approveCor(id: UUID): Promise<StaffCorVerification | CorVerification> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.post<unknown>(`/staff/verifications/${encodeURIComponent(id)}/approve`, {})).data;
-    return response && typeof response === "object" && "student" in response
-      ? mapBackendStaffVerification(response)
-      : mapBackendVerification(response);
-  }
-  await begin();
-  const staff = requireCapability("COR_REVIEW");
-  const record = pendingRecord(id);
-  const term = db.terms.find((t) => t.id === record.academicTermId);
-  if (!term) fail("NOT_FOUND", "The academic term no longer exists.");
-  record.status = "APPROVED";
-  record.reviewedAt = nowIso();
-  record.reviewedByUserId = staff.user.id;
-  record.effectiveFrom = term.startDate;
-  record.validUntil = term.endDate;
-  notify(studentUserId(record.studentId), "COR_APPROVED", "COR approved", `Your COR for ${term.name} was approved. It is valid from ${formatDate(term.startDate)}.`, ["STUDENT_VERIFICATION", record.id]);
-  audit(staff, "COR_APPROVED", "STUDENT_VERIFICATION", record.id, `Approved the COR of ${studentName(record.studentId)} for ${term.name}.`);
-  commit();
-  return out(toCor(record));
+  const response = (await apiClient.post<unknown>(`/staff/verifications/${encodeURIComponent(id)}/approve`, {})).data;
+  return response && typeof response === "object" && "student" in response
+    ? mapBackendStaffVerification(response)
+    : mapBackendVerification(response);
 }
 
 /** V3 POST /staff/verifications/:id/reject. The reason is required and kept; the student may resubmit. */
 export async function rejectCor(id: UUID, req: ReviewCorRejectRequest): Promise<StaffCorVerification | CorVerification> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.post<unknown>(`/staff/verifications/${encodeURIComponent(id)}/reject`, {
-      reason: req.reason,
-    })).data;
-    return response && typeof response === "object" && "student" in response
-      ? mapBackendStaffVerification(response)
-      : mapBackendVerification(response);
-  }
-  await begin();
-  const staff = requireCapability("COR_REVIEW");
-  if (!req.reason.trim()) fail("VALIDATION_ERROR", "A reason is required to reject a COR.", 422);
-  const record = pendingRecord(id);
-  record.status = "REJECTED";
-  record.rejectionReason = req.reason.trim();
-  record.reviewedAt = nowIso();
-  record.reviewedByUserId = staff.user.id;
-  notify(studentUserId(record.studentId), "COR_REJECTED", "COR not approved", `Your COR was not approved. Reason: ${record.rejectionReason}. Upload a corrected document for review.`, ["STUDENT_VERIFICATION", record.id]);
-  audit(staff, "COR_REJECTED", "STUDENT_VERIFICATION", record.id, `Rejected the COR of ${studentName(record.studentId)}: ${record.rejectionReason}`);
-  commit();
-  return out(toCor(record));
+  const response = (await apiClient.post<unknown>(`/staff/verifications/${encodeURIComponent(id)}/reject`, {
+    reason: req.reason,
+  })).data;
+  return response && typeof response === "object" && "student" in response
+    ? mapBackendStaffVerification(response)
+    : mapBackendVerification(response);
 }
 
 export interface CorDocumentInfo {
   fileName: string;
   simulated: boolean;
   url?: string;
+  mimeType?: string;
+  fileSize?: number;
+}
+
+/** Raw URL builder for the staff verification document endpoint. */
+export function getCorDocumentRawUrl(id: UUID): string {
+  const base = apiClient.defaults.baseURL || "/api";
+  return `${base}/staff/verifications/${encodeURIComponent(id)}/document`;
 }
 
 /** GET /staff/verifications/:id/document: Streams the stored COR document for authorized staff. */
 export async function getCorDocumentInfo(id: UUID): Promise<CorDocumentInfo> {
-  if (!USE_MOCKS) {
-    const response = await apiClient.get<Blob>(`/staff/verifications/${encodeURIComponent(id)}/document`, {
-      responseType: "blob",
-    });
-    const disposition = (response.headers as Record<string, string | undefined>)["content-disposition"] || "";
-    let fileName = "cor_document.jpg";
-    const match = disposition.match(/filename="?([^";]+)"?/i);
-    if (match?.[1]) fileName = match[1];
-    const url = URL.createObjectURL(response.data);
-    return { fileName, simulated: false, url };
-  }
-  await begin();
-  requireCapability("COR_REVIEW");
-  const record = db.cors.find((c) => c.id === id);
-  if (!record) fail("NOT_FOUND", "We could not find that COR submission.");
-  return { fileName: record.originalFileName, simulated: true };
+  const response = await apiClient.get<Blob>(`/staff/verifications/${encodeURIComponent(id)}/document`, {
+    responseType: "blob",
+  });
+  const disposition = (response.headers as Record<string, string | undefined>)["content-disposition"] || "";
+  let fileName = "cor_document.jpg";
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  if (match?.[1]) fileName = match[1];
+  const mimeType = response.data?.type || (response.headers as Record<string, string | undefined>)["content-type"] || "image/jpeg";
+  const fileSize = response.data?.size ?? 0;
+  const url = URL.createObjectURL(response.data);
+  return { fileName, simulated: false, url, mimeType, fileSize };
 }
 
 /** GET /me/verifications/:id/document: Streams the student's own stored COR document. */
 export async function getMyCorDocumentInfo(id: UUID): Promise<CorDocumentInfo> {
-  if (!USE_MOCKS) {
-    const response = await apiClient.get<Blob>(`/me/verifications/${encodeURIComponent(id)}/document`, {
-      responseType: "blob",
-    });
-    const disposition = (response.headers as Record<string, string | undefined>)["content-disposition"] || "";
-    let fileName = "cor_document.jpg";
-    const match = disposition.match(/filename="?([^";]+)"?/i);
-    if (match?.[1]) fileName = match[1];
-    const url = URL.createObjectURL(response.data);
-    return { fileName, simulated: false, url };
-  }
-  await begin();
-  const { student } = requireStudent();
-  const record = db.cors.find((c) => c.id === id && c.studentId === student.id);
-  if (!record) fail("NOT_FOUND", "We could not find that COR submission.");
-  return { fileName: record.originalFileName, simulated: true };
+  const response = await apiClient.get<Blob>(`/me/verifications/${encodeURIComponent(id)}/document`, {
+    responseType: "blob",
+  });
+  const disposition = (response.headers as Record<string, string | undefined>)["content-disposition"] || "";
+  let fileName = "cor_document.jpg";
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  if (match?.[1]) fileName = match[1];
+  const mimeType = response.data?.type || (response.headers as Record<string, string | undefined>)["content-type"] || "image/jpeg";
+  const fileSize = response.data?.size ?? 0;
+  const url = URL.createObjectURL(response.data);
+  return { fileName, simulated: false, url, mimeType, fileSize };
 }
 
 /** GET /staff/verifications/:id: fetch detail of a single verification for staff review. */
 export async function getStaffVerification(id: UUID): Promise<StaffCorVerification> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>(`/staff/verifications/${encodeURIComponent(id)}`)).data;
-    return mapBackendStaffVerification(response);
-  }
-  await begin();
-  requireCapability("COR_REVIEW");
-  const record = db.cors.find((c) => c.id === id);
-  if (!record) fail("NOT_FOUND", "We could not find that COR submission.");
-  const s = studentRef(record.studentId);
-  return out({
-    ...toCor(record),
-    student: {
-      id: s.id,
-      studentNumber: s.studentNumber,
-      name: `${s.firstName} ${s.lastName}`,
-    },
-  });
+  const response = (await apiClient.get<unknown>(`/staff/verifications/${encodeURIComponent(id)}`)).data;
+  return mapBackendStaffVerification(response);
 }
 
 /** GET /me/verifications/:id: student views their own verification record. */
 export async function getMyVerification(id: UUID): Promise<CorVerification> {
-  if (!USE_MOCKS) {
-    const response = (await apiClient.get<unknown>(`/me/verifications/${encodeURIComponent(id)}`)).data;
-    return mapBackendVerification(response);
-  }
-  await begin();
-  const { student } = requireStudent();
-  const record = db.cors.find((c) => c.id === id && c.studentId === student.id);
-  if (!record) fail("NOT_FOUND", "We could not find that COR submission.");
-  return out(toCor(record));
+  const response = (await apiClient.get<unknown>(`/me/verifications/${encodeURIComponent(id)}`)).data;
+  return mapBackendVerification(response);
 }

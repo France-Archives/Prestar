@@ -25,14 +25,13 @@ const COLUMNS: Column<StaffRenewalView>[] = [
 ];
 
 // Staff observe renewals. The Server decides them automatically.
-export default function RenewalManagementPage() {
+export function RenewalManagementPanel() {
   const [search, setSearch] = useState("");
   const list = useAsync(() => renewalsService.listStaffRenewals({ search: search || undefined }), [search]);
   return (
-    <div className="page">
-      <PageHero eyebrow="Circulation" title="Renewals" description="History of renewal decisions. The new due date counts from the approval date." leading={<BackButton fallback={ROUTES.staff.dashboard} />} compact />
-      <Alert kind="info">Renewals are approved or rejected automatically by the system, so there is nothing to approve here.</Alert>
-      <div className="toolbar">
+    <div className="panel-content">
+      <Alert kind="info">Extensions are approved automatically. A student is refused when someone is waiting for the book.</Alert>
+      <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search student or book…" />
       </div>
       {list.loading ? (
@@ -44,6 +43,15 @@ export default function RenewalManagementPage() {
           <DataTable columns={COLUMNS} rows={list.data ?? []} rowKey={(r) => r.id} empty="No renewals yet." />
         </div>
       )}
+    </div>
+  );
+}
+
+export default function RenewalManagementPage() {
+  return (
+    <div className="page">
+      <PageHero eyebrow="Circulation" title="Renewals" description="History of renewal decisions. The new due date counts from the approval date." compact />
+      <RenewalManagementPanel />
     </div>
   );
 }

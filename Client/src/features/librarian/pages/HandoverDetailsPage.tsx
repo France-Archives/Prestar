@@ -25,8 +25,8 @@ export default function HandoverDetailsPage() {
 
   return (
     <div className="page" style={{ maxWidth: 900 }}>
-      <Breadcrumbs items={[{ label: "Books to Release", to: ROUTES.staff.booksToRelease }, { label: "Handover" }]} />
-      <PageHero eyebrow="Circulation" title={request.bookTitle} description={`Requested by ${request.student.firstName} ${request.student.lastName} (${request.student.studentNumber})`} leading={<BackButton fallback={ROUTES.staff.booksToRelease} />} compact />
+      <Breadcrumbs items={[{ label: "Requests", to: `${ROUTES.staff.requests}?tab=release` }, { label: "Handover" }]} />
+      <PageHero eyebrow="Circulation" title={request.bookTitle} description={`Requested by ${request.student.firstName} ${request.student.lastName} (${request.student.studentNumber})`} leading={<BackButton fallback={`${ROUTES.staff.requests}?tab=release`} />} compact />
       <div className="stack">
         <Alert kind="info">Please ask the student to present their school ID before handover.</Alert>
         <div className="handover-grid">

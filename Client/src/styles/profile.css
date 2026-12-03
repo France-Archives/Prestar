@@ -518,9 +518,6 @@
   max-width: 1100px;
 }
 
-.profile-page .page-hero {
-  margin-bottom: 24px;
-}
 
 .profile-content {
   display: grid;
@@ -735,9 +732,6 @@
     padding: 16px 20px;
   }
 
-  .profile-page .page-hero {
-    margin-bottom: 18px;
-  }
 
   .profile-overview {
     grid-template-columns: minmax(0, 1fr);

@@ -135,7 +135,11 @@
   /* Layout */
   --header-h: 72px;
   --sidebar-w: 15.5rem;
-  --sidebar-w-collapsed: 4.5rem;
+  --sb-collapsed: 90px;
+  --sidebar-w-collapsed: var(--sb-collapsed);
+  --rail-icon-cx: calc(var(--sb-collapsed) / 2);
+  --burger-size: 44px;
+  --header-icon-gap: 0.5rem;
 
   /* Controls: inputs, selects and buttons share one height */
   --control-h: 2.5rem;
