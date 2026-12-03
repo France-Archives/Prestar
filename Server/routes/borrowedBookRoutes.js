@@ -1,7 +1,7 @@
 // Server/routes/borrowedBookRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   getPickupCheckDetails,
   getStaffLoanDetailsHandler,
@@ -24,8 +24,8 @@ import { handleCreateRenewal } from "../controllers/renewalController.js";
 import { validateCreateRenewal } from "../validators/renewalValidator.js";
 
 const router = Router();
-const staffOnly = requireRole(["Admin", "Librarian"]);
-const studentsOnly = requireRole(["Student"]);
+const staffOnly = requirePermission("CIRCULATION");
+const studentsOnly = requirePermission("STUDENT_SELF");
 
 router.use(authMiddleware);
 
@@ -81,7 +81,7 @@ router.post(
 // 13. POST /api/borrowed-books/:id/mark-lost [Librarian, Admin, Student] - mark/report copy lost & assess penalty
 router.post(
   "/:id/mark-lost",
-  requireRole(["Admin", "Librarian", "Student"]),
+  requirePermission("CIRCULATION", "STUDENT_SELF"), // students may report their own loan lost
   validateBorrowId,
   validateMarkLost,
   markLoanLostHandler,
@@ -90,7 +90,7 @@ router.post(
 // 14. POST /api/borrowed-books/:id/report-lost [Student, Librarian, Admin] - alias for self-reporting lost
 router.post(
   "/:id/report-lost",
-  requireRole(["Admin", "Librarian", "Student"]),
+  requirePermission("CIRCULATION", "STUDENT_SELF"), // students may report their own loan lost
   validateBorrowId,
   validateMarkLost,
   markLoanLostHandler,

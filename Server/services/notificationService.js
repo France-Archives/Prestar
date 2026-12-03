@@ -1,5 +1,6 @@
 // Server/services/notificationService.js
-import { Notification } from "../models/index.js";
+import { Notification, User, sequelize } from "../models/index.js";
+import { recordAuditEntry } from "./auditLogService.js";
 import { Op } from "sequelize";
 
 export function formatNotification(item) {
@@ -112,4 +113,61 @@ export async function markAllNotificationsRead(userId) {
     },
   );
   return { message: "All notifications marked as read." };
+}
+
+/** Admin view of every notification, newest first. */
+export async function listAllNotificationsForAdmin({ page = 1, pageSize = 20, type, search } = {}) {
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safeSize = Math.min(100, Math.max(1, Number.parseInt(pageSize, 10) || 20));
+  const where = {};
+  if (type) where.type = String(type);
+  if (search && String(search).trim()) {
+    const like = { [Op.iLike]: `%${String(search).trim()}%` };
+    where[Op.or] = [{ title: like }, { message: like }, { "$user.first_name$": like }, { "$user.last_name$": like }];
+  }
+  const { rows, count } = await Notification.findAndCountAll({
+    where,
+    include: [{ model: User, as: "user", attributes: ["first_name", "last_name"] }],
+    order: [["created_at", "DESC"]],
+    limit: safeSize,
+    offset: (safePage - 1) * safeSize,
+    subQuery: false,
+  });
+  return {
+    data: rows.map((row) => ({
+      ...formatNotification(row),
+      recipientName: `${row.user?.first_name ?? ""} ${row.user?.last_name ?? ""}`.trim() || "Unknown",
+    })),
+    meta: { page: safePage, pageSize: safeSize, total: count },
+  };
+}
+
+const BROADCAST_ROLES = {
+  ALL_STUDENTS: ["Student"],
+  ALL_STAFF: ["Librarian", "Admin"],
+  EVERYONE: ["Student", "Librarian", "Admin"],
+};
+
+/** Sends an in-app GENERAL notice to every active account in the audience. */
+export async function broadcastNotification({ audience, title, message, actorId }) {
+  const roles = BROADCAST_ROLES[audience];
+  const cleanTitle = typeof title === "string" ? title.trim() : "";
+  const cleanMessage = typeof message === "string" ? message.trim() : "";
+  if (!roles || !cleanTitle || cleanTitle.length > 200 || !cleanMessage || cleanMessage.length > 2000) {
+    const error = new Error("Choose an audience, a title (max 200 characters) and a message (max 2000 characters).");
+    error.status = 422;
+    throw error;
+  }
+  const users = await User.findAll({ where: { role: roles, status: "Active" }, attributes: ["user_id"] });
+  await sequelize.transaction(async (transaction) => {
+    await Notification.bulkCreate(
+      users.map((u) => ({ user_id: u.user_id, type: "GENERAL", title: cleanTitle, message: cleanMessage })),
+      { transaction },
+    );
+    await recordAuditEntry({
+      actorUserId: actorId, action: "NOTICE_BROADCAST", entityTable: "notifications",
+      summary: `Sent the notice "${cleanTitle}" to ${users.length} recipients (${audience}).`, transaction,
+    });
+  });
+  return { recipients: users.length };
 }

@@ -1,7 +1,7 @@
 // Server/routes/borrowRequestRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   approveRequest,
   cancelRequest,
@@ -27,8 +27,8 @@ import {
 } from "../validators/borrowRequestValidator.js";
 
 const router = Router();
-const staffOnly = requireRole(["Admin", "Librarian"]);
-const studentsOnly = requireRole(["Student"]);
+const staffOnly = requirePermission("CIRCULATION");
+const studentsOnly = requirePermission("STUDENT_SELF");
 
 router.use(authMiddleware);
 

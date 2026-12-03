@@ -23,6 +23,13 @@ import defineStudentVerification from "./StudentVerification.js";
 import defineAuditLog from "./AuditLog.js";
 import defineUserCategoryPreference from "./UserCategoryPreference.js";
 import defineNotification from "./Notification.js";
+import defineCollege from "./College.js";
+import defineCourse from "./Course.js";
+import defineRole from "./Role.js";
+import defineSystemSetting from "./SystemSetting.js";
+import definePermission from "./Permission.js";
+import defineUserRole from "./UserRole.js";
+import defineRolePermission from "./RolePermission.js";
 
 export const sequelize = new Sequelize(
   config.database,
@@ -54,6 +61,13 @@ export const StudentVerification = defineStudentVerification(sequelize);
 export const AuditLog = defineAuditLog(sequelize);
 export const UserCategoryPreference = defineUserCategoryPreference(sequelize);
 export const Notification = defineNotification(sequelize);
+export const College = defineCollege(sequelize);
+export const Course = defineCourse(sequelize);
+export const Role = defineRole(sequelize);
+export const SystemSetting = defineSystemSetting(sequelize);
+export const Permission = definePermission(sequelize);
+export const UserRole = defineUserRole(sequelize);
+export const RolePermission = defineRolePermission(sequelize);
 
 // User 1-to-1 extensions
 User.hasOne(Student, { foreignKey: "user_id", as: "student" });
@@ -64,6 +78,12 @@ Librarian.belongsTo(User, { foreignKey: "user_id", as: "user" });
 
 User.hasOne(Admin, { foreignKey: "user_id", as: "admin" });
 Admin.belongsTo(User, { foreignKey: "user_id", as: "user" });
+
+// Colleges & Courses (students.course_id -> courses -> colleges)
+College.hasMany(Course, { foreignKey: "college_id", as: "courses" });
+Course.belongsTo(College, { foreignKey: "college_id", as: "college" });
+Course.hasMany(Student, { foreignKey: "course_id", as: "students" });
+Student.belongsTo(Course, { foreignKey: "course_id", as: "courseRef" });
 
 // Student Verifications
 User.hasMany(StudentVerification, { foreignKey: "user_id", as: "verifications" });
@@ -90,6 +110,8 @@ BorrowRequest.belongsTo(Student, { foreignKey: "user_id", as: "student" });
 BorrowRequest.belongsTo(Book, { foreignKey: "book_id", as: "book" });
 BorrowRequest.belongsTo(User, { foreignKey: "reviewed_by", as: "reviewer" });
 BorrowRequest.hasOne(BorrowedBook, { foreignKey: "request_id", as: "borrowedBook" });
+BorrowRequest.belongsTo(Reservation, { foreignKey: "reservation_id", as: "reservation" });
+Reservation.hasOne(BorrowRequest, { foreignKey: "reservation_id", as: "borrowRequest" });
 
 // Borrowed Books
 BorrowedBook.belongsTo(BorrowRequest, { foreignKey: "request_id", as: "request" });
@@ -137,5 +159,11 @@ Notification.belongsTo(User, { foreignKey: "user_id", as: "user" });
 // Audit Logs
 AuditLog.belongsTo(User, { foreignKey: "actor_user_id", as: "actor" });
 User.hasMany(AuditLog, { foreignKey: "actor_user_id", as: "auditLogs" });
+
+// RBAC: users have many roles, roles have many permissions
+User.belongsToMany(Role, { through: UserRole, foreignKey: "user_id", otherKey: "role_id", as: "roles" });
+Role.belongsToMany(User, { through: UserRole, foreignKey: "role_id", otherKey: "user_id", as: "users" });
+Role.belongsToMany(Permission, { through: RolePermission, foreignKey: "role_id", otherKey: "permission_id", as: "permissions" });
+Permission.belongsToMany(Role, { through: RolePermission, foreignKey: "permission_id", otherKey: "role_id", as: "roles" });
 
 export default sequelize;

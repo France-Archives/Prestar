@@ -1,7 +1,7 @@
 // Server/routes/reservationRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   cancel,
   create,
@@ -10,8 +10,8 @@ import {
 } from "../controllers/reservationController.js";
 
 const router = Router();
-const studentsOnly = requireRole(["Student"]);
-const staffOnly = requireRole(["Admin", "Librarian"]);
+const studentsOnly = requirePermission("STUDENT_SELF");
+const staffOnly = requirePermission("CIRCULATION");
 
 router.use(authMiddleware);
 

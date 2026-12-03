@@ -1,7 +1,7 @@
 // Server/routes/verificationRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import { requireRole } from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import { uploadCorMiddleware } from "../utils/fileStorage.js";
 import {
   approveVerificationHandler,
@@ -39,21 +39,21 @@ const uploadHandler = (req, res, next) => {
 // Public / Authenticated terms list
 router.get("/academic-terms", authMiddleware, getTerms);
 router.get("/academic-terms/:id", authMiddleware, getAcademicTermDetailsHandler);
-router.post("/academic-terms", authMiddleware, requireRole(["Admin"]), createAcademicTermHandler);
-router.patch("/academic-terms/:id", authMiddleware, requireRole(["Admin"]), updateAcademicTermHandler);
-router.put("/academic-terms/:id", authMiddleware, requireRole(["Admin"]), updateAcademicTermHandler);
+router.post("/academic-terms", authMiddleware, requirePermission("TERM_MANAGE"), createAcademicTermHandler);
+router.patch("/academic-terms/:id", authMiddleware, requirePermission("TERM_MANAGE"), updateAcademicTermHandler);
+router.put("/academic-terms/:id", authMiddleware, requirePermission("TERM_MANAGE"), updateAcademicTermHandler);
 
 // Student verification endpoints
 router.get("/me/verifications", authMiddleware, getMyVerifications);
 router.get("/verifications/me", authMiddleware, getMyVerifications);
 router.get("/me/verifications/:id", authMiddleware, getMyVerificationDetails);
 router.get("/verifications/me/:id", authMiddleware, getMyVerificationDetails);
-router.post("/me/verifications", authMiddleware, uploadHandler, submitVerification);
-router.post("/verifications", authMiddleware, uploadHandler, submitVerification);
+router.post("/me/verifications", authMiddleware, requirePermission("STUDENT_SELF"), uploadHandler, submitVerification);
+router.post("/verifications", authMiddleware, requirePermission("STUDENT_SELF"), uploadHandler, submitVerification);
 router.get("/me/verifications/:id/document", authMiddleware, streamVerificationDocument);
 
 // Staff verification endpoints (Librarian, Admin)
-const staffAuth = [authMiddleware, requireRole(["Librarian", "Admin"])];
+const staffAuth = [authMiddleware, requirePermission("COR_REVIEW")];
 
 // List queue
 router.get("/staff/verifications", ...staffAuth, getStaffQueue);

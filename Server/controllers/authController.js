@@ -1,6 +1,7 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Student, User } from "../models/index.js";
+import { Librarian, Student, User } from "../models/index.js";
+import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
 import { getDashboardRoute } from "../utils/roleRoutes.js";
 import { getUserInterests } from "../services/interestService.js";
@@ -65,6 +66,8 @@ export async function getCurrentUser(req, res) {
       return res.status(401).json({ error: "User not found." });
     }
     const student = user.role === "Student" ? await Student.findByPk(user.id) : null;
+    const librarian = user.role === "Librarian" ? await Librarian.findByPk(user.id) : null;
+    const access = await getUserAccess(user.id);
 
     const interests = user.role === "Student" ? await getUserInterests(user.id) : [];
 
@@ -91,7 +94,13 @@ export async function getCurrentUser(req, res) {
         yearLevel: student.year_level,
         interests,
       } : null,
-      librarian: null,
+      librarian: librarian ? {
+        id: librarian.user_id,
+        userId: librarian.user_id,
+        employeeNumber: librarian.employee_number,
+      } : null,
+      roles: access.roles,
+      permissions: access.permissions,
     };
 
     return res.status(200).json({

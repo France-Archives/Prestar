@@ -75,7 +75,15 @@ export function formatDateOnly(dateInput = new Date()) {
 }
 
 /**
- * Finds or creates the AcademicTerm record in the database for the given date.
+ * The single admin-managed Active term (newest first if legacy data has several), or null.
+ */
+export function getActiveTerm({ transaction = null, attributes } = {}) {
+  return AcademicTerm.findOne({ where: { status: "Active" }, order: [["start_date", "DESC"]], attributes, transaction });
+}
+
+/**
+ * Finds or creates the calendar AcademicTerm for a date. Test fixtures only:
+ * app code uses getActiveTerm, because terms are managed by the admin.
  */
 export async function getOrCreateTermForDate(dateInput = new Date(), options = {}) {
   const transaction = options.transaction || null;
@@ -508,12 +516,9 @@ export async function approveStudentVerification({
       transaction,
     });
 
-    if (
-      !reviewer ||
-      reviewer.status !== "Active" ||
-      !["Librarian", "Admin"].includes(reviewer.role)
-    ) {
-      const err = new Error("Only an active librarian or admin can review student verification.");
+    // The COR_REVIEW permission is checked on the route (RBAC); here only that the reviewer is still active.
+    if (!reviewer || reviewer.status !== "Active") {
+      const err = new Error("Only an active reviewer can review student verification.");
       err.status = 403;
       throw err;
     }
@@ -533,15 +538,19 @@ export async function approveStudentVerification({
     const appDate = approvalDate instanceof Date ? approvalDate : new Date(approvalDate);
     const appDateStr = formatDateOnly(appDate);
 
-    // 3. Resolve academic term based on when the user gets approved
-    const term = await getOrCreateTermForDate(appDate, { transaction });
+    // 3. The COR stays on the term it was submitted for, which must still be the Active term
+    const term = await AcademicTerm.findByPk(verification.term_id, { transaction });
+    if (!term || term.status !== "Active") {
+      const err = new Error("This COR is for a term that is no longer active. The student must submit a COR for the current term.");
+      err.status = 409;
+      throw err;
+    }
 
     // 4. Update verification fields
     await verification.update(
       {
-        term_id: term.term_id,
         valid_from: appDateStr,
-        valid_until: term.end_date, // End of the month of the respective term
+        valid_until: term.end_date,
         status: "Approved",
         reviewed_by: reviewerId,
         reviewed_at: appDate,
@@ -575,12 +584,9 @@ export async function rejectStudentVerification({
       transaction,
     });
 
-    if (
-      !reviewer ||
-      reviewer.status !== "Active" ||
-      !["Librarian", "Admin"].includes(reviewer.role)
-    ) {
-      const err = new Error("Only an active librarian or admin can review student verification.");
+    // The COR_REVIEW permission is checked on the route (RBAC); here only that the reviewer is still active.
+    if (!reviewer || reviewer.status !== "Active") {
+      const err = new Error("Only an active reviewer can review student verification.");
       err.status = 403;
       throw err;
     }

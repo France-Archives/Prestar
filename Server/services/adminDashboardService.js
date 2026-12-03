@@ -56,15 +56,7 @@ function formatPopularBook(book) {
  * Returns the data needed by the AdminDashboardPage / AdminStats components.
  */
 export async function getAdminDashboardData(userId) {
-  // Verify user is admin
-  const user = await User.findByPk(userId, {
-    attributes: ["user_id", "role", "status"],
-  });
-  if (!user || user.role !== "Admin") {
-    const error = new Error("Admin access required.");
-    error.status = 403;
-    throw error;
-  }
+  // Access is checked by the REPORTS_VIEW permission on the route.
 
   // Run all count/aggregate queries in parallel
   const [

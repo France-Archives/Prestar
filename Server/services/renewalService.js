@@ -87,6 +87,11 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
     throw new RenewalError(409, "INVALID_STATE", "Only active loans can be renewed.");
   }
 
+  // 1b. Overdue loans can't be renewed; they must be returned
+  if (loan.due_date && String(loan.due_date).slice(0, 10) < new Date().toISOString().slice(0, 10)) {
+    throw new RenewalError(409, "LOAN_OVERDUE", "This loan is overdue and can't be renewed. Please return the book.");
+  }
+
   // 2. Validate duration
   const duration = Number(requestedDurationDays);
   if (!Number.isInteger(duration) || duration < 1 || duration > MAX_REQUEST_DAYS) {
@@ -134,7 +139,9 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
 
   const now = new Date();
   const oldDueDate = loan.due_date;
-  const newDueDateObj = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000);
+  // Renewal extends the current due date, so renewing early never shortens a loan
+  const base = oldDueDate ? new Date(`${String(oldDueDate).slice(0, 10)}T00:00:00.000Z`) : now;
+  const newDueDateObj = new Date(base.getTime() + duration * 24 * 60 * 60 * 1000);
   const newDueDateStr = newDueDateObj.toISOString().slice(0, 10);
 
   if (queuedReservation) {

@@ -1,6 +1,5 @@
 import { Op } from "sequelize";
 import {
-  AcademicTerm,
   Book,
   BorrowedBook,
   BorrowRequest,
@@ -11,6 +10,7 @@ import {
 import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
 import { getTopBorrowedBooks } from "./bookService.js";
 import { getRecommendedBooksForUser } from "./interestService.js";
+import { getActiveTerm } from "./academicTermService.js";
 
 const toId = (value) => String(value);
 
@@ -64,8 +64,7 @@ export async function getStudentDashboardData(userId) {
     throw error;
   }
 
-  const activeTerm = await AcademicTerm.findOne({
-    where: { status: "Active" },
+  const activeTerm = await getActiveTerm({
     attributes: ["term_id", "term_name", "start_date", "end_date", "cor_deadline", "status"],
   });
   const verification = activeTerm

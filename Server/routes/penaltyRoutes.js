@@ -1,7 +1,7 @@
 // Server/routes/penaltyRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   getFinesHandler,
   recordPaymentHandler,
@@ -11,7 +11,7 @@ import {
 } from "../controllers/penaltyController.js";
 
 const router = Router();
-const staffOnly = requireRole(["Admin", "Librarian"]);
+const staffOnly = requirePermission("FINE_PAYMENT");
 
 router.use(authMiddleware);
 
@@ -25,8 +25,8 @@ router.get("/", staffOnly, getFinesHandler);
 // Librarian records and approves cash payment in full with receipt number
 router.post("/:id/payments", staffOnly, recordPaymentHandler);
 
-// Admin/Librarian waives penalty
-router.post("/:id/waive", staffOnly, waiveFineHandler);
+// Admin waives penalty (librarians cannot waive)
+router.post("/:id/waive", requirePermission("FINE_WAIVE"), waiveFineHandler);
 
 // Student gets their own penalties
 router.get("/my", getMyFinesHandler);

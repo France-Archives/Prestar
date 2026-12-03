@@ -1,5 +1,5 @@
 // Server/controllers/userController.js
-import { User } from "../models/index.js";
+import { Role, User } from "../models/index.js";
 
 /**
  * GET /api/users or GET /api/admin/users
@@ -39,7 +39,9 @@ export async function getUsers(req, res, next) {
 
     const options = {
       where,
-      attributes: ["first_name", "last_name", "status", "role"],
+      attributes: ["user_id", "email", "first_name", "last_name", "status", "role"],
+      include: [{ model: Role, as: "roles", attributes: ["code", "name"], through: { attributes: [] } }],
+      distinct: true,
       order,
     };
 
@@ -57,9 +59,12 @@ export async function getUsers(req, res, next) {
       const lastName = (user.last_name || "").trim();
       const name = [firstName, lastName].filter(Boolean).join(" ");
       return {
+        id: String(user.user_id),
+        email: user.email,
         name,
         status: user.status,
         role: user.role,
+        roles: (user.roles ?? []).map((role) => ({ code: role.code, name: role.name })),
       };
     });
 

@@ -1,10 +1,18 @@
 import bcrypt from "bcrypt";
 import { Admin, Librarian, User, sequelize } from "../models/index.js";
+import { assignRoles } from "../services/rbacService.js";
 import withActor from "../utils/withActor.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
 const BCRYPT_SALT_ROUNDS = 10;
+
+/** Optional list of RBAC role codes; [] means "default role for the account type". null = invalid. */
+function parseRoleCodes(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.some((code) => typeof code !== "string" || !code.trim())) return null;
+  return [...new Set(value.map((code) => code.trim()))];
+}
 
 function validateStaffInput(body, role) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -65,6 +73,8 @@ function validateStaffInput(body, role) {
 export async function createLibrarianAccount(req, res, next) {
   try {
     const { email, password, firstName, lastName, employeeNumber } = validateStaffInput(req.body, "Librarian");
+    const roleCodes = parseRoleCodes(req.body?.roles);
+    if (roleCodes === null) return res.status(400).json({ error: "roles must be a list of role codes." });
 
     const result = await withActor(req.user?.id, async (transaction) => {
       const existingUser = await User.findOne({
@@ -101,6 +111,7 @@ export async function createLibrarianAccount(req, res, next) {
         },
         { transaction },
       );
+      await assignRoles(user.user_id, { accountType: "Librarian", roleCodes, assignedBy: req.user?.id, transaction });
 
       return {
         id: String(user.user_id),
@@ -112,6 +123,7 @@ export async function createLibrarianAccount(req, res, next) {
         role: "Librarian",
         status: user.status,
         employeeNumber,
+        roles: roleCodes.length ? roleCodes : ["LIBRARIAN_CIRCULATION"],
         emailVerified: true,
       };
     });
@@ -132,6 +144,8 @@ export async function createLibrarianAccount(req, res, next) {
 export async function createAdminAccount(req, res, next) {
   try {
     const { email, password, firstName, lastName, employeeNumber } = validateStaffInput(req.body, "Admin");
+    const roleCodes = parseRoleCodes(req.body?.roles);
+    if (roleCodes === null) return res.status(400).json({ error: "roles must be a list of role codes." });
 
     const result = await withActor(req.user?.id, async (transaction) => {
       const existingUser = await User.findOne({
@@ -168,6 +182,7 @@ export async function createAdminAccount(req, res, next) {
         },
         { transaction },
       );
+      await assignRoles(user.user_id, { accountType: "Admin", roleCodes, assignedBy: req.user?.id, transaction });
 
       return {
         id: String(user.user_id),

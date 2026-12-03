@@ -10,7 +10,7 @@ import {
   updateBookDetails,
 } from "../services/bookService.js";
 import { BorrowFlowError } from "../services/borrowFlowService.js";
-import Book from "../models/Book.js";
+import { Book } from "../models/index.js";
 import { deleteCoverImage, uploadCoverImage } from "../utils/supabaseStorage.js";
 
 function normalizeFormPayload(body) {

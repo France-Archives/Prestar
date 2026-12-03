@@ -30,6 +30,10 @@ export default function defineStudent(sequelize) {
         type: DataTypes.STRING(150),
         allowNull: true,
       },
+      course_id: {
+        type: DataTypes.BIGINT,
+        allowNull: true,
+      },
       year_level: {
         type: DataTypes.SMALLINT,
         allowNull: true,

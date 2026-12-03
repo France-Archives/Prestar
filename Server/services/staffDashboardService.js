@@ -143,9 +143,11 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
   }
 
   booksToRelease.sort((a, b) => {
-    const da = a.pickupDeadline ?? "";
-    const db = b.pickupDeadline ?? "";
-    return da.localeCompare(db);
+    const da = a.pickupDeadline == null ? null : new Date(a.pickupDeadline).getTime();
+    const db = b.pickupDeadline == null ? null : new Date(b.pickupDeadline).getTime();
+    if (da == null || Number.isNaN(da)) return db == null || Number.isNaN(db) ? 0 : -1;
+    if (db == null || Number.isNaN(db)) return 1;
+    return da - db;
   });
 
   if (search && search.trim()) {

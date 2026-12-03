@@ -48,6 +48,10 @@ export default function defineBorrowRequest(sequelize) {
         type: DataTypes.TEXT,
         allowNull: true,
       },
+      reservation_id: {
+        type: DataTypes.BIGINT,
+        allowNull: true,
+      },
     },
     {
       tableName: "borrow_requests",

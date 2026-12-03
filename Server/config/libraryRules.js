@@ -14,11 +14,44 @@ function positiveInteger(name, fallback) {
   return parsed;
 }
 
-export const PICKUP_WINDOW_DAYS = positiveInteger("PICKUP_WINDOW_DAYS", 3);
+// The `let` limits below are live ES-module bindings: env gives the default, and the admin's
+// saved values (system_settings, see services/settingsService.js) overwrite them at runtime.
+export let PICKUP_WINDOW_DAYS = positiveInteger("PICKUP_WINDOW_DAYS", 3);
+export let RESERVATION_HOLD_DAYS = positiveInteger("RESERVATION_HOLD_DAYS", 3);
 export const MAX_REQUEST_DAYS = positiveInteger("MAX_REQUEST_DAYS", 60);
-export const MAX_ACTIVE_BORROWS = positiveInteger("MAX_ACTIVE_BORROWS", 10);
-export const MAX_COPIES_PER_BOOK = positiveInteger("MAX_COPIES_PER_BOOK", 2);
-export const RENEWAL_LIMIT = positiveInteger("RENEWAL_LIMIT", 1);
+export let MAX_ACTIVE_BORROWS = positiveInteger("MAX_ACTIVE_BORROWS", 10);
+export let MAX_COPIES_PER_BOOK = positiveInteger("MAX_COPIES_PER_BOOK", 2);
+export let RENEWAL_LIMIT = positiveInteger("RENEWAL_LIMIT", 1);
+// Borrowing and renewal are blocked once a loan is MORE than this many days overdue (no late fine).
+export let OVERDUE_GRACE_DAYS = positiveInteger("OVERDUE_GRACE_DAYS", 3);
+
+// Admin-editable settings. Keys match the client's POLICY_SETTINGS.
+export const EDITABLE_SETTINGS = {
+  MAX_ACTIVE_COMMITMENTS: {
+    min: 1, max: 50, description: "Max active commitments per student (requests, loans and reservations).",
+    get: () => MAX_ACTIVE_BORROWS, set: (v) => { MAX_ACTIVE_BORROWS = v; },
+  },
+  MAX_ACTIVE_SAME_TITLE: {
+    min: 1, max: 10, description: "Max active commitments for the same title.",
+    get: () => MAX_COPIES_PER_BOOK, set: (v) => { MAX_COPIES_PER_BOOK = v; },
+  },
+  PICKUP_HOLD_DAYS: {
+    min: 1, max: 14, description: "Days an approved request is held for pickup.",
+    get: () => PICKUP_WINDOW_DAYS, set: (v) => { PICKUP_WINDOW_DAYS = v; },
+  },
+  RESERVATION_HOLD_DAYS: {
+    min: 1, max: 14, description: "Days an offered copy is held for the next student in the queue.",
+    get: () => RESERVATION_HOLD_DAYS, set: (v) => { RESERVATION_HOLD_DAYS = v; },
+  },
+  OVERDUE_GRACE_DAYS: {
+    min: 0, max: 14, description: "Borrowing and renewal are blocked when a loan is MORE than this many days overdue.",
+    get: () => OVERDUE_GRACE_DAYS, set: (v) => { OVERDUE_GRACE_DAYS = v; },
+  },
+  RENEWAL_LIMIT: {
+    min: 0, max: 5, description: "Renewals allowed per loan.",
+    get: () => RENEWAL_LIMIT, set: (v) => { RENEWAL_LIMIT = v; },
+  },
+};
 
 export const BORROWABLE_COPY_WHERE = Object.freeze({
   status: "Available",

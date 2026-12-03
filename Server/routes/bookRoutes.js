@@ -1,7 +1,7 @@
 // Server/routes/bookRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   createBookHandler,
   getAuthorsHandler,
@@ -30,7 +30,8 @@ import {
 } from "../validators/shelfLocatorValidator.js";
 
 const router = Router();
-const staffOnly = requireRole(["Admin", "Librarian"]);
+const shelfManage = requirePermission("SHELF_MANAGE");
+const catalogManage = requirePermission("CATALOG_MANAGE");
 
 router.use(authMiddleware);
 
@@ -44,13 +45,13 @@ router.get("/:id/copies", validateBookId, getBookCopiesHandler);
 router.get("/:id", validateBookId, getBook);
 
 // Staff copy shelf location updates
-router.patch("/copies/:copyId/shelf-location", staffOnly, validateCopyId, validateUpdateShelfLocation, updateCopyShelfHandler);
-router.patch("/copies/:copyId", staffOnly, validateCopyId, validateUpdateShelfLocation, updateCopyShelfHandler);
-router.patch("/:id/shelf-location", staffOnly, validateBookId, validateUpdateShelfLocation, updateBookShelfHandler);
+router.patch("/copies/:copyId/shelf-location", shelfManage, validateCopyId, validateUpdateShelfLocation, updateCopyShelfHandler);
+router.patch("/copies/:copyId", shelfManage, validateCopyId, validateUpdateShelfLocation, updateCopyShelfHandler);
+router.patch("/:id/shelf-location", shelfManage, validateBookId, validateUpdateShelfLocation, updateBookShelfHandler);
 
 // Staff catalog writes
-router.post("/", staffOnly, handleCoverUpload, validateCreateBook, createBookHandler);
-router.patch("/:id", staffOnly, validateBookId, handleCoverUpload, validateUpdateBook, updateBookHandler);
-router.put("/:id", staffOnly, validateBookId, handleCoverUpload, validateUpdateBook, updateBookHandler);
+router.post("/", catalogManage, handleCoverUpload, validateCreateBook, createBookHandler);
+router.patch("/:id", catalogManage, validateBookId, handleCoverUpload, validateUpdateBook, updateBookHandler);
+router.put("/:id", catalogManage, validateBookId, handleCoverUpload, validateUpdateBook, updateBookHandler);
 
 export default router;

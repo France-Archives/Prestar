@@ -82,9 +82,11 @@ function fixture({ sendEmail } = {}) {
   const deps = {
     UserModel,
     StudentModel,
+    CourseModel: { async findOne() { return { course_id: 7 }; } },
     EmailOtpModel,
     database,
     now,
+    assignRoles: async (userId, options) => { (state.roles ??= []).push({ userId, accountType: options.accountType }); },
     sendEmail: sendEmail ?? (async (email, code) => {
       delivered.push({ email, code });
       return { sent: true };
@@ -121,6 +123,7 @@ test("signup stores hashes and pending payload but creates no account before OTP
   const otp = f.state.otps[0];
   assert.equal(f.state.users.length, 0);
   assert.equal(f.state.students.length, 0);
+  assert.equal(f.state.roles, undefined);
   assert.match(otp.otp_hash, /^\$2[aby]\$/);
   assert.notEqual(otp.signup_payload.password_hash, registration().password);
   assert.equal(otp.signup_payload.middle_name, "Marie");
@@ -141,6 +144,9 @@ test("successful OTP verification transaction creates active verified records an
   assert.ok(f.state.users[0].privacy_policy_accepted_at);
   assert.equal(f.state.students[0].middle_name, "Marie");
   assert.equal(f.state.students[0].suffix, "Jr.");
+  assert.equal(f.state.students[0].course, "BS Information Technology");
+  assert.equal(f.state.students[0].course_id, 7);
+  assert.deepEqual(f.state.roles, [{ userId: f.state.users[0].id, accountType: "Student" }]);
   assert.equal(f.state.otps.length, 0);
   await assert.rejects(() => verifyOtp(registration().email, code, f.deps), { status: 404 });
 });
@@ -236,4 +242,16 @@ test("borrowing eligibility explicitly blocks only unverified student users", ()
   assert.equal(emailVerificationEligibilityReason({ role: "Student", email_verified: false }).code, "EMAIL_NOT_VERIFIED");
   assert.equal(emailVerificationEligibilityReason({ role: "Student", email_verified: true }), null);
   assert.equal(emailVerificationEligibilityReason({ role: "Librarian", email_verified: false }), null);
+});
+
+test("a pending signup cannot be restarted with a different password", async () => {
+  const f = fixture();
+  await beginSignup(f);
+  f.advance(3 * 60 * 1000);
+  await assert.rejects(
+    createSignup({ ...registration(), password: "AttackerPass99" }, f.deps),
+    (error) => error.status === 409 || error.statusCode === 409,
+  );
+  await createSignup(registration(), f.deps); // same person, same password: allowed
+  assert.equal(f.delivered.length, 2);
 });

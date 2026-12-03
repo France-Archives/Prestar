@@ -5,6 +5,7 @@
 import "dotenv/config";
 import bcrypt from "bcrypt";
 import { Admin, Librarian, User, sequelize } from "../models/index.js";
+import { assignRoles } from "../services/rbacService.js";
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -100,6 +101,8 @@ async function createAdmin() {
           { transaction },
         );
       }
+
+      await assignRoles(user.user_id, { accountType: "Admin", transaction });
 
       console.log("\n==============================================");
       console.log("  ADMIN ACCOUNT READY");
@@ -213,6 +216,8 @@ async function createLibrarian() {
           { transaction },
         );
       }
+
+      await assignRoles(user.user_id, { accountType: "Librarian", transaction });
 
       console.log("\n==============================================");
       console.log("  LIBRARIAN ACCOUNT READY");

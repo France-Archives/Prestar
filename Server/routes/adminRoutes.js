@@ -1,7 +1,11 @@
 // Server/routes/adminRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import { requireRole } from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
+import {
+  broadcastHandler, createRoleHandler, deleteRoleHandler, getAllNotificationsHandler, getPermissionsHandler,
+  getRolesHandler, getSettingsHandler, setUserRolesHandler, updateRoleHandler, updateSettingHandler,
+} from "../controllers/rbacController.js";
 import {
   createAdminAccount,
   createLibrarianAccount,
@@ -33,44 +37,53 @@ import {
 
 const router = Router();
 
-// Only Admins can access these routes
-router.use(authMiddleware, requireRole(["Admin"]));
+// Every admin route checks its own RBAC permission (stored in the database).
+router.use(authMiddleware);
+const can = requirePermission;
 
-// Admin dashboard endpoint
-router.get("/dashboard", getAdminDashboard);
+// Dashboard and reports
+router.get("/dashboard", can("REPORTS_VIEW"), getAdminDashboard);
+router.get("/reports/borrowing", can("REPORTS_VIEW"), getBorrowingReportHandler);
+router.get("/reports/overdue", can("REPORTS_VIEW"), getOverdueReportHandler);
+router.get("/reports/fines", can("REPORTS_VIEW"), getFinesReportHandler);
 
-// Admin report endpoints (optional inclusive YYYY-MM-DD from/to filters)
-router.get("/reports/borrowing", getBorrowingReportHandler);
-router.get("/reports/overdue", getOverdueReportHandler);
-router.get("/reports/fines", getFinesReportHandler);
+// Users, staff accounts and their roles
+router.get("/users", can("USER_MANAGE"), getUsers);
+router.put("/users/:id/roles", can("USER_MANAGE"), setUserRolesHandler);
+router.post("/librarians", can("USER_MANAGE"), createLibrarianAccount);
+router.post("/create-librarian", can("USER_MANAGE"), createLibrarianAccount);
+router.post("/admins", can("USER_MANAGE"), createAdminAccount);
+router.post("/create-admin", can("USER_MANAGE"), createAdminAccount);
 
-// User listing endpoint (sorted by role and status)
-router.get("/users", getUsers);
+// Roles and permissions (role list is also needed to assign roles to users)
+router.get("/permissions", can("ROLE_MANAGE", "USER_MANAGE"), getPermissionsHandler);
+router.get("/roles", can("ROLE_MANAGE", "USER_MANAGE"), getRolesHandler);
+router.post("/roles", can("ROLE_MANAGE"), createRoleHandler);
+router.patch("/roles/:id", can("ROLE_MANAGE"), updateRoleHandler);
+router.delete("/roles/:id", can("ROLE_MANAGE"), deleteRoleHandler);
 
-// Librarian creation endpoints
-router.post("/librarians", createLibrarianAccount);
-router.post("/create-librarian", createLibrarianAccount);
+// COR verification aliases
+router.get("/verifications", can("COR_REVIEW"), getStaffQueue);
+router.get("/verifications/:id", can("COR_REVIEW"), getStaffVerificationDetails);
+router.post("/verifications/:id/approve", can("COR_REVIEW"), approveVerificationHandler);
+router.post("/verifications/:id/reject", can("COR_REVIEW"), rejectVerificationHandler);
+router.get("/verifications/:id/document", can("COR_REVIEW"), streamVerificationDocument);
 
-// Admin creation endpoints
-router.post("/admins", createAdminAccount);
-router.post("/create-admin", createAdminAccount);
+// Audit logs
+router.get("/audit-logs", can("AUDIT_VIEW"), getAuditLogsHandler);
+router.post("/audit-logs", can("AUDIT_VIEW"), recordAuditLogHandler);
 
-// COR Verification management endpoints (Admin)
-router.get("/verifications", getStaffQueue);
-router.get("/verifications/:id", getStaffVerificationDetails);
-router.post("/verifications/:id/approve", approveVerificationHandler);
-router.post("/verifications/:id/reject", rejectVerificationHandler);
-router.get("/verifications/:id/document", streamVerificationDocument);
+// Academic terms
+router.get("/academic-terms", can("TERM_MANAGE"), getAcademicTermsHandler);
+router.get("/academic-terms/:id", can("TERM_MANAGE"), getAcademicTermDetailsHandler);
+router.post("/academic-terms", can("TERM_MANAGE"), createAcademicTermHandler);
+router.patch("/academic-terms/:id", can("TERM_MANAGE"), updateAcademicTermHandler);
+router.put("/academic-terms/:id", can("TERM_MANAGE"), updateAcademicTermHandler);
 
-// Audit logs endpoints (Admin)
-router.get("/audit-logs", getAuditLogsHandler);
-router.post("/audit-logs", recordAuditLogHandler);
-
-// Academic terms management endpoints (Admin only)
-router.get("/academic-terms", getAcademicTermsHandler);
-router.get("/academic-terms/:id", getAcademicTermDetailsHandler);
-router.post("/academic-terms", createAcademicTermHandler);
-router.patch("/academic-terms/:id", updateAcademicTermHandler);
-router.put("/academic-terms/:id", updateAcademicTermHandler);
+// System settings and notification management
+router.get("/settings", can("SETTINGS_MANAGE"), getSettingsHandler);
+router.patch("/settings/:key", can("SETTINGS_MANAGE"), updateSettingHandler);
+router.get("/notifications", can("NOTIFY_BROADCAST"), getAllNotificationsHandler);
+router.post("/notifications/broadcast", can("NOTIFY_BROADCAST"), broadcastHandler);
 
 export default router;

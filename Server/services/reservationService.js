@@ -12,7 +12,7 @@ import {
 import {
   MAX_ACTIVE_BORROWS,
   MAX_COPIES_PER_BOOK,
-  PICKUP_WINDOW_DAYS,
+  RESERVATION_HOLD_DAYS,
 } from "../config/libraryRules.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
 import withActor from "../utils/withActor.js";
@@ -351,6 +351,7 @@ export async function cancelReservation({ reservationId, userId }) {
           { status: "Available" },
           { where: { copy_id: loan.copy_id }, transaction },
         );
+        await loan.request.update({ status: "Cancelled", remarks: "Reservation cancelled by student" }, { transaction });
       }
     }
 
@@ -388,6 +389,21 @@ export async function cancelReservation({ reservationId, userId }) {
  * @param {object} [options]
  * @returns {Promise<{ assigned: boolean, studentId?: number, copyId?: number }|null>}
  */
+/**
+ * Closes the student's Ready reservation for a title once the request/loan it produced ends,
+ * so it stops blocking new reservations, renewals and the staff release list.
+ */
+export async function closeReadyReservation({ requestId, userId, bookId, status, remarks, transaction }) {
+  const request = requestId
+    ? await BorrowRequest.findByPk(requestId, { attributes: ["reservation_id"], transaction })
+    : null;
+  // Linked request: close exactly its reservation. Legacy rows (no link): match by student + title.
+  const where = request?.reservation_id
+    ? { reservation_id: request.reservation_id, status: "Ready" }
+    : { user_id: userId, book_id: bookId, status: "Ready" };
+  return Reservation.update({ status, closed_at: new Date(), remarks }, { where, transaction });
+}
+
 export async function processNextInReservationQueue(bookId, options = {}) {
   // 1. Fast-Exit (1ms zero overhead check)
   const waitingCount = await Reservation.count({
@@ -504,7 +520,7 @@ export async function processNextInReservationQueue(bookId, options = {}) {
       await lockedCopy.update({ status: "Reserved" }, { transaction });
 
       const pickupDeadline = new Date(
-        Date.now() + PICKUP_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+        Date.now() + RESERVATION_HOLD_DAYS * 24 * 60 * 60 * 1000,
       );
 
       // Create linked Approved borrow_requests row
@@ -519,6 +535,7 @@ export async function processNextInReservationQueue(bookId, options = {}) {
           reviewed_at: new Date(),
           pickup_deadline: pickupDeadline,
           remarks: "Fulfilled from reservation queue",
+          reservation_id: resRow.reservation_id,
         },
         { transaction },
       );

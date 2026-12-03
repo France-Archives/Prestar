@@ -7,12 +7,13 @@ import {
   expireOverdueVerifications,
   formatDateOnly,
   formatVerification,
-  getOrCreateTermForDate,
+  getActiveTerm,
   listAcademicTerms,
   rejectStudentVerification,
 } from "../services/academicTermService.js";
 import { AcademicTerm, Student, StudentVerification, User } from "../models/index.js";
 import { createNotification } from "../services/notificationService.js";
+import { loadAccess } from "../middleware/roleMiddleware.js";
 import {
   detectMimeType,
   resolveCorFilePath,
@@ -149,8 +150,12 @@ export async function submitVerification(req, res, next) {
       });
     }
 
-    // Resolve active term
-    const term = await getOrCreateTermForDate(new Date());
+    // COR always attaches to the admin-managed Active term
+    const term = await getActiveTerm();
+    if (!term) {
+      await fs.promises.unlink(resolveCorFilePath(storedFileName)).catch(() => {});
+      return res.status(409).json({ error: "There is no active academic term yet. Please try again once the library opens the term." });
+    }
 
     // Check if a verification record already exists for this student and term
     let verification = await StudentVerification.findOne({
@@ -502,8 +507,8 @@ export async function streamVerificationDocument(req, res, next) {
       return res.status(404).json({ error: "Verification record not found." });
     }
 
-    // Authorization check: Only Admin, Librarian, or the student owner
-    const isStaff = ["Admin", "Librarian"].includes(req.user.role);
+    // Authorization check: COR reviewers (RBAC) or the student owner
+    const isStaff = (await loadAccess(req)).permissions.includes("COR_REVIEW");
     const isOwner = String(verification.user_id) === String(req.user.id);
 
     if (!isStaff && !isOwner) {

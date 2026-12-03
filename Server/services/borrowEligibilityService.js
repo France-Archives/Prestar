@@ -1,12 +1,14 @@
 import { Op, QueryTypes } from "sequelize";
 import {
-  AcademicTerm,
+  BorrowedBook,
+  BorrowRequest,
   StudentVerification,
   Suspension,
   User,
   sequelize,
 } from "../models/index.js";
-import { expireOverdueVerifications } from "./academicTermService.js";
+import { expireOverdueVerifications, getActiveTerm } from "./academicTermService.js";
+import { OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
 
 export function emailVerificationEligibilityReason(user) {
   if (user?.role !== "Student" || user.email_verified === true) return null;
@@ -71,11 +73,7 @@ export async function checkBorrowEligibility(userId, options = {}) {
   await expireOverdueVerifications(new Date(), { transaction });
 
   // 2. NO_ACTIVE_TERM: must have an academic_terms row with status = 'Active'
-  const activeTerm = await AcademicTerm.findOne({
-    where: { status: "Active" },
-    attributes: ["term_id", "term_name", "status"],
-    transaction,
-  });
+  const activeTerm = await getActiveTerm({ attributes: ["term_id", "term_name", "status"], transaction });
 
   if (!activeTerm) {
     reasons.push({
@@ -160,6 +158,22 @@ export async function checkBorrowEligibility(userId, options = {}) {
       message: `Student has ${activePenalties.length} active penalty/penalties with total balance of ${totalBalance.toFixed(2)}.`,
       penalties: activePenalties,
       total_balance: Number(totalBalance.toFixed(2)),
+    });
+  }
+
+  // 5. OVERDUE_GRACE_EXCEEDED: a loan more than OVERDUE_GRACE_DAYS past its due date blocks borrowing
+  const graceCutoff = new Date(Date.now() - OVERDUE_GRACE_DAYS * 86400000).toISOString().slice(0, 10);
+  const overdueLoans = await BorrowedBook.findAll({
+    where: { status: "Borrowed", due_date: { [Op.lt]: graceCutoff } },
+    include: [{ model: BorrowRequest, as: "request", where: { user_id: userId }, attributes: [], required: true }],
+    attributes: ["borrow_id", "book_id", "due_date"],
+    transaction,
+  });
+  if (overdueLoans.length > 0) {
+    reasons.push({
+      code: "OVERDUE_GRACE_EXCEEDED",
+      message: `${overdueLoans.length === 1 ? "One loan is" : `${overdueLoans.length} loans are`} overdue beyond the ${OVERDUE_GRACE_DAYS}-day grace period. Return it first.`,
+      loans: overdueLoans.map((loan) => ({ borrow_id: loan.borrow_id, book_id: loan.book_id, due_date: loan.due_date })),
     });
   }
 

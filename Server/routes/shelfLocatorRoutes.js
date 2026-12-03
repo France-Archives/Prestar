@@ -1,7 +1,7 @@
 // Server/routes/shelfLocatorRoutes.js
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   bulkUpdateShelfHandler,
   getBookCopiesHandler,
@@ -20,7 +20,7 @@ import {
 } from "../validators/shelfLocatorValidator.js";
 
 const router = Router();
-const staffOnly = requireRole(["Admin", "Librarian"]);
+const staffOnly = requirePermission("SHELF_MANAGE");
 
 router.use(authMiddleware);
 

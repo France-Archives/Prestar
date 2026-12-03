@@ -3562,6 +3562,52 @@ Get all physical copies and their shelf locations for a specific book title.
 
 ---
 
+## 14. Access Control (RBAC), Settings & Notification Management
+
+Authorization is **role-based and stored in the database** (`migrations/20261203_rbac.sql`): `roles`, `permissions`, `role_permissions`, `user_roles`. A user may hold **many roles**; their permissions are the union. `users.role` is only the account type (Student / Librarian / Admin: profile table and home page). Every protected route checks a permission with `requirePermission(...)`, never a role name.
+
+| Permission | Grants |
+|---|---|
+| `STUDENT_SELF` | Borrow, reserve, renew, upload COR, own records |
+| `CIRCULATION` | Requests, handover, returns, lost books, reservations, renewals, staff dashboard |
+| `COR_REVIEW` | COR queue, approve/reject, view COR images |
+| `FINE_PAYMENT` | Fines list, payment history, record cash payments |
+| `FINE_WAIVE` | Waive fines |
+| `CATALOG_MANAGE` | Create/edit/archive books, create categories |
+| `SHELF_MANAGE` | Move copies between shelves |
+| `USER_MANAGE` | User list, create staff accounts, assign roles |
+| `ROLE_MANAGE` | Create/edit/delete roles |
+| `TERM_MANAGE` | Create/edit academic terms |
+| `SETTINGS_MANAGE` | System settings |
+| `REPORTS_VIEW` | Admin dashboard and reports |
+| `AUDIT_VIEW` | Audit log |
+| `NOTIFY_BROADCAST` | All notifications, broadcast announcements |
+
+Seeded roles: `STUDENT` (system), `LIBRARIAN_CIRCULATION` (CIRCULATION, COR_REVIEW, FINE_PAYMENT, SHELF_MANAGE), `LIBRARIAN_FULL` (+ CATALOG_MANAGE), `ADMIN` (all except STUDENT_SELF; system). System roles can't be edited or deleted. New accounts get the default role for their type (Student → STUDENT, Librarian → LIBRARIAN_CIRCULATION, Admin → ADMIN) unless `roles` is sent. The last administrator can't lose the ADMIN role.
+
+`GET /api/auth/me` now also returns `roles: [{ id, code, name }]` and `permissions: string[]`.
+
+| Method | Path | Permission | Body / response |
+|---|---|---|---|
+| GET | /api/admin/permissions | ROLE_MANAGE or USER_MANAGE | `{ data: [{ code, description }] }` |
+| GET | /api/admin/roles | ROLE_MANAGE or USER_MANAGE | `{ data: [{ id, code, name, description, isSystem, permissions, userCount }] }` |
+| POST | /api/admin/roles | ROLE_MANAGE | `{ name, description?, permissions: [] }` → 201 `{ data: role }` |
+| PATCH | /api/admin/roles/:id | ROLE_MANAGE | same body → `{ data: role }`; 409 for system roles |
+| DELETE | /api/admin/roles/:id | ROLE_MANAGE | 204; 409 if system or still assigned |
+| GET | /api/admin/users | USER_MANAGE | rows now include `id`, `email`, `roles: [{ code, name }]` |
+| PUT | /api/admin/users/:id/roles | USER_MANAGE | `{ roles: [codes] }` → `{ data: { roles, permissions } }` |
+| POST | /api/admin/librarians, /api/admin/admins | USER_MANAGE | existing body + optional `roles: [codes]` |
+| GET | /api/admin/settings | SETTINGS_MANAGE | `{ data: [{ key, value, valueType, description, min, max, updatedAt }] }` |
+| PATCH | /api/admin/settings/:key | SETTINGS_MANAGE | `{ value }` → `{ data: setting }`; 422 out of range |
+| GET | /api/admin/notifications | NOTIFY_BROADCAST | `?page&pageSize&type&search` → `{ data: [...notification, recipientName], meta }` |
+| POST | /api/admin/notifications/broadcast | NOTIFY_BROADCAST | `{ audience: ALL_STUDENTS\|ALL_STAFF\|EVERYONE, title, message }` → `{ recipients }` |
+
+**Settings keys** (stored in `system_settings`, `migrations/20261206_system_settings.sql`; a missing row means the env/default value): `MAX_ACTIVE_COMMITMENTS` (1–50, default 10), `MAX_ACTIVE_SAME_TITLE` (1–10, 2), `PICKUP_HOLD_DAYS` (1–14, 3), `RESERVATION_HOLD_DAYS` (1–14, 3), `OVERDUE_GRACE_DAYS` (0–14, 3), `RENEWAL_LIMIT` (0–5, 1). Changes apply immediately in the process that saves them and within 15 minutes in other processes.
+
+**Other rule changes in this release:** a loan more than `OVERDUE_GRACE_DAYS` overdue blocks borrowing and renewal (`OVERDUE_GRACE_EXCEEDED`); overdue loans can't be renewed (`LOAN_OVERDUE`); renewal extends from the current due date; COR uploads attach to the admin's single Active term (409 if none); waiving a fine needs `FINE_WAIVE`; reject-handover accepts `reason_code` alone.
+
+---
+
 ## Appendix: Authentication Methods
 
 The auth middleware now supports **two** token delivery methods (checked in order):

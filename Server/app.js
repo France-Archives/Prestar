@@ -21,8 +21,9 @@ import interestRoutes from "./routes/interestRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import penaltyRoutes from "./routes/penaltyRoutes.js";
 import shelfLocatorRoutes from "./routes/shelfLocatorRoutes.js";
+import collegeRoutes from "./routes/collegeRoutes.js";
 import authMiddleware from "./middleware/authMiddleware.js";
-import { requireRole } from "./middleware/roleMiddleware.js";
+import { requirePermission } from "./middleware/roleMiddleware.js";
 import { getAuthorsHandler } from "./controllers/bookController.js";
 import { getMyFinesHandler } from "./controllers/penaltyController.js";
 import { getAuditLogsHandler } from "./controllers/auditLogController.js";
@@ -57,6 +58,8 @@ app.use(cors({
 }));
 
 app.use("/api/auth", authRoutes);
+// Public: colleges + courses for the signup form. Mounted before the "/api" routers that apply auth.
+app.use("/api/colleges", collegeRoutes);
 app.use("/api/books", bookRoutes);
 app.use("/api/borrow-requests", borrowRequestRoutes);
 app.use("/api/borrowing-requests", borrowRequestRoutes);
@@ -96,7 +99,7 @@ app.use("/api/shelf-locator", shelfLocatorRoutes);
 app.use("/api/shelf-locations", shelfLocatorRoutes);
 
 // Audit logs list endpoint
-app.get("/api/audit-logs", authMiddleware, requireRole(["Admin", "Librarian"]), getAuditLogsHandler);
+app.get("/api/audit-logs", authMiddleware, requirePermission("AUDIT_VIEW"), getAuditLogsHandler);
 
 app.use((req, res) => {
 	res.status(404).json({ error: "Route not found." });

@@ -218,15 +218,16 @@ export function validatePickupHandover(req, res, next) {
 
 export function validateRejectPickup(req, res, next) {
   const body = req.body || {};
-  const remarks = body.remarks ?? body.reason ?? body.notes;
+  const reasonCode = body.reason_code ?? body.reasonCode;
+  // A picked reason code is enough; free-text notes are optional in the handover UI.
+  const remarks = body.remarks ?? body.reason ?? body.notes ?? reasonCode;
   if (!remarks || typeof remarks !== "string" || !remarks.trim()) {
-    return res.status(400).json({ error: "remarks, reason, or notes is required when rejecting a pickup request." });
+    return res.status(400).json({ error: "reason_code, remarks, reason, or notes is required when rejecting a pickup request." });
   }
   if (remarks.trim().length > 2000) {
     return res.status(400).json({ error: "remarks must be a string up to 2000 characters." });
   }
 
-  const reasonCode = body.reason_code ?? body.reasonCode;
   req.rejectPickupInput = {
     remarks: remarks.trim(),
     reasonCode: typeof reasonCode === "string" ? reasonCode.trim() : undefined,

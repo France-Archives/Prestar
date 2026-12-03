@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   validateCreateBorrowRequest,
+  validateRejectPickup,
   validateRequestId,
   validateReviewBorrowRequest,
 } from "../validators/borrowRequestValidator.js";
@@ -43,4 +44,12 @@ test("accepts review decisions and validates request ids", () => {
   const requestId = run(validateRequestId, { params: { id: "23" } });
   assert.equal(requestId.nextCalled, true);
   assert.equal(requestId.req.resourceId, 23);
+});
+
+test("reject handover accepts a reason code without notes", () => {
+  const ok = run(validateRejectPickup, { body: { reason_code: "COPY_DAMAGED" } });
+  assert.equal(ok.nextCalled, true);
+  assert.equal(ok.req.rejectPickupInput.remarks, "COPY_DAMAGED");
+  const empty = run(validateRejectPickup, { body: {} });
+  assert.equal(empty.statusCode, 400);
 });

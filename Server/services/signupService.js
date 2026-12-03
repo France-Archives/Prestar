@@ -1,8 +1,10 @@
 // Server/services/signupService.js
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
-import { EmailOtp, sequelize, Student, User } from "../models/index.js";
+import { col, fn, where } from "sequelize";
+import { College, Course, EmailOtp, sequelize, Student, User } from "../models/index.js";
 import { sendOtpEmail } from "./gmailService.js";
+import { assignRoles } from "./rbacService.js";
 
 const PASSWORD_COST = 12;
 const OTP_HASH_COST = 10;
@@ -15,11 +17,31 @@ function deps(overrides = {}) {
   return {
     UserModel: overrides.UserModel ?? User,
     StudentModel: overrides.StudentModel ?? Student,
+    CourseModel: overrides.CourseModel ?? Course,
     EmailOtpModel: overrides.EmailOtpModel ?? EmailOtp,
     database: overrides.database ?? sequelize,
     sendEmail: overrides.sendEmail ?? sendOtpEmail,
     now: overrides.now ?? (() => new Date()),
+    assignRoles: overrides.assignRoles ?? assignRoles,
   };
+}
+
+// courses row matching the submitted college + course text (case-insensitive), else null.
+async function findCourseId(CourseModel, college, course, transaction) {
+  if (!college || !course) return null;
+  const row = await CourseModel.findOne({
+    attributes: ["course_id"],
+    where: where(fn("lower", col("Course.name")), String(course).trim().toLowerCase()),
+    include: [{
+      model: College,
+      as: "college",
+      attributes: [],
+      required: true,
+      where: where(fn("lower", col("college.name")), String(college).trim().toLowerCase()),
+    }],
+    transaction,
+  });
+  return row?.course_id ?? null;
 }
 
 function isSignupOtp(record) {
@@ -125,6 +147,13 @@ export async function createSignup(input, overrides = {}) {
   if (existingOtp) {
     if (!isSignupOtp(existingOtp)) {
       throw new SignupError(409, "Unable to start signup with this email.");
+    }
+    // Only the person who started this signup (same password) may restart it; stops takeover of a pending signup.
+    if (!(await bcrypt.compare(String(input.password ?? ""), existingOtp.signup_payload.password_hash))) {
+      throw new SignupError(
+        409,
+        "A signup for this email is already waiting for its code. Enter the code we emailed, or restart with the same password.",
+      );
     }
     const elapsed = currentTime.getTime() - new Date(existingOtp.last_sent_at).getTime();
 
@@ -278,7 +307,7 @@ export const signupOtpPolicy = {
  * Verifies OTP code and creates the active User and Student records.
  */
 export async function verifyOtp(emailInput, otpInput, overrides = {}) {
-  const { UserModel, StudentModel, EmailOtpModel, database, now } = deps(overrides);
+  const { UserModel, StudentModel, CourseModel, EmailOtpModel, database, now, assignRoles: assignUserRoles } = deps(overrides);
   const email = String(emailInput ?? "").trim().toLowerCase();
   const otpCode = String(otpInput ?? "").trim();
 
@@ -345,11 +374,13 @@ export async function verifyOtp(emailInput, otpInput, overrides = {}) {
           suffix: payload.suffix,
           college: payload.college,
           course: payload.course,
+          course_id: await findCourseId(CourseModel, payload.college, payload.course, transaction),
           year_level: payload.year_level,
           student_type: payload.student_type || "Regular",
         },
         { transaction },
       );
+      await assignUserRoles(user.id, { accountType: "Student", transaction });
 
       await otpRecord.destroy({ transaction });
       return { result: { message: "Registration successful. You may now log in." } };

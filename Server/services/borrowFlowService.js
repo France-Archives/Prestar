@@ -8,7 +8,6 @@ import {
   BorrowRequest,
   Student,
   User,
-  AcademicTerm,
   StudentVerification,
   Renewal,
   sequelize,
@@ -21,7 +20,8 @@ import {
 } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
-import { processNextInReservationQueue } from "./reservationService.js";
+import { getActiveTerm } from "./academicTermService.js";
+import { closeReadyReservation, processNextInReservationQueue } from "./reservationService.js";
 import { createNotification } from "./notificationService.js";
 
 function formatNoticeDate(date) {
@@ -52,7 +52,7 @@ export class BorrowFlowError extends Error {
  * Runs lazily with no actor user (session app.user_id unset).
  */
 export async function expireStalePickups() {
-  return withActor(null, async (transaction) => {
+  const expired = await withActor(null, async (transaction) => {
     const expiredRequests = await BorrowRequest.findAll({
       where: {
         status: "Approved",
@@ -64,7 +64,7 @@ export async function expireStalePickups() {
       skipLocked: true,
     });
 
-    if (expiredRequests.length === 0) return 0;
+    if (expiredRequests.length === 0) return [];
 
     for (const reqRow of expiredRequests) {
       const loan = await BorrowedBook.findOne({
@@ -85,6 +85,9 @@ export async function expireStalePickups() {
         { status: "Expired" },
         { where: { request_id: reqRow.request_id }, fields: ["status"], transaction },
       );
+      await closeReadyReservation({
+        requestId: reqRow.request_id, userId: reqRow.user_id, bookId: reqRow.book_id, status: "Expired", remarks: "Not picked up in time", transaction,
+      });
 
       if (reqRow.user_id) {
         try {
@@ -108,8 +111,14 @@ export async function expireStalePickups() {
       }
     }
 
-    return expiredRequests.length;
+    return expiredRequests;
   });
+
+  // Released copies go to the next student in the queue, after commit so the copy reads as Available.
+  for (const bookId of new Set(expired.map((row) => String(row.book_id)))) {
+    processNextInReservationQueue(bookId).catch((err) => console.error("[Queue dispatch after expiry]:", err.message));
+  }
+  return expired.length;
 }
 
 /**
@@ -441,6 +450,9 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       },
       { transaction },
     );
+    await closeReadyReservation({
+      requestId: request.request_id, userId, bookId: request.book_id, status: "Cancelled", remarks: "Request cancelled by the student", transaction,
+    });
 
     // Asynchronously dispatch any waiting reservations for this title
     setImmediate(() => {
@@ -523,6 +535,9 @@ export async function reviewBorrowRequest({
           transaction,
         },
       );
+      await closeReadyReservation({
+        requestId: request.request_id, userId: request.user_id, bookId: request.book_id, status: "Cancelled", remarks: "Request rejected by staff", transaction,
+      });
 
       try {
         const book = await Book.findByPk(request.book_id, {
@@ -955,6 +970,9 @@ export async function pickupBook({ borrowId, requestId, issuerId, copyBarcode })
         transaction,
       },
     );
+    await closeReadyReservation({
+      requestId: request.request_id, userId: request.user_id, bookId: request.book_id, status: "Fulfilled", remarks: "Picked up", transaction,
+    });
 
     try {
       const book = await Book.findByPk(request.book_id, {
@@ -1069,7 +1087,7 @@ export async function rejectPickupBook({ borrowId, requestId, staffId, remarks, 
       await copy.update({ status: "Available" }, { transaction });
     }
 
-    const formattedRemarks = reasonCode
+    const formattedRemarks = reasonCode && reasonCode !== cleanRemarks
       ? `[${reasonCode}] ${cleanRemarks}`
       : cleanRemarks;
 
@@ -1087,6 +1105,9 @@ export async function rejectPickupBook({ borrowId, requestId, staffId, remarks, 
         transaction,
       },
     );
+    await closeReadyReservation({
+      requestId: request.request_id, userId: request.user_id, bookId: request.book_id, status: "Cancelled", remarks: "Handover rejected", transaction,
+    });
 
     try {
       const book = await Book.findByPk(request.book_id, {
@@ -1191,10 +1212,7 @@ export async function getPickupCheck(borrowId) {
 
   const eligibility = await checkBorrowEligibility(request.user_id);
 
-  const activeTerm = await AcademicTerm.findOne({
-    where: { status: "Active" },
-    attributes: ["term_id", "term_name"],
-  });
+  const activeTerm = await getActiveTerm({ attributes: ["term_id", "term_name"] });
 
   let verificationSummary = null;
   if (activeTerm) {

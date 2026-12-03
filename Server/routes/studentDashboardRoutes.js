@@ -1,11 +1,11 @@
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
-import requireRole from "../middleware/roleMiddleware.js";
+import { requirePermission } from "../middleware/roleMiddleware.js";
 import { getStudentDashboard } from "../controllers/studentDashboardController.js";
 
 const router = Router();
 
-router.get("/me/dashboard", authMiddleware, requireRole(["Student"]), getStudentDashboard);
-router.get("/student-dashboard", authMiddleware, requireRole(["Student"]), getStudentDashboard);
+router.get("/me/dashboard", authMiddleware, requirePermission("STUDENT_SELF"), getStudentDashboard);
+router.get("/student-dashboard", authMiddleware, requirePermission("STUDENT_SELF"), getStudentDashboard);
 
 export default router;
