@@ -9,7 +9,6 @@ import { statusLabel } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 import { formatDate } from "@/utils/formatDate";
 import * as librarianService from "@/services/librarianService";
-import CorCameraCapture from "@/features/student/components/CorCameraCapture";
 
 interface ReturnConditionFormProps {
   loan: StaffLoan;
@@ -17,25 +16,31 @@ interface ReturnConditionFormProps {
   onDone: (result: ReturnResult) => void;
 }
 
+type DamageType = Extract<FineType, "DAMAGE_MINOR" | "DAMAGE_MAJOR">;
+
 // Returns are never blocked by overdue, fines or suspension. There is no daily overdue fine.
 export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnConditionFormProps) {
   const [condition, setCondition] = useState<CopyCondition>("GOOD");
   const [notes, setNotes] = useState("");
-  const [damageType, setDamageType] = useState<FineType | "">("");
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [damageType, setDamageType] = useState<DamageType | "">("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const damageTypes = FINE_TYPES.filter((type): type is Extract<FineType, "DAMAGE_MINOR" | "DAMAGE_MAJOR"> => type !== "LOST_BOOK");
-  const damageEvidenceUnavailable = condition === "DAMAGED";
-  const canSubmit = !damageEvidenceUnavailable && !busy;
+  const damageTypes = FINE_TYPES.filter((type): type is DamageType => type !== "LOST_BOOK");
+  // shortcut: no damage photo is kept (the server has no evidence storage); add one if the library needs proof.
+  const damaged = condition === "DAMAGED" || condition === "UNUSABLE";
+  const canSubmit = !busy && (!damaged || damageType !== "");
 
   const submit = async () => {
     if (!canSubmit) throw new Error("This return cannot be submitted.");
     setBusy(true);
     setError(null);
     try {
-      const result = await librarianService.returnLoan(loan.id, { condition, notes: notes.trim() || undefined });
+      const result = await librarianService.returnLoan(loan.id, {
+        condition,
+        notes: notes.trim() || undefined,
+        fineType: damaged && damageType ? damageType : undefined,
+      });
       onDone(result);
       onClose();
     } catch (e) {
@@ -75,32 +80,22 @@ export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnCon
           </option>
         ))}
       </SelectField>
-      {condition === "DAMAGED" && (
+      {damaged && (
         <>
-          <SelectField label="Damage type" value={damageType} onChange={(event) => setDamageType(event.target.value as FineType)} required>
+          <SelectField label="Damage type" value={damageType} onChange={(event) => setDamageType(event.target.value as DamageType)} required>
             <option value="">Choose damage type…</option>
             {damageTypes.map((type) => <option key={type} value={type}>{statusLabel(type)}</option>)}
           </SelectField>
-          <CorCameraCapture
-            documentLabel="damage evidence"
-            allowUploadFallback={false}
-            onCapture={setPhoto}
-          />
           {!damageType && <p className="subtle">Choose a damage type before confirming.</p>}
-          {!photo && <p className="subtle">Capture a live camera photo of the damage before confirming.</p>}
-          <Alert kind="info">Damaged returns with a damage record and photo are not available yet because the current service cannot store this evidence. No return will be recorded.</Alert>
         </>
       )}
       <TextareaField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <p className="subtle">
         {condition === "GOOD" || condition === "NEW" || condition === "FAIR"
           ? "A usable copy goes back to the shelf, or is offered to the first eligible student in the reservation queue."
-          : condition === "DAMAGED"
-            ? "A damaged copy goes to maintenance. Record a damage fine afterwards from the Fines page if needed."
-            : "An unusable copy is withdrawn. Record a damage fine afterwards from the Fines page if needed."}
+          : "The copy goes to maintenance and the student gets the damage fine for the type you chose."}
       </p>
       {error && <Alert kind="error">{error}</Alert>}
-      {condition === "DAMAGED" && (!damageType || !photo) && <p className="subtle">A damage type and captured photo are required.</p>}
     </Modal>
       {confirming && (
         <ConfirmDialog

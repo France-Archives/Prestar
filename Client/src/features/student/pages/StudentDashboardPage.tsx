@@ -102,7 +102,7 @@ export default function StudentDashboardPage() {
           eyebrow="Reader activity"
           title="Most Borrowed This Week"
           note="What other students are reading right now."
-          action={<Link to={`${ROUTES.admin.reports}#most-borrowed`} className="link-btn">View all</Link>}
+          action={<Link to={ROUTES.student.books} className="link-btn">View all</Link>}
         >
           {popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />}
         </Section>
