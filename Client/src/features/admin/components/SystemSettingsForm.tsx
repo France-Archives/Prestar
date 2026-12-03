@@ -9,11 +9,12 @@ import { POLICY_SETTINGS } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 import { formatDate } from "@/utils/formatDate";
 
-// Edits one system_settings row. Numeric values are range-checked by the server; the limits shown come from POLICY_SETTINGS.
-// Changes are audited. TEMPORARY MOCK: the mock engine reads these values immediately.
+// Edits one system_settings row. The server range-checks the value, audits the change and applies it at once.
 export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: () => void }) {
   const toast = useToast();
   const meta = POLICY_SETTINGS.find((p) => p.key === setting.key);
+  const min = setting.min ?? meta?.min;
+  const max = setting.max ?? meta?.max;
   const [value, setValue] = useState(String(setting.value));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: ()
           <b style={{ color: "var(--color-forest)" }}>{setting.key}</b>
           <p className="subtle">{setting.description}</p>
         </div>
-        <span className="subtle">Updated {formatDate(setting.updatedAt)}</span>
+        <span className="subtle">{setting.updatedAt ? `Updated ${formatDate(setting.updatedAt)}` : "Default value"}</span>
       </div>
       <div className="row-actions" style={{ alignItems: "center" }}>
         <input
@@ -55,12 +56,14 @@ export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: ()
           style={{ width: 140 }}
           aria-label={setting.key}
           type={setting.valueType === "NUMBER" ? "number" : "text"}
-          min={meta?.min}
-          max={meta?.max}
+          min={min ?? undefined}
+          max={max ?? undefined}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        {meta && <span className="subtle">Allowed: {meta.min} to {meta.max} · default {meta.defaultValue}</span>}
+        {min != null && max != null && (
+          <span className="subtle">Allowed: {min} to {max}{meta ? ` · default ${meta.defaultValue}` : ""}</span>
+        )}
         <Button size="sm" onClick={save} disabled={!dirty || busy}>Save</Button>
       </div>
       {error && <Alert kind="error">{error}</Alert>}

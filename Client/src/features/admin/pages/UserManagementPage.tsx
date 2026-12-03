@@ -7,10 +7,12 @@ import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import * as adminService from "@/services/adminService";
-import type { AccountStatus, AdminUserRow, UserRole } from "@/types";
+import type { AccountStatus, AdminUserListRow, AdminUserRow, UserRole } from "@/types";
+import { can } from "@/utils/permissions";
 import { statusLabel } from "@/utils/constants";
 import AccountStatusDialog from "../components/AccountStatusDialog";
 import UserManagementTable from "../components/UserManagementTable";
+import UserRolesDialog from "../components/UserRolesDialog";
 
 const PAGE_SIZE = 10;
 const ROLES: UserRole[] = ["STUDENT", "LIBRARIAN", "ADMIN"];
@@ -23,6 +25,7 @@ export default function UserManagementPage() {
   const [status, setStatus] = useState<"" | AccountStatus>("");
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<AdminUserRow | null>(null);
+  const [rolesTarget, setRolesTarget] = useState<(AdminUserListRow & { id: string }) | null>(null);
   const list = useAsync(
     () => adminService.listUsers({ search: search || undefined, role: role || undefined, accountStatus: status || undefined, page, pageSize: PAGE_SIZE }),
     [search, role, status, page],
@@ -57,7 +60,12 @@ export default function UserManagementPage() {
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : (
         <div className="card">
-          <UserManagementTable rows={list.data?.data ?? []} currentUserId={user?.id} onChangeStatus={setTarget} />
+          <UserManagementTable
+            rows={list.data?.data ?? []}
+            currentUserId={user?.id}
+            onChangeStatus={setTarget}
+            onEditRoles={can(user, "MANAGE_LIBRARIANS") ? setRolesTarget : undefined}
+          />
           {meta && (
             <Pagination
               page={meta.page}
@@ -70,6 +78,17 @@ export default function UserManagementPage() {
             />
           )}
         </div>
+      )}
+      {rolesTarget && (
+        <UserRolesDialog
+          user={{
+            id: rolesTarget.id,
+            name: "displayName" in rolesTarget ? rolesTarget.displayName : rolesTarget.name,
+            roles: "roles" in rolesTarget ? rolesTarget.roles ?? [] : [],
+          }}
+          onClose={() => setRolesTarget(null)}
+          onDone={() => void list.reload()}
+        />
       )}
       {target && <AccountStatusDialog user={target} onClose={() => setTarget(null)} onDone={() => void list.reload()} />}
     </div>

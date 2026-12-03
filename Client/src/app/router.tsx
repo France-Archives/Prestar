@@ -71,6 +71,7 @@ const P = {
   UserManagement: page(() => import("@/features/admin/pages/UserManagementPage")),
   StudentDetails: page(() => import("@/features/admin/pages/StudentDetailsPage")),
   LibrarianManagement: page(() => import("@/features/admin/pages/LibrarianManagementPage")),
+  Roles: page(() => import("@/features/admin/pages/RolesPage")),
   CirculationOverview: page(() => import("@/features/admin/pages/CirculationOverviewPage")),
   AcademicTerms: page(() => import("@/features/admin/pages/AcademicTermsPage")),
   SystemSettings: page(() => import("@/features/admin/pages/SystemSettingsPage")),
@@ -134,8 +135,8 @@ const staffRoutes: RouteObject[] = [
     { path: "categories", element: <RedirectKeepQuery to="/staff/books?tab=categories" /> },
     { path: "authors", element: <RedirectKeepQuery to="/staff/books?tab=authors" /> },
     { path: "maintenance", element: <RedirectKeepQuery to="/staff/books?tab=maintenance" /> },
-    { path: "shelf-locator", element: <RedirectKeepQuery to="/staff/books?tab=shelves" /> },
   ]),
+  { path: "shelf-locator", element: <RedirectKeepQuery to="/staff/books?tab=shelves" /> },
 ];
 
 const adminRoutes: RouteObject[] = [
@@ -156,6 +157,7 @@ const adminRoutes: RouteObject[] = [
   { path: "audit-logs", element: el(P.AuditLogs) },
   { path: "notifications", element: el(P.NotificationsManagement) },
   gated("MANAGE_LIBRARIANS", [{ path: "librarians", element: el(P.LibrarianManagement) }]),
+  gated("ROLE_MANAGE", [{ path: "roles", element: el(P.Roles) }]),
 ];
 
 export const router = createBrowserRouter([

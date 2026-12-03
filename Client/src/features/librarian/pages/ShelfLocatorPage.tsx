@@ -25,7 +25,7 @@ export function ShelfLocatorPanel() {
 
 export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: boolean } = {}) {
   const { user } = useAuth();
-  const canMove = can(user, "CATALOG_MANAGE");
+  const canMove = can(user, "SHELF_MANAGE");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [shelfLocation, setShelfLocation] = useState("");

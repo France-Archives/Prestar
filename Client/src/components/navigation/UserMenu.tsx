@@ -5,7 +5,6 @@ import { AlertCircle, ArrowUpRight, Barcode, CheckCircle2, GraduationCap, Layers
 import { ROUTES } from "@/app/routeConfig";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import { useAuth } from "@/hooks/useAuth";
-import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 import { acquireScrollLock } from "@/utils/scrollLock";
 import "@/styles/profile.css";
@@ -49,8 +48,8 @@ export default function UserMenu() {
   }
   if (user.librarian) {
     rows.push(["Employee number", user.librarian.employeeNumber ?? "—"]);
-    rows.push(["Extra permissions", user.librarian.permissions.length ? user.librarian.permissions.map(statusLabel).join(", ") : "Circulation only"]);
   }
+  if (user.roles?.length) rows.push(["Roles", user.roles.map((r) => r.name).join(", ")]);
 
   // Portal to <body>: the navbar has backdrop-filter, which would trap a position:fixed child inside the header.
   const drawer = createPortal(
