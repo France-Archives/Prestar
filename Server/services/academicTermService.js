@@ -84,12 +84,21 @@ export function getActiveTerm({ transaction = null, attributes } = {}) {
 /**
  * Finds or creates the calendar AcademicTerm for a date. Test fixtures only:
  * app code uses getActiveTerm, because terms are managed by the admin.
+ * Only one term may be Active: for a date in the current window the Active term is reused
+ * (or the calendar term created Active if none is); other dates get Upcoming/Completed terms.
  */
 export async function getOrCreateTermForDate(dateInput = new Date(), options = {}) {
   const transaction = options.transaction || null;
   const window = calculateTermWindow(dateInput);
+  const today = formatDateOnly(new Date());
+  const isCurrent = window.startDate <= today && today <= window.endDate;
 
-  let term = await AcademicTerm.findOne({
+  if (isCurrent) {
+    const active = await getActiveTerm({ transaction });
+    if (active) return active;
+  }
+
+  const term = await AcademicTerm.findOne({
     where: {
       [Op.or]: [
         { term_name: window.termName },
@@ -101,21 +110,21 @@ export async function getOrCreateTermForDate(dateInput = new Date(), options = {
     },
     transaction,
   });
-
-  if (!term) {
-    term = await AcademicTerm.create(
-      {
-        term_name: window.termName,
-        start_date: window.startDate,
-        end_date: window.endDate,
-        cor_deadline: window.corDeadline,
-        status: "Active",
-      },
-      { transaction },
-    );
+  if (term) {
+    if (isCurrent && term.status !== "Active") await term.update({ status: "Active" }, { transaction });
+    return term;
   }
 
-  return term;
+  return AcademicTerm.create(
+    {
+      term_name: window.termName,
+      start_date: window.startDate,
+      end_date: window.endDate,
+      cor_deadline: window.corDeadline,
+      status: isCurrent ? "Active" : window.endDate < today ? "Completed" : "Upcoming",
+    },
+    { transaction },
+  );
 }
 
 /**

@@ -5,7 +5,6 @@ import fs from "node:fs";
 import path from "node:path";
 import bcrypt from "bcrypt";
 import {
-  AcademicTerm,
   Admin,
   Librarian,
   Notification,
@@ -17,6 +16,7 @@ import {
 import generateToken from "../utils/generateToken.js";
 import { COR_STORAGE_DIR, resolveCorFilePath } from "../utils/fileStorage.js";
 import app from "../app.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
 
 // Helper to make test HTTP requests against Express app
 async function mockRequest(app, { method, url, headers = {}, body = null }) {
@@ -68,15 +68,7 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
 
   await t.test("Setup test fixtures (Admin, Librarian, Student, Active Term)", async () => {
     // Create active term
-    [activeTerm] = await AcademicTerm.findOrCreate({
-      where: { term_name: `AY 2026-2027 · Term ${unique}` },
-      defaults: {
-        start_date: "2026-08-01",
-        end_date: "2026-12-31",
-        cor_deadline: "2026-12-31",
-        status: "Active",
-      },
-    });
+    activeTerm = await getOrCreateTermForDate(new Date());
 
     const passwordHash = await bcrypt.hash("Password123!", 10);
 
