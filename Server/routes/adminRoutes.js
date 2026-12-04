@@ -37,6 +37,12 @@ import {
   getAcademicTermsHandler,
   updateAcademicTermHandler,
 } from "../controllers/academicTermController.js";
+import {
+  createSuspensionHandler,
+  liftSuspensionHandler,
+  listActiveSuspensionsHandler,
+  listUserSuspensionsHandler,
+} from "../controllers/suspensionController.js";
 
 const router = Router();
 
@@ -70,6 +76,12 @@ router.delete("/roles/:id", can("ROLE_MANAGE"), deleteRoleHandler);
 router.patch("/users/:id/status", can("USER_MANAGE"), updateUserStatusHandler);
 router.put("/users/:id/status", can("USER_MANAGE"), updateUserStatusHandler);
 router.get("/students/:studentId", can("USER_MANAGE"), getAdminStudentDetailsHandler);
+
+// Student suspensions (block borrowing, reserving and renewing)
+router.get("/suspensions", can("USER_MANAGE"), listActiveSuspensionsHandler);
+router.post("/suspensions/:id/lift", can("USER_MANAGE"), liftSuspensionHandler);
+router.get("/users/:id/suspensions", can("USER_MANAGE"), listUserSuspensionsHandler);
+router.post("/users/:id/suspensions", can("USER_MANAGE"), createSuspensionHandler);
 
 // COR verification aliases
 router.get("/verifications", can("COR_REVIEW"), getStaffQueue);

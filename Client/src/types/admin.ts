@@ -44,6 +44,21 @@ export interface LiveAdminUserRow {
 
 export type AdminUserListRow = AdminUserRow | LiveAdminUserRow;
 
+/** GET /admin/suspensions, GET|POST /admin/users/:id/suspensions. Blocks borrowing, reserving and renewing while ACTIVE. */
+export interface Suspension {
+  id: UUID;
+  userId: UUID;
+  reason: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string | null; // YYYY-MM-DD, inclusive; null = until lifted
+  status: "ACTIVE" | "LIFTED";
+  suspendedBy: UUID;
+  liftedBy: UUID | null;
+  liftedAt: ISODateTime | null;
+  liftRemarks: string | null;
+  createdAt: ISODateTime;
+}
+
 export interface AdminUserListParams extends PageParams {
   search?: string;
   role?: UserRole;
