@@ -14,6 +14,7 @@ import {
   Notification,
   Reservation,
   ReturnedBook,
+  Student,
   StudentVerification,
   User,
   sequelize,
@@ -47,6 +48,14 @@ describe("Circulation jobs", () => {
       email_verified: true,
     });
     users.push(user);
+    // student_verifications.user_id references students(user_id), as in the real database
+    await Student.create({
+      user_id: user.user_id,
+      student_number: `CJ-${String(stamp).slice(-6)}-${seq}`,
+      college: "CCS",
+      course: "BSCS",
+      year_level: 3,
+    });
     if (cor) {
       await StudentVerification.create({
         user_id: user.user_id,
@@ -129,6 +138,7 @@ describe("Circulation jobs", () => {
     await BorrowRequest.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await Reservation.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await StudentVerification.destroy({ where: { user_id: { [Op.in]: userIds } } });
+    await Student.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await BookCopy.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await Book.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await User.destroy({ where: { user_id: { [Op.in]: userIds } } });
@@ -235,6 +245,23 @@ describe("Circulation jobs", () => {
       const skipNotice = await Notification.findOne({ where: { user_id: noCor.user_id, type: "RESERVATION_SKIPPED" } });
       assert.ok(skipNotice);
       assert.match(skipNotice.message, /verification/i);
+
+      // A second release the same day skips them again but does not notify them again.
+      const secondLoan = await makeLoan(await makeStudent(), day(3), book);
+      await returnBorrowedBook({ borrowId: secondLoan.borrow_id, staffId: staff.user_id });
+      await skippedRes.reload();
+      assert.equal(skippedRes.status, "Waiting");
+      assert.equal((await BookCopy.findByPk(secondLoan.copy_id)).status, "Available");
+      assert.equal(await Notification.count({ where: { user_id: noCor.user_id, type: "RESERVATION_SKIPPED" } }), 1);
+
+      // A notice from an earlier day does not block today's.
+      await Notification.update(
+        { created_at: new Date(Date.now() - 2 * 86400000) },
+        { where: { user_id: noCor.user_id, type: "RESERVATION_SKIPPED" }, silent: true },
+      );
+      const thirdLoan = await makeLoan(await makeStudent(), day(3), book);
+      await returnBorrowedBook({ borrowId: thirdLoan.borrow_id, staffId: staff.user_id });
+      assert.equal(await Notification.count({ where: { user_id: noCor.user_id, type: "RESERVATION_SKIPPED" } }), 2);
     });
   });
 
