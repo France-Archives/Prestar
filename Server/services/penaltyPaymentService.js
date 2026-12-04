@@ -266,7 +266,7 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
     throw new BorrowFlowError(400, "INVALID_STATE", "This penalty has already been paid in full.");
   }
   if (penalty.status === "Waived") {
-    throw new BorrowFlowError(400, "INVALID_STATE", "This penalty was waived and cannot accept payment.");
+    throw new BorrowFlowError(409, "INVALID_STATE", "This penalty was waived and cannot accept payment.");
   }
 
   const penaltyAmount = Number(penalty.amount);
@@ -302,7 +302,7 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
   try {
     await withActor(librarianUserId, async (transaction) => {
       // Re-check under a row lock: a simultaneous payment or waiver may have settled it since the read above
-      const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: transaction.LOCK.UPDATE });
+      const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: true });
       if (locked.status === "Paid" || locked.status === "Waived") {
         throw new BorrowFlowError(409, "CONFLICT", `This penalty was already ${locked.status.toLowerCase()} by another staff action.`);
       }
@@ -342,7 +342,7 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
       }
     });
   } catch (err) {
-    // uq_payments_receipt_no: another payment took this receipt number concurrently
+    // payments_receipt_no_key: another payment took this receipt number concurrently
     if (err?.original?.code === "23505") {
       throw new BorrowFlowError(
         409,
@@ -493,6 +493,12 @@ export async function waivePenalty(penaltyId, payload, staffUserId) {
   const studentUserId = penalty.borrow?.request?.user_id || penalty.borrow?.request?.student?.user_id;
 
   await withActor(staffUserId, async (transaction) => {
+    // Re-check under a row lock: a simultaneous payment or waiver may have settled it since the read above
+    const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: true });
+    if (locked.status === "Paid" || locked.status === "Waived") {
+      throw new BorrowFlowError(409, "INVALID_STATE", "Only an unpaid penalty can be waived.");
+    }
+
     await penalty.update(
       {
         status: "Waived",

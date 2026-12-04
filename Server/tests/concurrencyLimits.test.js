@@ -16,6 +16,7 @@ import {
   Penalty,
   Renewal,
   Reservation,
+  Student,
   StudentVerification,
   User,
   sequelize,
@@ -23,7 +24,7 @@ import {
 import { createBorrowRequest, reviewBorrowRequest } from "../services/borrowRequestService.js";
 import { createReservation } from "../services/reservationService.js";
 import { createRenewal } from "../services/renewalService.js";
-import { recordCashPayment } from "../services/penaltyPaymentService.js";
+import { recordCashPayment, waivePenalty } from "../services/penaltyPaymentService.js";
 import { countHeldItems } from "../services/borrowEligibilityService.js";
 import { getStudentDashboardData } from "../services/studentDashboardService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
@@ -56,6 +57,14 @@ describe("Concurrency and limit counting", () => {
       email_verified: true,
     });
     users.push(user);
+    // student_verifications.user_id references students(user_id)
+    await Student.create({
+      user_id: user.user_id,
+      student_number: `LK-${String(stamp).slice(-6)}-${seq}`,
+      college: "CCS",
+      course: "BSCS",
+      year_level: 3,
+    });
     await StudentVerification.create({
       user_id: user.user_id,
       term_id: activeTerm.term_id,
@@ -180,6 +189,7 @@ describe("Concurrency and limit counting", () => {
     await Reservation.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await BookCopy.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await Book.destroy({ where: { book_id: { [Op.in]: bookIds } } });
+    await Student.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await User.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await author.destroy();
     await category.destroy();
@@ -345,14 +355,35 @@ describe("Concurrency and limit counting", () => {
       assert.equal(await Payment.count({ where: { receipt_no: receiptNo } }), 1);
     });
 
-    it("the database rejects a receipt number that differs only by surrounding spaces", async () => {
+    it("a receipt number that differs only by surrounding spaces is a duplicate (409)", async () => {
       const [p1, p2] = [await makePenalty(), await makePenalty()];
       const receiptNo = `LK-${stamp}-TRIM`;
-      await Payment.create({ penalty_id: p1.penalty_id, amount: 50, payment_method: "Cash", payment_status: "Completed", receipt_no: receiptNo, paid_at: new Date(), received_by: staff.user_id });
-      await assert.rejects(
-        Payment.create({ penalty_id: p2.penalty_id, amount: 50, payment_method: "Cash", payment_status: "Completed", receipt_no: ` ${receiptNo} `, paid_at: new Date(), received_by: staff.user_id }),
-        (err) => err?.original?.code === "23505",
+      await recordCashPayment(p1.penalty_id, { amount: 50, receiptNo }, staff.user_id);
+      await assert.rejects(recordCashPayment(p2.penalty_id, { amount: 50, receiptNo: ` ${receiptNo} ` }, staff.user_id), { status: 409 });
+    });
+
+    for (const order of ["waive first", "payment first"]) {
+      it(`a payment and a waiver racing on one penalty (${order}): exactly one settles it, the other gets 409`, async () => {
+        const penalty = await makePenalty();
+        const pay = () => recordCashPayment(penalty.penalty_id, { amount: 50, receiptNo: `LK-${stamp}-W-${penalty.penalty_id}` }, staff.user_id);
+        const waive = () => waivePenalty(penalty.penalty_id, { reason: "race test" }, staff.user_id);
+        const calls = order === "waive first" ? [waive(), pay()] : [pay(), waive()];
+        const { ok, failed } = outcomes(await Promise.allSettled(calls));
+        assert.equal(ok.length, 1);
+        assert.equal(failed[0].status, 409, failed[0].message);
+        const { status } = await Penalty.findByPk(penalty.penalty_id);
+        const paid = await Payment.count({ where: { penalty_id: penalty.penalty_id } });
+        assert.ok((status === "Paid" && paid === 1) || (status === "Waived" && paid === 0), `${status} with ${paid} payment(s)`);
+      });
+    }
+
+    it("two parallel waivers of one penalty: one succeeds, the other gets 409", async () => {
+      const penalty = await makePenalty();
+      const { ok, failed } = outcomes(
+        await Promise.allSettled([1, 2].map(() => waivePenalty(penalty.penalty_id, { reason: "race test" }, staff.user_id))),
       );
+      assert.equal(ok.length, 1);
+      assert.equal(failed[0].status, 409, failed[0].message);
     });
   });
 });
