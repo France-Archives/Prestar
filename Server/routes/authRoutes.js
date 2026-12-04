@@ -9,6 +9,7 @@ import {
 import authMiddleware from "../middleware/authMiddleware.js";
 import {
   validateLogin,
+  validateProfileUpdate,
   validateResendOtp,
   validateSignup,
   validateVerifyOtp,
@@ -40,8 +41,8 @@ router.post("/signup/verify-otp",  signupOtpVerifyRateLimiter, validateVerifyOtp
 router.post("/signup/resend-otp",  otpRateLimiter,             validateResendOtp, resendSignupOtp);
 router.post("/logout", logout);
 router.get("/me",     authMiddleware, getCurrentUser);
-router.patch("/me",      authMiddleware, updateProfile);
-router.patch("/profile", authMiddleware, updateProfile);
+router.patch("/me",      authMiddleware, validateProfileUpdate, updateProfile);
+router.patch("/profile", authMiddleware, validateProfileUpdate, updateProfile);
 
 // Password reset (unauthenticated)
 router.post("/forgot-password", forgotPasswordLimiter, forgotPasswordHandler);

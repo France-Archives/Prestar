@@ -5,6 +5,20 @@ const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
 const studentNumberPattern = /^[A-Za-z0-9-]+$/;
 const studentTypes = new Set(["Regular", "Transferee", "Returnee", "Other"]);
 
+/** Password rules shared by signup and password reset. Returns the error message, or null when valid. */
+export function passwordPolicyError(password) {
+  if (typeof password !== "string" || password.length < 8) {
+    return "Password must be at least 8 characters long.";
+  }
+  if (Buffer.byteLength(password, "utf8") > 72) {
+    return "Password must not exceed 72 bytes.";
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return "Password must contain at least one letter and one number.";
+  }
+  return null;
+}
+
 function validName(value) {
   return typeof value === "string"
     && value.trim().length > 0
@@ -109,15 +123,9 @@ export function validateSignup(req, res, next) {
     return res.status(400).json({ error: "Email must be 255 characters or fewer." });
   }
 
-  // Password
-  if (typeof body.password !== "string" || body.password.length < 8) {
-    return res.status(400).json({ error: "Password must be at least 8 characters long." });
-  }
-  if (Buffer.byteLength(body.password, "utf8") > 72) {
-    return res.status(400).json({ error: "Password must not exceed 72 bytes." });
-  }
-  if (!/[A-Za-z]/.test(body.password) || !/\d/.test(body.password)) {
-    return res.status(400).json({ error: "Password must contain at least one letter and one number." });
+  const passwordError = passwordPolicyError(body.password);
+  if (passwordError) {
+    return res.status(400).json({ error: passwordError });
   }
 
   if (body.termsAccepted !== true || body.privacyPolicyAccepted !== true) {
@@ -166,6 +174,66 @@ export function validateSignup(req, res, next) {
   }
   body.college = body.college.trim();
 
+  return next();
+}
+
+// PATCH /auth/me: body key -> users/students column. Anything else is refused.
+const PROFILE_FIELDS = {
+  firstName: "first_name", first_name: "first_name",
+  lastName: "last_name", last_name: "last_name",
+  middleName: "middle_name", middle_name: "middle_name",
+  suffix: "suffix",
+  college: "college",
+  program: "course", course: "course",
+  yearLevel: "year_level", year_level: "year_level",
+};
+const PROFILE_LABELS = {
+  first_name: "First name", last_name: "Last name", middle_name: "Middle name", suffix: "Suffix",
+  college: "College", course: "Course", year_level: "Year level",
+};
+
+/** Validates PATCH /auth/me and puts the normalised changes, keyed by column, on req.profile. */
+export function validateProfileUpdate(req, res, next) {
+  const body = req.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).json({ error: "A JSON request body is required." });
+  }
+
+  const profile = {};
+  for (const [key, value] of Object.entries(body)) {
+    const column = PROFILE_FIELDS[key];
+    if (!column) return res.status(400).json({ error: `"${key}" cannot be changed here.` });
+    const label = PROFILE_LABELS[column];
+
+    if (column === "middle_name" || column === "suffix") {
+      if (value === null || value === "") {
+        profile[column] = null;
+        continue;
+      }
+      if (!validName(value)) {
+        return res.status(400).json({ error: `${label} may contain letters, spaces, apostrophes, periods, and dashes only (up to 100 characters).` });
+      }
+      profile[column] = value.trim();
+    } else if (column === "first_name" || column === "last_name") {
+      if (!validName(value)) {
+        return res.status(400).json({ error: `${label} is required and may contain letters, spaces, apostrophes, periods, and dashes only (up to 100 characters).` });
+      }
+      profile[column] = value.trim();
+    } else if (column === "college" || column === "course") {
+      if (typeof value !== "string" || !value.trim() || value.trim().length > 150) {
+        return res.status(400).json({ error: `${label} is required and must be 150 characters or fewer.` });
+      }
+      profile[column] = value.trim();
+    } else {
+      const year = Number(value);
+      if (value === null || value === "" || typeof value === "boolean" || !Number.isInteger(year) || year < 1 || year > 10) {
+        return res.status(400).json({ error: "Year level must be an integer from 1 to 10." });
+      }
+      profile[column] = year;
+    }
+  }
+
+  req.profile = profile;
   return next();
 }
 

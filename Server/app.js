@@ -34,7 +34,10 @@ import {
 } from "./controllers/interestController.js";
 
 const app = express();
-app.set("trust proxy", 1);
+// Number of reverse proxies in front of the app, so req.ip (and the rate limiters) see the real client.
+// Set TRUST_PROXY=0 when the API is exposed directly; otherwise clients could spoof X-Forwarded-For.
+const trustProxy = process.env.TRUST_PROXY ?? "1";
+app.set("trust proxy", /^(\d+|true|false)$/.test(trustProxy) ? JSON.parse(trustProxy) : trustProxy);
 const allowedOrigins = new Set(
 	(process.env.FRONTEND_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
 		.split(",")

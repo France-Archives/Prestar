@@ -1,5 +1,4 @@
 import type {
-  AcceptInvitationRequest,
   AccountStatus,
   ForgotPasswordRequest,
   Interest,
@@ -188,11 +187,6 @@ export async function resetPassword(req: ResetPasswordRequest): Promise<void> {
   }
 }
 
-/** P2 POST /auth/accept-invitation — BLOCKED: invitation flow not fully implemented in backend. */
-export async function acceptInvitation(_req: AcceptInvitationRequest): Promise<void> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Librarian invitation acceptance is not yet available.", 501);
-}
-
 // ---------- student profile and interests ----------
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -247,12 +241,11 @@ export async function getMyProfile(): Promise<StudentProfileDetail> {
 
 /** S2 PATCH /me/profile. Email is not editable (TC-03). */
 export async function updateMyProfile(req: UpdateProfileRequest): Promise<StudentProfileDetail> {
-  if (req.middleName !== undefined || req.suffix !== undefined) {
-    fail("UNSUPPORTED_OPERATION", "Updating middle name and suffix is not supported by the server.", 501);
-  }
   const updated = await apiPatch<BackendSessionUser>("/auth/me", {
     ...(req.firstName === undefined ? {} : { firstName: req.firstName }),
+    ...(req.middleName === undefined ? {} : { middleName: req.middleName }),
     ...(req.lastName === undefined ? {} : { lastName: req.lastName }),
+    ...(req.suffix === undefined ? {} : { suffix: req.suffix }),
     ...(req.college === undefined ? {} : { college: req.college }),
     ...(req.program === undefined ? {} : { program: req.program }),
     ...(req.yearLevel === undefined ? {} : { yearLevel: req.yearLevel }),

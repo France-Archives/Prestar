@@ -29,7 +29,9 @@ export default async function authMiddleware(req, res, next) {
 
   try {
     const user = await User.findByPk(payload.id);
-    if (!user || user.status?.toLowerCase() !== "active") {
+    // Tokens issued before token_version existed carry no claim and count as version 0.
+    const tokenVersion = payload.tv ?? 0;
+    if (!user || user.status?.toLowerCase() !== "active" || tokenVersion !== (user.token_version ?? 0)) {
       return res.status(401).json({ error: "Invalid or expired session." });
     }
 

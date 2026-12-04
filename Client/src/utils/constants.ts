@@ -90,7 +90,6 @@ export const ROUTES = {
     verificationPending: "/verification-pending",
     forgotPassword: "/forgot-password",
     resetPassword: "/reset-password",
-    acceptInvitation: "/accept-invitation", // P2
     contact: "/contact",
     terms: "/terms",
     privacy: "/privacy",

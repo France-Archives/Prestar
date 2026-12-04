@@ -6,7 +6,7 @@ import { describeError } from "@/utils/errors";
 import { validateNewPassword, type FieldErrors } from "../authSchemas";
 import PasswordStrength from "./PasswordStrength";
 
-// Shared by Reset password (A7) and Accept invitation (P2).
+// Used by Reset password (A7).
 export default function SetPasswordForm({ submitLabel, onSubmit }: { submitLabel: string; onSubmit: (password: string) => Promise<void> }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

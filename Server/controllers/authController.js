@@ -1,6 +1,7 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Librarian, Student, User } from "../models/index.js";
+import { Course, Librarian, Student, StudentVerification, User, sequelize } from "../models/index.js";
+import { findCourseId } from "../services/signupService.js";
 import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
 import { getDashboardRoute } from "../utils/roleRoutes.js";
@@ -15,20 +16,40 @@ const cookieOptions = {
   path: "/",
 };
 
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_MINUTES = 15;
+// Compared against when the email is unknown so the response takes as long as a real check.
+const DUMMY_HASH = bcrypt.hashSync("prestar-login-timing-placeholder", 12);
+
+async function recordFailedLogin(userId) {
+  await sequelize.query(
+    `UPDATE users
+     SET failed_login_count = CASE WHEN failed_login_count + 1 >= $2 THEN 0 ELSE failed_login_count + 1 END,
+         locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN NOW() + make_interval(mins => $3) ELSE locked_until END
+     WHERE user_id = $1`,
+    { bind: [userId, MAX_FAILED_LOGINS, LOCKOUT_MINUTES] },
+  );
+}
+
 export async function login(req, res) {
   try {
     const user = await User.unscoped().findOne({
       where: { email: req.body.email },
-      attributes: ["user_id", "email", "password_hash", "role", "status", "first_name", "last_name"],
+      attributes: ["user_id", "email", "password_hash", "role", "status", "first_name", "last_name",
+        "token_version", "failed_login_count", "locked_until"],
     });
 
-    if (!user || user.status?.toLowerCase() !== "active") {
+    const passwordMatches = await bcrypt.compare(req.body.password, user?.password_hash ?? DUMMY_HASH);
+    const locked = user?.locked_until && new Date(user.locked_until) > new Date();
+
+    // Same answer for unknown, inactive, locked and wrong-password so none of them can be told apart.
+    if (!user || user.status?.toLowerCase() !== "active" || locked || !passwordMatches) {
+      if (user && !locked && !passwordMatches) await recordFailedLogin(user.user_id);
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    const passwordMatches = await bcrypt.compare(req.body.password, user.password_hash);
-    if (!passwordMatches) {
-      return res.status(401).json({ error: "Invalid email or password." });
+    if (user.failed_login_count > 0 || user.locked_until) {
+      await user.update({ failed_login_count: 0, locked_until: null });
     }
 
     const token = generateToken(user);
@@ -118,33 +139,37 @@ export async function getCurrentUser(req, res) {
 export async function updateProfile(req, res) {
   try {
     const userId = req.user.id;
-    const body = req.body || {};
+    const { first_name, last_name, ...studentFields } = req.profile;
 
     const user = await User.findByPk(userId);
     if (!user) return res.status(404).json({ error: "User not found." });
 
-    const userUpdates = {};
-    const newFirst = body.firstName ?? body.first_name;
-    const newLast = body.lastName ?? body.last_name;
-    if (newFirst && typeof newFirst === "string") userUpdates.first_name = newFirst.trim();
-    if (newLast && typeof newLast === "string") userUpdates.last_name = newLast.trim();
-    if (Object.keys(userUpdates).length > 0) {
-      await user.update(userUpdates);
+    const student = user.role === "Student" ? await Student.findByPk(userId) : null;
+    if (student && Object.keys(studentFields).length > 0) {
+      const changesEnrolment = ["college", "course"].some(
+        (field) => field in studentFields && studentFields[field] !== student[field],
+      );
+      // College and course are what the librarian checked against the COR; after approval they are fixed.
+      if (changesEnrolment && await StudentVerification.count({ where: { user_id: userId, status: "Approved" } })) {
+        return res.status(409).json({
+          error: "College and course cannot be changed after your COR has been approved. Ask the library staff for help.",
+        });
+      }
+      if (changesEnrolment) {
+        studentFields.course_id = await findCourseId(
+          Course,
+          studentFields.college ?? student.college,
+          studentFields.course ?? student.course,
+        );
+      }
+      await student.update(studentFields);
     }
 
-    if (user.role === "Student") {
-      const student = await Student.findByPk(userId);
-      if (student) {
-        const studentUpdates = {};
-        const newCourse = body.program ?? body.course;
-        const newYear = body.yearLevel ?? body.year_level;
-        if (newCourse !== undefined) studentUpdates.course = newCourse ? String(newCourse).trim() : null;
-        if (newYear !== undefined) studentUpdates.year_level = newYear ? Number(newYear) : null;
-        if (body.college !== undefined) studentUpdates.college = body.college ? String(body.college).trim() : null;
-        if (Object.keys(studentUpdates).length > 0) {
-          await student.update(studentUpdates);
-        }
-      }
+    const userUpdates = {};
+    if (first_name !== undefined) userUpdates.first_name = first_name;
+    if (last_name !== undefined) userUpdates.last_name = last_name;
+    if (Object.keys(userUpdates).length > 0) {
+      await user.update(userUpdates);
     }
 
     return getCurrentUser(req, res);
