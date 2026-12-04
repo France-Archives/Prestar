@@ -28,10 +28,10 @@ import {
 
 const isDryRun = process.argv.includes("--dry-run");
 
-// Only ever run against a test database: npm test uses <DB_NAME>_test (see scripts/createTestDb.js).
+// Only ever run against a test database: npm test and npm run test:db use TEST_DB_NAME (default prestar_test).
 const dbName = sequelize.getDatabaseName();
-if (process.env.NODE_ENV !== "test" && !dbName?.endsWith("_test")) {
-  console.error(`Refusing to clean "${dbName}": set NODE_ENV=test or point DB_NAME at a database ending in _test.`);
+if (!dbName?.endsWith("_test")) {
+  console.error(`Refusing to clean "${dbName}": DB_NAME must point at a database ending in _test.`);
   process.exit(1);
 }
 

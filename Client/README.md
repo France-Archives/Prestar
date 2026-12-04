@@ -1,40 +1,38 @@
-# PRESTAR Frontend
+# PRESTAR client
 
-React + TypeScript + Vite frontend client for the PRESTAR university library management system. The client connects directly to the live Express/PostgreSQL API via `apiClient` (`withCredentials: true`).
+React, TypeScript and Vite front end for PRESTAR. It talks to the API in `../Server` with the session cookie (`withCredentials: true`).
 
-## Prerequisites
+## Requirements
 
-- Node.js (v18+)
-- Running PRESTAR backend server (defaulting to port 5000)
+- Node.js 20.19 or newer
+- The PRESTAR server running (default port 3000)
 
-## Environment Configuration
+## Run
 
-Create a `.env` file in `Client/` (or copy from `.env.example`):
-
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
+```bash
+npm install
+npm run dev
 ```
 
-## Getting Started
+The app runs at `http://localhost:5173`. By default it calls `/api`, and the Vite dev server forwards `/api` to `http://localhost:3000`. To call another API, put `VITE_API_BASE_URL` in `.env.local` (see `.env.example`). Only `VITE_` values reach the browser, so never put secrets there.
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
+## Checks
 
-2. Start the development server:
-   ```bash
-   npm run dev
-   ```
-   The client will run locally at `http://localhost:5173`.
+```bash
+npx tsc -b        # type check
+npm run lint      # oxlint
+npx vitest run    # tests
+npm run build     # production build in dist/
+```
 
-3. Run tests and type checks:
-   ```bash
-   npx vitest run
-   npx tsc --noEmit
-   npm run build
-   ```
+## Structure
+
+- `src/app/`: router, route guards and navigation. Each page and each area layout (public, student, staff, admin) is lazy-loaded, so every area ships in its own chunk.
+- `src/features/<area>/pages/`: pages for the public site, auth, student, librarian and admin areas.
+- `src/components/`, `src/layouts/`, `src/context/`, `src/services/`: shared UI, layouts, app state and API calls.
+
+What a user can see follows the permissions returned by `GET /api/auth/me`. The client only hides what a user cannot use; the server checks every request again.
 
 ## Accounts
 
-No pre-seeded demo accounts are shipped in setup documentation. New student accounts can be registered through the signup flow (`/signup`) with email verification. Administrative and librarian accounts are managed by system administrators.
+Students sign up at `/signup` and confirm their email with a code. Librarian and administrator accounts are created by an administrator (or with `npm run create-admin` in `../Server`).

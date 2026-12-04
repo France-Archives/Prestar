@@ -26,6 +26,7 @@ import {
   cancelBorrowRequestAsStaff,
   createBorrowRequest,
   expireStalePickups,
+  pickupBook,
 } from "../services/borrowRequestService.js";
 import { getBookDetails, listBooks } from "../services/bookService.js";
 import { createRenewal } from "../services/renewalService.js";
@@ -365,6 +366,17 @@ describe("Borrow Flow Test Suite", () => {
       assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Cancelled");
       assert.equal((await BookCopy.findByPk(request.assignedCopyId)).status, "Available");
       assert.ok(await Notification.findOne({ where: { user_id: student.user_id, type: "BORROW_REQUEST_EXPIRED" } }));
+    });
+
+    it("a pickup after the deadline is refused and the expiry is kept", async () => {
+      const student = await makeStudent();
+      const request = await createBorrowRequest(student.user_id, (await makeBook()).book_id);
+      await BorrowRequest.update({ pickup_deadline: new Date(Date.now() - 1000) }, { where: { request_id: request.requestId } });
+
+      await rejectsWith(pickupBook({ requestId: request.requestId, issuerId: staff.user_id }), 409, "PICKUP_EXPIRED");
+      assert.equal((await BorrowRequest.findByPk(request.requestId)).status, "Expired");
+      assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Cancelled");
+      assert.equal((await BookCopy.findByPk(request.assignedCopyId)).status, "Available");
     });
   });
 

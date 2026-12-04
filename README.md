@@ -1,53 +1,74 @@
 # PRESTAR
 
-Library-management system for university libraries, featuring a modern frontend interface and PostgreSQL backend services.
+Library system for a university library. Students borrow, reserve and renew books; librarians run the desk, the catalog and the shelves; administrators manage accounts, roles, terms, settings and reports.
 
-## Local Development
+- `Server/`: Express 5, Sequelize and PostgreSQL (ES modules, tests with `node --test`). Endpoint list: [`Server/API_REFERENCE.md`](Server/API_REFERENCE.md).
+- `Client/`: React, TypeScript and Vite (tests with Vitest, lint with oxlint). See [`Client/README.md`](Client/README.md).
 
-### 1. Server (Backend)
+## What it does
 
-Run the backend from `Server/`:
+- **Signup.** Students sign up with a `@wmsu.edu.ph` email and confirm a 6-digit code sent by email. Staff accounts are created by an administrator.
+- **COR verification.** To borrow, a student uploads a photo of their certificate of registration (COR) for the Active academic term, and staff approve or reject it.
+- **Borrowing.** A request that passes every check is approved at once and a copy is held for pickup. Staff hand the book over at the desk and receive it back. Unclaimed pickups expire and the copy goes to the next student waiting.
+- **Reservations.** When no copy is free, students join a first-come queue for the title.
+- **Renewals, fines and lost books.** Students renew within the renewal limit. Staff record cash payments; waiving needs a separate permission. A lost book costs its price, or a default amount.
+- **Suspensions.** Administrators can suspend a student, with or without an end date. A suspended student cannot borrow, reserve or renew.
+- **Catalog.** Staff with catalog rights add and edit books, add copies, withdraw copies, archive books and manage categories and authors.
+- **Roles and permissions.** Access is controlled by 14 permissions grouped into roles stored in the database. Defaults: Student, Librarian – Circulation, Librarian – Everything, Administrator. Administrators can create their own roles. Details in the [API reference](Server/API_REFERENCE.md#access-control).
+- **Settings.** Administrators change the borrowing limits (active commitments, same-title limit, pickup and reservation hold days, overdue grace days, renewal limit, lost-book fine) without a restart.
+- **Housekeeping.** The server runs a job at start-up and every 15 minutes that expires unclaimed pickups, expires out-of-date CORs, sends due-soon and overdue notices and ends finished suspensions.
+
+## Requirements
+
+- Node.js 20.19 or newer (Vite 7 needs it)
+- PostgreSQL 14 or newer
+
+## Server setup
 
 ```bash
 cd Server
+cp .env.example .env   # then fill it in
 npm install
-npm run dev
+npm run dev            # or: npm start
 ```
 
-The Express API server starts by default on port `5000` (or the port specified in `Server/.env`).
+The API listens on `PORT` (default 3000).
 
-#### Server Environment Setup
-Add required environment variables to `Server/.env` (see `Server/.env.example` for full reference):
-```env
-PORT=5000
-DATABASE_URL=postgres://user:password@localhost:5432/prestar
-JWT_SECRET=your_32_plus_character_jwt_secret_here
-JWT_EXPIRES_IN=6h
-FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+### Environment variables (`Server/.env`)
 
-# Gmail API (OAuth2)
-GMAIL_CLIENT_ID=your_client_id.apps.googleusercontent.com
-GMAIL_CLIENT_SECRET=your_client_secret
-GMAIL_REFRESH_TOKEN=your_refresh_token
-GMAIL_USER=your_verified_gmail@gmail.com
+| Variable | Required | Meaning |
+|---|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Yes (port defaults to 5432) | PostgreSQL connection |
+| `DB_SSL` | No | `true` for a hosted database that needs SSL |
+| `JWT_SECRET` | Yes | Random string of at least 32 characters |
+| `OTP_SECRET` | Yes | Random string of at least 32 characters, used to hash email codes |
+| `OTP_DAILY_CAP` | No | Most verification emails sent per day (default 400) |
+| `NODE_ENV` | No | `production` makes the session cookie `Secure` and requires real email delivery. Outside production, a failed email send is logged instead of failing the request. `npm test` sets `test`. |
+| `PORT` | No | API port (default 3000) |
+| `FRONTEND_ORIGINS` | No | Comma-separated origins allowed by CORS (default `http://localhost:5173,http://127.0.0.1:5173`) |
+| `TRUST_PROXY` | No | Number of reverse proxies in front of the API (default `1`), or an Express "trust proxy" value. Set `0` when clients reach the API directly, so they cannot fake their IP with `X-Forwarded-For` and dodge the rate limits. |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | For book covers | Supabase Storage for cover images (bucket defaults to `book-covers`) |
+| `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
 
-# OTP Security
-OTP_SECRET=random_32_or_64_character_hex_secret
-OTP_DAILY_CAP=400
-```
+### Database migrations
 
-#### Running Backend Tests
-Run the test suite using Node's built-in test runner:
+The SQL files in `Server/migrations/` are applied by hand, in file-name order, for example with `psql -d prestar -f migrations/<file>.sql`. Back up the database first.
+
+- **Fresh database:** apply `20261001_base_schema.sql` (the full production schema) and then every later file in order, **except** `20261007_add_signup_proof_bytea.sql` and `20261008_fix_users_student_id_default.sql`. Those two change tables that the base schema no longer has.
+- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql` and `20261212_copy_withdrawn_status.sql`.
+
+### First administrator
+
 ```bash
 cd Server
-node --test tests/otpVerification.test.js
+npm run create-admin -- <email> <password> <firstName> <lastName> <employeeNumber>
+npm run create-librarian -- <email> <password> <firstName> <lastName> <employeeNumber>
 ```
 
----
+All arguments are optional, but without them the script uses `admin@prestar.edu` and the password `admin123`, so always pass your own. Running it again for an existing email updates that account.
 
-### 2. Client (Frontend)
-
-Run the client from `Client/`:
+## Client setup
 
 ```bash
 cd Client
@@ -55,61 +76,31 @@ npm install
 npm run dev
 ```
 
-The Client connects directly to the live backend API using `apiClient` (`withCredentials: true`).
+The client runs at `http://localhost:5173`. By default it calls `/api`, and the Vite dev server forwards `/api` to `http://localhost:3000`. To call another API, set `VITE_API_BASE_URL` in `Client/.env.local`.
 
-#### Client Environment Setup
-Configure the environment in `Client/.env`:
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
+## Tests
+
+### Server
+
+The server tests use a separate PostgreSQL database. They never run against your real data: the test runner refuses any database whose name does not end in `_test`, and so does `npm run test:db`.
+
+```bash
+cd Server
+npm run test:db   # drops and recreates the test database, then applies the migrations
+npm test          # runs every test in tests/
 ```
 
-#### Client Verification & Build
+- The test database is `TEST_DB_NAME` if set (it must end in `_test`), otherwise `prestar_test`, for both `npm run test:db` and `npm test`. It uses the same `DB_HOST`, `DB_USER` and `DB_PASSWORD` as the app.
+- `npm run test:db` builds the database the way a fresh install does: the base schema plus every later migration, without `20261007` and `20261008`. Run it again after adding a migration.
+- `npm test` sets `NODE_ENV=test` and clears `GMAIL_REFRESH_TOKEN`, so no email is sent.
+- `npm run clean:test-data` (or `clean:test-data:dry` to preview) removes leftover test rows; it refuses to run unless `DB_NAME` ends in `_test`.
+
+### Client
+
 ```bash
 cd Client
+npx tsc -b
+npm run lint
 npx vitest run
-npx tsc --noEmit
 npm run build
 ```
-
----
-
-## Accounts
-
-No pre-seeded demo accounts exist in setup documentation. User accounts are created and authenticated through the live API:
-- Students register via `/signup` and verify their email via OTP.
-- Librarians and administrators are provisioned and managed by existing system administrators through the admin interface.
-
----
-
-## Backend Services & Features
-
-### Signup Proof Upload API
-Create an account with `POST /api/auth/signup` using JSON signup fields. If the submitted details require manual verification, the API returns `202` with `proof_required: true`, a `reference_no`, a short-lived `proof_upload_token` (valid for 30 minutes), and a `proof_upload_url`. The frontend retains the token securely for the upload.
-
-Upload the enrollment photo to the returned URL with `multipart/form-data`: use `proof` as the file field and send `Authorization: Bearer <proof_upload_token>`. JPEG, PNG, and WebP images are accepted up to 5 MB. The token is bound to that signup and can attach only one proof image.
-
-Proof bytes are stored in PostgreSQL in the `signups.proof_image` `BYTEA` column, with the validated media type in `signups.proof_mime_type`.
-
-### Email OTP Verification System
-A standalone email verification system using PostgreSQL and Gmail API OAuth2.
-
-#### Endpoints
-1. `POST /api/otp/request`
-   - **Body**: `{ "email": "user@example.com" }`
-   - **Response**: `{ "message": "If the email is valid, a code has been sent." }` (Generic 200 to prevent user enumeration)
-   - **Protections**:
-     - Per-IP rate limiting: 20 requests per 15 minutes
-     - Per-email cooldown: 60 seconds enforced atomically
-     - Per-email cap: 5 requests per hour
-     - Global daily send cap (configurable via `OTP_DAILY_CAP`, default 400)
-     - OTP is never logged or exposed in responses
-
-2. `POST /api/otp/verify`
-   - **Body**: `{ "email": "user@example.com", "code": "123456" }`
-   - **Response**: `{ "message": "Email verified successfully.", "verified": true }`
-   - **Protections**:
-     - Strict 6-digit regex format validation before database lookup
-     - Constant-time HMAC-SHA256 comparison (`crypto.timingSafeEqual`)
-     - Atomic attempt increment with lockout after 5 failed attempts (deletes row)
-     - Single-use deletion on verification success
-     - Updates `users.email_verified = true`
