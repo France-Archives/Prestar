@@ -284,7 +284,7 @@ There is at most one Active term. A student needs an approved COR (certificate o
 1. Reload saved settings (picks up changes made by other server processes).
 2. Expire approved requests whose pickup deadline has passed (including copies offered from the reservation queue), free their copies and offer them to the next student in the queue.
 3. Expire approved CORs whose validity date has passed.
-4. Send due-soon and overdue notices (each at most once per loan).
+4. Send due-soon notices (at most once per loan per due date, so a renewed loan gets one for its new date) and overdue notices (at most once per loan).
 5. Mark suspensions whose end date has passed as Expired and notify the student.
 
 Several of these also run on demand: for example, borrow and pickup calls expire stale pickups first. The server also clears expired email codes on its own timer.
