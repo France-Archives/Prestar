@@ -12,6 +12,8 @@ import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
 import type { ShelfCopy } from "@/services/booksService";
 import { can } from "@/utils/permissions";
+import type { BookCopy } from "@/types";
+import CopyForm from "./CopyForm";
 
 interface Props {
   bookId: string;
@@ -21,6 +23,8 @@ interface Props {
 export default function BookCopiesPanel({ bookId }: Props) {
   const { user } = useAuth();
   const canMove = can(user, "SHELF_MANAGE");
+  const canManage = can(user, "CATALOG_MANAGE");
+  const [copyForm, setCopyForm] = useState<{ copy?: BookCopy } | null>(null);
   const copies = useAsync(() => booksService.getBookCopies(bookId), [bookId]);
   const overview = useAsync(() => booksService.listShelfOverview(), []);
   const [shelfByCopy, setShelfByCopy] = useState<Record<string, string>>({});
@@ -88,6 +92,11 @@ export default function BookCopiesPanel({ bookId }: Props) {
     { key: "status", header: "Status", render: (copy) => <StatusBadge status={copy.status} /> },
     { key: "conditionStatus", header: "Condition", render: (copy) => <StatusBadge status={copy.conditionStatus} /> },
     { key: "loan", header: "Active loan", render: (copy) => copy.activeLoan ? `${copy.activeLoan.borrowerName ?? "Borrowed"}${copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : ""}` : "—" },
+    ...(canManage ? [{
+      key: "edit",
+      header: "",
+      render: (copy: ShelfCopy) => <Button variant="ghost" size="sm" onClick={() => setCopyForm({ copy: booksService.mapBookCopy(copy) })}>Edit</Button>,
+    }] : []),
     ...(canMove ? [{
       key: "actions",
       header: "Change shelf",
@@ -108,6 +117,7 @@ export default function BookCopiesPanel({ bookId }: Props) {
     <section className="book-copies-panel" aria-label={`Copies of ${copies.data?.bookTitle ?? "book"}`}>
       <div className="toolbar">
         <span>{copies.data?.availableCopies ?? 0} available of {copies.data?.totalCopies ?? rows.length} copies</span>
+        {canManage && <Button onClick={() => setCopyForm({})}>Add copies</Button>}
         {canMove && selected.length > 0 && <Button onClick={() => { setBulkShelf(""); setBulkMode("selected"); }}>Move selected ({selected.length})</Button>}
         {canMove && rows.length > 0 && <Button variant="ghost" onClick={() => { setBulkShelf(""); setBulkMode("book"); }}>Move all copies of this book</Button>}
       </div>
@@ -115,6 +125,9 @@ export default function BookCopiesPanel({ bookId }: Props) {
       {!canMove && <Alert kind="info">Copy locations are read-only for your account.</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       <DataTable columns={columns} rows={rows} rowKey={(copy) => copy.id} empty="This title has no copies yet." />
+      {copyForm && (copyForm.copy
+        ? <CopyForm copy={copyForm.copy} bookTitle={copies.data?.bookTitle} onClose={() => setCopyForm(null)} onDone={() => void refresh()} />
+        : <CopyForm bookId={bookId} bookTitle={copies.data?.bookTitle} onClose={() => setCopyForm(null)} onDone={() => void refresh()} />)}
       {bulkMode && <ConfirmDialog
         title={bulkMode === "book" ? "Move all copies of this book?" : `Move ${selected.length} copies?`}
         message="Shelf location is the only copy detail that can be changed here."

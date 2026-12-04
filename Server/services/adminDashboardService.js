@@ -141,7 +141,7 @@ export async function getAdminDashboardData(userId) {
   ]);
 
   // Build copiesByStatus map
-  const COPY_STATUSES = ["Available", "Borrowed", "Reserved", "Maintenance", "Lost"]; // = chk_copy_status
+  const COPY_STATUSES = ["Available", "Borrowed", "Reserved", "Maintenance", "Lost", "Withdrawn"]; // = chk_copy_status
   const copiesByStatus = {};
   for (const s of COPY_STATUSES) {
     copiesByStatus[s.toUpperCase().replace(/\s+/g, "_")] = 0;
