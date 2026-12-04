@@ -12,7 +12,7 @@
     "clean:test-data": "node scripts/cleanTestData.js",
     "clean:test-data:dry": "node scripts/cleanTestData.js --dry-run",
     "test:db": "node scripts/createTestDb.js",
-    "test": "NODE_ENV=test DB_NAME=${TEST_DB_NAME:-prestar_test} node --import ./tests/setup/defaultRoles.js --test-concurrency=1 --test tests/*.test.js"
+    "test": "NODE_ENV=test GMAIL_REFRESH_TOKEN= DB_NAME=${TEST_DB_NAME:-prestar_test} node --import ./tests/setup/defaultRoles.js --test-concurrency=1 --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",
