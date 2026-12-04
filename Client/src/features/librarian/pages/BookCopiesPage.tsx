@@ -20,7 +20,7 @@ export default function BookCopiesPage() {
       <PageHero
         eyebrow="Catalog"
         title={`Copies of ${book.data.title}`}
-        description="Review each physical copy and update its shelf location."
+        description="Add copies, change their status and condition, and update shelf locations."
         leading={<BackButton fallback={ROUTES.staff.books} />}
         compact
       />

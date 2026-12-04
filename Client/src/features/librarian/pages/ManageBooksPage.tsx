@@ -27,10 +27,16 @@ export function ManageBooksPanel() {
   return <ManageBooksPage hideHero />;
 }
 
-export default function ManageBooksPage({ hideHero = false }: { hideHero?: boolean } = {}) {
+/** Catalog staff list of archived titles, each with a Restore action. */
+export function ArchivedBooksPanel() {
+  return <ManageBooksPage hideHero archived />;
+}
+
+export default function ManageBooksPage({ hideHero = false, archived = false }: { hideHero?: boolean; archived?: boolean } = {}) {
   const toast = useToast();
   const { user } = useAuth();
   const canManage = can(user, "CATALOG_MANAGE");
+  const canAdd = canManage && !archived;
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -46,13 +52,13 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
   }, [search]);
 
   const books = useAsync(
-    () => booksService.listBooksForStaff({
+    () => (archived ? booksService.listArchivedBooks : booksService.listBooksForStaff)({
       search: debouncedSearch || undefined,
       categoryId: categoryId || undefined,
       page,
       pageSize: PAGE_SIZE,
     }),
-    [debouncedSearch, categoryId, page],
+    [debouncedSearch, categoryId, page, archived],
   );
   const categories = useAsync(() => booksService.listCategories(), []);
   const authors = useAsync(() => booksService.listAuthors(), []);
@@ -60,6 +66,7 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
   const loadedBooks = books.data?.data ?? [];
   const localArchived = recentlyArchived.filter((book) => {
+    if (archived) return false;
     if (loadedBooks.some((loaded) => loaded.id === book.id)) return false;
     if (categoryId && book.category?.id !== categoryId) return false;
     const query = debouncedSearch.toLocaleLowerCase();
@@ -143,7 +150,7 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
           title="Books"
           description="Search and browse the catalog. Titles with active loans, requests, or reservations cannot be archived."
           compact
-          actions={canManage ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
+          actions={canAdd ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
         />
       )}
       <div className="toolbar manage-books-toolbar" style={{ marginTop: 0 }}>
@@ -169,9 +176,11 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
             {(categories.data ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </label>
-        {hideHero && canManage && <Button onClick={() => openForm(null)}>Add book</Button>}
+        {hideHero && canAdd && <Button onClick={() => openForm(null)}>Add book</Button>}
       </div>
-      <Alert kind="info">Archived titles stay in the catalog so they can be restored. Copy status and condition are updated through circulation.</Alert>
+      <Alert kind="info">{archived
+        ? "Archived titles are hidden from students. Restore one to put it and its copies back in the catalog."
+        : "Archived titles move to the Archived tab, where they can be restored. Use Copies to add copies or change their status and condition."}</Alert>
       {categories.error && <p className="subtle" role="status">Category filtering is unavailable: {categories.error}</p>}
 
       {books.loading ? (
@@ -187,7 +196,7 @@ export default function ManageBooksPage({ hideHero = false }: { hideHero?: boole
               rows={visibleBooks}
               rowKey={(book) => book.id}
               rowClassName={(book) => book.isArchived ? "book-row-archived" : undefined}
-              empty="No books match."
+              empty={archived ? "No archived books match." : "No books match."}
               pageSize={PAGE_SIZE}
             />
           </div>

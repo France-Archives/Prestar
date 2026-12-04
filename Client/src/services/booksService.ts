@@ -503,7 +503,7 @@ function mapBackendAuthor(value: unknown): AuthorSummary {
   return { id: String(id), name: value.name };
 }
 
-async function listLiveStaffBooks(params: BookListParams): Promise<Paginated<BookDetail>> {
+async function listLiveStaffBooks(params: BookListParams, path = "/books"): Promise<Paginated<BookDetail>> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 20;
   if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
@@ -511,7 +511,7 @@ async function listLiveStaffBooks(params: BookListParams): Promise<Paginated<Boo
   }
   let response: Paginated<unknown>;
   try {
-    response = await apiGetPage<unknown>("/books", liveBookQuery(params, page, pageSize));
+    response = await apiGetPage<unknown>(path, liveBookQuery(params, page, pageSize));
   } catch (error) {
     throw toApiError(error);
   }
@@ -622,6 +622,11 @@ export async function listBooksForStaff(params: BookListParams = {}): Promise<Pa
   return listLiveStaffBooks(params);
 }
 
+/** GET /books/archived (catalog staff): archived titles, restored with updateBook(id, { isArchived: false }). */
+export async function listArchivedBooks(params: BookListParams = {}): Promise<Paginated<BookDetail>> {
+  return listLiveStaffBooks(params, "/books/archived");
+}
+
 /** C2 GET /books/:bookId */
 export async function getBook(bookId: UUID): Promise<BookDetail> {
   if (!/^[1-9]\d*$/.test(bookId) || !Number.isSafeInteger(Number(bookId))) {
@@ -702,7 +707,7 @@ export async function updateBook(bookId: UUID, req: UpdateBookRequest): Promise<
 
 // ---------- copies ----------
 
-function mapBookCopy(value: unknown): BookCopy {
+export function mapBookCopy(value: unknown): BookCopy {
   if (!isRecord(value)) throw new ApiError("UNKNOWN", "The Server returned an invalid book copy.");
   const id = value.id ?? value.copyId ?? value.copy_id;
   const bookId = value.bookId ?? value.book_id;
@@ -775,47 +780,73 @@ export async function listAllCopies(params: { search?: string; status?: BookCopy
   }
 }
 
-/** C6 POST /books/:bookId/copies — BLOCKED: individual copy addition outside book creation requires schema/route support. */
-export async function createCopy(_bookId: UUID, _req: CreateCopyRequest): Promise<BookCopy> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Creating individual copies outside book creation is not supported.", 501);
+/** C6 POST /books/:bookId/copies: adds `count` copies (default 1); the Server numbers them. */
+export async function createCopy(bookId: UUID, req: CreateCopyRequest): Promise<BookCopy[]> {
+  const id = apiId(bookId, "Book id");
+  try {
+    const copies = await apiPost<unknown>(`/books/${id}/copies`, {
+      count: req.count ?? 1,
+      condition: req.condition,
+      ...(req.shelfLocation?.trim() ? { shelfLocation: req.shelfLocation.trim() } : {}),
+    });
+    if (!Array.isArray(copies)) throw new ApiError("UNKNOWN", "The Server returned an invalid copy list.");
+    return copies.map(mapBookCopy);
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
-/** C7 PATCH /copies/:copyId */
-export async function updateCopy(copyId: UUID, req: UpdateCopyRequest): Promise<BookCopy> {
-  if (req.shelfLocation !== undefined) {
-    await updateCopyShelf(copyId, req.shelfLocation ?? "");
+/** C7 PATCH /books/copies/:copyId/status for status and condition; shelf moves use the shelf endpoint. */
+export async function updateCopy(copyId: UUID, req: UpdateCopyRequest): Promise<BookCopy | null> {
+  const id = apiId(copyId, "Copy id");
+  try {
+    if (req.shelfLocation !== undefined) await updateCopyShelf(copyId, req.shelfLocation ?? "");
+    if (req.status === undefined && req.condition === undefined) return null;
+    return mapBookCopy(await apiPatch<unknown>(`/books/copies/${id}/status`, {
+      ...(req.status ? { status: req.status } : {}),
+      ...(req.condition ? { condition: req.condition } : {}),
+    }));
+  } catch (error) {
+    throw toApiError(error);
   }
-  return {
-    id: copyId,
-    bookId: "",
-    barcode: "",
-    status: req.status ?? "AVAILABLE",
-    condition: req.condition ?? "GOOD",
-    shelfLocation: req.shelfLocation ?? null,
-    section: null,
-    shelfCode: null,
-    levelOrRow: null,
-    locationNotes: null,
-    acquisitionDate: null,
-    notes: req.notes ?? null,
-  };
 }
 
 // ---------- categories and authors ----------
 
 export async function saveCategory(req: SaveCategoryRequest, id?: UUID): Promise<CategorySummary> {
-  if (id) throw new ApiError("UNSUPPORTED_OPERATION", "Updating categories is not available in the Server API.", 501);
-  return createCategory(req);
+  if (!id) return createCategory(req);
+  try {
+    return mapBackendCategory(await apiPatch<unknown>(`/categories/${apiId(id, "Category id")}`, {
+      name: req.name,
+      ...(req.description !== undefined ? { description: req.description } : {}),
+    }));
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
-export async function deleteCategory(_id: UUID): Promise<void> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Deleting categories is not supported by the backend.", 501);
+export async function deleteCategory(id: UUID): Promise<void> {
+  try {
+    await apiClient.delete(`/categories/${apiId(id, "Category id")}`);
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
-export async function saveAuthor(_req: SaveAuthorRequest, _id?: UUID): Promise<AuthorSummary> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Author management is not supported by the backend.", 501);
+export async function saveAuthor(req: SaveAuthorRequest, id?: UUID): Promise<AuthorSummary> {
+  try {
+    return mapBackendAuthor(id
+      ? await apiPatch<unknown>(`/authors/${apiId(id, "Author id")}`, { name: req.name })
+      : await apiPost<unknown>("/authors", { name: req.name }));
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
-export async function deleteAuthor(_id: UUID): Promise<void> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Deleting authors is not supported by the backend.", 501);
+export async function deleteAuthor(id: UUID): Promise<void> {
+  try {
+    await apiClient.delete(`/authors/${apiId(id, "Author id")}`);
+  } catch (error) {
+    throw toApiError(error);
+  }
 }

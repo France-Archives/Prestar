@@ -5,6 +5,7 @@ vi.mock("./apiClient", () => ({
     get: vi.fn(),
     post: vi.fn(),
     patch: vi.fn(),
+    delete: vi.fn(),
   },
   apiGet: vi.fn(),
   apiGetPage: vi.fn(),
@@ -29,6 +30,13 @@ import {
   updateCopiesShelf,
   mapRecommendedBook,
   updateBook,
+  listArchivedBooks,
+  createCopy,
+  updateCopy,
+  saveAuthor,
+  deleteAuthor,
+  saveCategory,
+  deleteCategory,
 } from "./booksService";
 
 beforeEach(() => vi.clearAllMocks());
@@ -413,5 +421,53 @@ describe("live books service", () => {
     });
 
     await expect(createCategory({ name: "History" })).rejects.toMatchObject({ status, code, message });
+  });
+});
+
+describe("catalog management", () => {
+  const serverCopy = { id: 7, copyId: 7, bookId: 42, accessionNo: "ACC-42-1-1", conditionStatus: "Damaged", status: "Maintenance", shelfLocation: null };
+
+  it("adds several copies and maps the Server copies", async () => {
+    vi.mocked(apiPost).mockResolvedValue([serverCopy, { ...serverCopy, id: 8, copyId: 8 }]);
+    const copies = await createCopy("42", { count: 2, condition: "GOOD" });
+    expect(apiPost).toHaveBeenCalledWith("/books/42/copies", { count: 2, condition: "GOOD" });
+    expect(copies.map((c) => c.id)).toEqual(["7", "8"]);
+  });
+
+  it("changes only status and condition through the status endpoint", async () => {
+    vi.mocked(apiPatch).mockResolvedValue(serverCopy);
+    await expect(updateCopy("7", { status: "MAINTENANCE", condition: "DAMAGED" }))
+      .resolves.toMatchObject({ id: "7", status: "MAINTENANCE", condition: "DAMAGED" });
+    expect(apiPatch).toHaveBeenCalledWith("/books/copies/7/status", { status: "MAINTENANCE", condition: "DAMAGED" });
+    await expect(updateCopy("7", {})).resolves.toBeNull();
+    expect(apiPatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces a 409 for a copy in circulation", async () => {
+    vi.mocked(apiPatch).mockRejectedValue({ isAxiosError: true, message: "x", response: { status: 409, data: { code: "INVALID_STATE", message: "This copy is borrowed." } } });
+    await expect(updateCopy("7", { status: "AVAILABLE" })).rejects.toMatchObject({ status: 409, message: "This copy is borrowed." });
+  });
+
+  it("lists archived books from the archived endpoint", async () => {
+    vi.mocked(apiGetPage).mockResolvedValue({ data: [], meta: { page: 1, pageSize: 20, total: 0 } });
+    await listArchivedBooks({ search: "x" });
+    expect(apiGetPage).toHaveBeenCalledWith("/books/archived", { page: 1, limit: 20, search: "x" });
+  });
+
+  it("creates, renames and deletes authors and categories", async () => {
+    vi.mocked(apiPost).mockResolvedValue({ id: "9", name: "Ada Lovelace" });
+    vi.mocked(apiPatch).mockResolvedValueOnce({ id: "9", name: "Augusta Ada Lovelace" });
+    await expect(saveAuthor({ name: "Ada Lovelace" })).resolves.toEqual({ id: "9", name: "Ada Lovelace" });
+    expect(apiPost).toHaveBeenCalledWith("/authors", { name: "Ada Lovelace" });
+    await saveAuthor({ name: "Augusta Ada Lovelace" }, "9");
+    expect(apiPatch).toHaveBeenCalledWith("/authors/9", { name: "Augusta Ada Lovelace" });
+    await deleteAuthor("9");
+    expect(apiClient.delete).toHaveBeenCalledWith("/authors/9");
+
+    vi.mocked(apiPatch).mockResolvedValueOnce({ id: "3", name: "Sciences" });
+    await expect(saveCategory({ name: "Sciences" }, "3")).resolves.toMatchObject({ id: "3", name: "Sciences" });
+    expect(apiPatch).toHaveBeenCalledWith("/categories/3", { name: "Sciences" });
+    await deleteCategory("3");
+    expect(apiClient.delete).toHaveBeenCalledWith("/categories/3");
   });
 });

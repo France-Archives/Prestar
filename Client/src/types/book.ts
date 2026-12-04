@@ -97,6 +97,8 @@ export type UpdateBookRequest = Partial<CreateBookRequest> & { isArchived?: bool
 
 /** C6 POST /books/:bookId/copies */
 export interface CreateCopyRequest {
+  /** How many identical copies to add (1-50). Defaults to 1. */
+  count?: number;
   condition: CopyCondition;
   shelfLocation?: string | null;
   section?: string | null;
