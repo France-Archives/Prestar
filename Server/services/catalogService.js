@@ -8,7 +8,8 @@ import { BorrowFlowError } from "./borrowFlowService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
 
 export const MAX_COPIES_PER_ADD = 50;
-const COPY_CONDITIONS = ["New", "Good", "Fair", "Damaged", "Unusable"];
+// book_copies.chk_copy_condition allows only these two.
+const COPY_CONDITIONS = ["Good", "Damaged"];
 // Reserved and Borrowed belong to circulation; Withdrawn is permanent.
 const STAFF_COPY_STATUSES = ["Available", "Maintenance", "Withdrawn"];
 const LOCKED_COPY_STATUSES = ["Reserved", "Borrowed", "Withdrawn"];

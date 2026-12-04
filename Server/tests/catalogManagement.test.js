@@ -74,6 +74,10 @@ test("catalog management: copies, authors, categories, archived books", async (t
     assert.equal((await api("POST", `/books/${book.book_id}/copies`, lib, { count: 0 })).status, 400);
     assert.equal((await api("POST", `/books/${book.book_id}/copies`, lib, { count: 51 })).status, 400);
     assert.equal((await api("POST", `/books/${book.book_id}/copies`, lib, { condition: "Shiny" })).status, 400);
+    // The schema allows only Good and Damaged copies: other conditions are refused, not a 500.
+    for (const condition of ["New", "Fair", "Unusable"]) {
+      assert.equal((await api("POST", `/books/${book.book_id}/copies`, lib, { condition })).status, 400);
+    }
     assert.equal((await api("POST", "/books/999999999/copies", lib, { count: 1 })).status, 404);
 
     const first = await api("POST", `/books/${book.book_id}/copies`, lib, { count: 2 });
@@ -103,12 +107,13 @@ test("catalog management: copies, authors, categories, archived books", async (t
     assert.ok(await BookCopy.findByPk(copies[1].copy_id), "withdrawn copy row is kept");
 
     await copies[2].update({ status: "Reserved" });
-    assert.equal((await api("PATCH", `/books/copies/${copies[2].copy_id}/status`, lib, { condition: "Fair" })).status, 409);
+    assert.equal((await api("PATCH", `/books/copies/${copies[2].copy_id}/status`, lib, { condition: "Damaged" })).status, 409);
     await copies[2].update({ status: "Borrowed" });
     assert.equal((await api("PATCH", `/books/copies/${copies[2].copy_id}/status`, lib, { status: "Maintenance" })).status, 409);
 
     assert.equal((await api("PATCH", `/books/copies/${copies[0].copy_id}/status`, lib, { status: "Borrowed" })).status, 400);
     assert.equal((await api("PATCH", `/books/copies/${copies[0].copy_id}/status`, lib, {})).status, 400);
+    assert.equal((await api("PATCH", `/books/copies/${copies[0].copy_id}/status`, lib, { condition: "Fair" })).status, 400);
     assert.equal((await api("PATCH", `/books/copies/${copies[0].copy_id}/status`, stu, { status: "Available" })).status, 403);
     assert.equal((await api("PATCH", "/books/copies/999999999/status", lib, { status: "Available" })).status, 404);
   });

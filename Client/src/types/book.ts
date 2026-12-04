@@ -96,10 +96,13 @@ export interface CreateBookRequest {
 export type UpdateBookRequest = Partial<CreateBookRequest> & { isArchived?: boolean };
 
 /** C6 POST /books/:bookId/copies */
+/** Conditions a stored copy can have (book_copies.chk_copy_condition). Returns use the wider CopyCondition. */
+export type CopyRecordCondition = "GOOD" | "DAMAGED";
+
 export interface CreateCopyRequest {
   /** How many identical copies to add (1-50). Defaults to 1. */
   count?: number;
-  condition: CopyCondition;
+  condition: CopyRecordCondition;
   shelfLocation?: string | null;
   section?: string | null;
   shelfCode?: string | null;
@@ -112,7 +115,7 @@ export interface CreateCopyRequest {
 /** C7 PATCH /copies/:copyId */
 export interface UpdateCopyRequest {
   status?: BookCopyStatus;
-  condition?: CopyCondition;
+  condition?: CopyRecordCondition;
   shelfLocation?: string | null;
   section?: string | null;
   shelfCode?: string | null;

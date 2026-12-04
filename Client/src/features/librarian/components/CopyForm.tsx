@@ -6,7 +6,7 @@ import { InputField, SelectField } from "@/components/forms/FormField";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/hooks/useToast";
 import * as booksService from "@/services/booksService";
-import { COPY_CONDITIONS, type BookCopy, type BookCopyStatus, type CopyCondition, type UUID } from "@/types";
+import type { BookCopy, BookCopyStatus, CopyRecordCondition, UUID } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 
@@ -16,12 +16,13 @@ type CopyFormProps = { onClose: () => void; onDone: () => void; bookTitle?: stri
 const EDITABLE: BookCopyStatus[] = ["AVAILABLE", "MAINTENANCE", "WITHDRAWN"];
 const LOCKED: BookCopyStatus[] = ["ON_LOAN", "RESERVED", "WITHDRAWN"];
 const MAX_COPIES = 50;
+const CONDITIONS: CopyRecordCondition[] = ["GOOD", "DAMAGED"];
 
 export default function CopyForm({ bookId, copy, bookTitle, onClose, onDone }: CopyFormProps) {
   const toast = useToast();
   const locked = copy ? LOCKED.includes(copy.status) : false;
   const [status, setStatus] = useState<BookCopyStatus>(copy?.status ?? "AVAILABLE");
-  const [condition, setCondition] = useState<CopyCondition>(copy?.condition ?? "GOOD");
+  const [condition, setCondition] = useState<CopyRecordCondition>(copy?.condition === "DAMAGED" ? "DAMAGED" : "GOOD");
   const [count, setCount] = useState("1");
   const [busy, setBusy] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
@@ -98,8 +99,8 @@ export default function CopyForm({ bookId, copy, bookTitle, onClose, onDone }: C
           ))}
         </SelectField>
       )}
-      <SelectField label="Condition" value={condition} disabled={locked} onChange={(e) => setCondition(e.target.value as CopyCondition)}>
-        {COPY_CONDITIONS.map((c) => (
+      <SelectField label="Condition" value={condition} disabled={locked} onChange={(e) => setCondition(e.target.value as CopyRecordCondition)}>
+        {CONDITIONS.map((c) => (
           <option key={c} value={c}>
             {statusLabel(c)}
           </option>
