@@ -1,4 +1,4 @@
-import { Op } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
 import {
   BorrowedBook,
   Book,
@@ -8,6 +8,7 @@ import {
   ReturnedBook,
   Student,
   User,
+  sequelize,
 } from "../models/index.js";
 import { mapPenaltyTypeToEnum } from "./penaltyPaymentService.js";
 
@@ -42,7 +43,8 @@ export function parseReportDateRange({ from, to } = {}) {
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     range[Op.lt] = nextDay;
   }
-  return Object.keys(range).length ? range : null;
+  // Op keys are symbols, so Object.keys() would always be empty here
+  return Reflect.ownKeys(range).length ? range : null;
 }
 
 const studentIncludes = {
@@ -175,4 +177,37 @@ export async function getFinesReport({ from, to } = {}) {
       recordedAt: iso(record.created_at),
     };
   });
+}
+
+/** GET /api/admin/reports/popular-books: the `limit` titles with the most loans issued in [from, to]. */
+export async function getPopularBooksReport({ from, to, limit } = {}) {
+  const range = parseReportDateRange({ from, to });
+  const top = limit === undefined || limit === "" ? 10 : Number(limit);
+  if (!Number.isInteger(top) || top < 1 || top > 50) {
+    const error = new Error("'limit' must be an integer from 1 to 50.");
+    error.status = 400;
+    throw error;
+  }
+  const rows = await sequelize.query(
+    `SELECT b.book_id, b.title, b.cover_image, COUNT(*)::int AS loan_count
+       FROM borrowed_books bb
+       JOIN books b ON b.book_id = bb.book_id
+      WHERE bb.status IN ('Borrowed', 'Returned', 'Lost')
+        AND (CAST(:from AS timestamptz) IS NULL OR bb.borrow_date >= :from)
+        AND (CAST(:to AS timestamptz) IS NULL OR bb.borrow_date < :to)
+      GROUP BY b.book_id, b.title, b.cover_image
+      ORDER BY loan_count DESC, b.title ASC
+      LIMIT :top`,
+    {
+      replacements: { from: range?.[Op.gte] ?? null, to: range?.[Op.lt] ?? null, top },
+      type: QueryTypes.SELECT,
+    },
+  );
+  return rows.map((row) => ({
+    id: String(row.book_id),
+    bookId: String(row.book_id),
+    title: row.title,
+    loanCount: row.loan_count,
+    coverImageUrl: row.cover_image || null,
+  }));
 }

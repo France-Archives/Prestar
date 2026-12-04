@@ -269,7 +269,10 @@ export default function ReportsPage() {
     ]);
     return { borrowing, overdue, fines };
   }, []);
-  const ranking = useAsync(() => reportsService.getTopBorrowedBooks(rankingLimit), [rankingLimit]);
+  const ranking = useAsync(
+    () => (validRange ? reportsService.getPopularBooks({ from: range.from, to: range.to, limit: rankingLimit }) : Promise.resolve([])),
+    [rankingLimit, validRange, range.from, range.to],
+  );
   const allData = reportData.data;
   const topTotal = ranking.data?.reduce((total, item) => total + item.loanCount, 0) ?? 0;
 
@@ -364,7 +367,7 @@ export default function ReportsPage() {
         <div className="reports-section-heading">
           <div>
             <h2 id="most-borrowed-title">Most borrowed</h2>
-            <p className="reports-ranking__scope">All time · Based on loans with status Borrowed or Returned.</p>
+            <p className="reports-ranking__scope">Loans issued in the selected period (borrowed, returned or lost).</p>
           </div>
           <label className="reports-ranking__limit">
             <span>Show</span>
@@ -388,7 +391,7 @@ export default function ReportsPage() {
               <button type="button" onClick={() => void ranking.reload()}>Retry loading most borrowed books</button>
             </div>
           ) : !ranking.data?.length ? (
-            <p className="reports-ranking__message">No ranked books are available yet.</p>
+            <p className="reports-ranking__message">No books were borrowed in this period.</p>
           ) : (
             <ol className="reports-ranking__list">
               {ranking.data.map((book, index) => {

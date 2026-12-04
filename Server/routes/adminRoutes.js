@@ -17,6 +17,7 @@ import {
   getBorrowingReportHandler,
   getFinesReportHandler,
   getOverdueReportHandler,
+  getPopularBooksReportHandler,
 } from "../controllers/adminReportsController.js";
 import { getUsers } from "../controllers/userController.js";
 import {
@@ -48,6 +49,7 @@ router.get("/dashboard", can("REPORTS_VIEW"), getAdminDashboard);
 router.get("/reports/borrowing", can("REPORTS_VIEW"), getBorrowingReportHandler);
 router.get("/reports/overdue", can("REPORTS_VIEW"), getOverdueReportHandler);
 router.get("/reports/fines", can("REPORTS_VIEW"), getFinesReportHandler);
+router.get("/reports/popular-books", can("REPORTS_VIEW"), getPopularBooksReportHandler);
 
 // Users, staff accounts and their roles
 router.get("/users", can("USER_MANAGE"), getUsers);

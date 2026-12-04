@@ -127,9 +127,12 @@ export async function getAdminDashboard(): Promise<AdminDashboardData> {
   return apiGet<AdminDashboardData>("/admin/dashboard");
 }
 
-/** Popular titles (derived; no source endpoint). */
-export async function getPopularBooks(): Promise<PopularBook[]> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "getPopularBooks is not supported: no backend endpoint exists for this operation.", 501);
+/** GET /admin/reports/popular-books: top `limit` titles (1–50) by loans issued between from and to. */
+export async function getPopularBooks(filters: ReportFilters & { limit: number }): Promise<TopBorrowedBook[]> {
+  if (!Number.isInteger(filters.limit) || filters.limit < 1 || filters.limit > 50) {
+    throw new ApiError("UNKNOWN", "The ranking limit must be an integer from 1 to 50.");
+  }
+  return apiGet<TopBorrowedBook[]>("/admin/reports/popular-books", { ...filters });
 }
 
 /** Ranked books from GET /books/top. The server supports limits up to 50, but not offsets or dates. */

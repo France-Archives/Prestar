@@ -3,10 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/services/apiClient", () => ({ apiGet: vi.fn() }));
 
 import { apiGet } from "@/services/apiClient";
-import { getStudentDashboard } from "@/services/reportsService";
+import { getPopularBooks, getStudentDashboard } from "@/services/reportsService";
 import type { StudentDashboardData } from "@/types";
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("popular books report", () => {
+  it("asks the Server for the ranked titles in the date range", async () => {
+    vi.mocked(apiGet).mockResolvedValue([{ id: "1", bookId: "1", title: "A", loanCount: 3, coverImageUrl: null }]);
+    await expect(getPopularBooks({ from: "2026-11-01", to: "2026-11-30", limit: 5 })).resolves.toHaveLength(1);
+    expect(apiGet).toHaveBeenCalledWith("/admin/reports/popular-books", { from: "2026-11-01", to: "2026-11-30", limit: 5 });
+  });
+
+  it("refuses a limit outside 1 to 50 without calling the Server", async () => {
+    await expect(getPopularBooks({ limit: 51 })).rejects.toThrow("from 1 to 50");
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+});
 
 describe("live student dashboard", () => {
   it("loads and normalizes the Server dashboard response", async () => {
