@@ -22,6 +22,11 @@ export interface StaffPayment extends FinePayment {
   bookTitle?: string | null;
   fineTypeLabel?: string;
   remarks?: string | null;
+  /** VOIDED: an admin undid it (recorded by mistake); it no longer counts as paid. */
+  paymentStatus: "COMPLETED" | "VOIDED";
+  voidedAt?: ISODateTime | null;
+  voidedByName?: string | null;
+  voidReason?: string | null;
 }
 
 /** POST /api/fines/:id/payments. Live payments are cash-only and full-amount. */

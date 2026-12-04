@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getUnpaidFineById: vi.fn(),
   recordPayment: vi.fn(),
   waiveFine: vi.fn(),
+  voidPayment: vi.fn(),
   listAuditLogs: vi.fn(),
   listAcademicTerms: vi.fn(),
   user: {
@@ -24,6 +25,7 @@ vi.mock("@/services/finesService", () => ({
   getUnpaidFineById: mocks.getUnpaidFineById,
   recordPayment: mocks.recordPayment,
   waiveFine: mocks.waiveFine,
+  voidPayment: mocks.voidPayment,
   listFines: vi.fn(),
   listPayments: vi.fn(),
   getMyPenalties: vi.fn(),
@@ -86,6 +88,52 @@ describe("separated fines and payments pages", () => {
     expect(amount.value).toBe("200");
     expect(receipt.required).toBe(true);
     expect(screen.getAllByText(/Ada Lovelace/).length).toBeGreaterThan(0);
+  });
+
+  it("lets an admin void a completed payment with a reason and shows voided ones with theirs", async () => {
+    const payment = {
+      id: "5", fineId: "41", amount: 200, paymentMethod: "CASH", referenceNumber: "OR-123", receiptNo: "OR-123",
+      paidAt: "2026-10-24T11:00:00.000Z", recordedByUserId: "3", recordedByName: "Staff", fineType: "DAMAGED_BOOK",
+      fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", paymentStatus: "COMPLETED",
+      student: { id: "7", studentNumber: "SN-7", firstName: "Ada", lastName: "Lovelace" },
+    };
+    const voided = { ...payment, id: "6", receiptNo: "OR-9", paymentStatus: "VOIDED", voidReason: "Wrong student", voidedByName: "Ada Admin" };
+    mocks.listFinesPage.mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } });
+    mocks.listPaymentsPage.mockResolvedValue({ data: [payment, voided], meta: { page: 1, pageSize: 15, total: 2 } });
+    mocks.voidPayment.mockResolvedValue({ ...payment, paymentStatus: "VOIDED" });
+    render(<MemoryRouter><PaymentRecordingPage /></MemoryRouter>);
+
+    expect(await screen.findByText(/Wrong student/)).toBeTruthy();
+    const voidButtons = screen.getAllByRole("button", { name: "Void" });
+    expect(voidButtons).toHaveLength(1); // only the completed payment
+    fireEvent.click(voidButtons[0]!);
+    const confirm = await screen.findByRole("button", { name: "Void payment" });
+    fireEvent.click(confirm);
+    expect(await screen.findByText("A reason is required.")).toBeTruthy();
+    expect(mocks.voidPayment).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Recorded on the wrong student" } });
+    fireEvent.click(screen.getByRole("button", { name: "Void payment" }));
+    await waitFor(() => expect(mocks.voidPayment).toHaveBeenCalledWith("5", "Recorded on the wrong student"));
+  });
+
+  it("hides the Void action from librarians", async () => {
+    const librarian = { ...mocks.user, role: "LIBRARIAN" };
+    const original = mocks.user;
+    mocks.user = librarian;
+    try {
+      mocks.listFinesPage.mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } });
+      mocks.listPaymentsPage.mockResolvedValue({ data: [{
+        id: "5", fineId: "41", amount: 200, paymentMethod: "CASH", referenceNumber: "OR-123", receiptNo: "OR-123",
+        paidAt: "2026-10-24T11:00:00.000Z", recordedByUserId: "3", recordedByName: "Staff", fineType: "DAMAGED_BOOK",
+        fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", paymentStatus: "COMPLETED",
+        student: { id: "7", studentNumber: "SN-7", firstName: "Ada", lastName: "Lovelace" },
+      }], meta: { page: 1, pageSize: 15, total: 1 } });
+      render(<MemoryRouter><PaymentRecordingPage /></MemoryRouter>);
+      expect(await screen.findByText("OR-123")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Void" })).toBeNull();
+    } finally {
+      mocks.user = original;
+    }
   });
 
   it("exposes the action filter on Audit Logs", async () => {

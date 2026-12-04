@@ -218,7 +218,8 @@ function mapServerPayment(value: unknown): StaffPayment {
   if (typeof student.firstName !== "string" || typeof student.lastName !== "string"
     || typeof student.studentNumber !== "string" || typeof value.fineType !== "string"
     || typeof value.fineTypeLabel !== "string" || typeof value.bookTitle !== "string"
-    || typeof value.paidAt !== "string" || typeof receiptNo !== "string" || typeof value.recordedByName !== "string") {
+    || typeof value.paidAt !== "string" || typeof receiptNo !== "string" || typeof value.recordedByName !== "string"
+    || (value.paymentStatus !== "Completed" && value.paymentStatus !== "Voided")) {
     throw new ApiError("UNKNOWN", "The Server returned incomplete payment details.");
   }
   return {
@@ -235,6 +236,10 @@ function mapServerPayment(value: unknown): StaffPayment {
     fineTypeLabel: value.fineTypeLabel,
     bookTitle: value.bookTitle,
     remarks: typeof value.remarks === "string" ? value.remarks : null,
+    paymentStatus: value.paymentStatus === "Voided" ? "VOIDED" : "COMPLETED",
+    voidedAt: typeof value.voidedAt === "string" ? value.voidedAt : null,
+    voidedByName: typeof value.voidedByName === "string" ? value.voidedByName : null,
+    voidReason: typeof value.voidReason === "string" ? value.voidReason : null,
     student: {
       id: idString(student.id ?? student.userId, "student ID"),
       studentNumber: student.studentNumber,
@@ -258,6 +263,19 @@ export async function listPaymentsPage(params: { search?: string; page?: number;
 /** Payment history list. */
 export async function listPayments(params: { search?: string; page?: number; pageSize?: number } = {}): Promise<StaffPayment[]> {
   return (await listPaymentsPage(params)).data;
+}
+
+/** Admin only (FINE_WAIVE): voids a completed payment recorded by mistake; its fine becomes unpaid again. */
+export async function voidPayment(paymentId: UUID, reason: string): Promise<StaffPayment> {
+  try {
+    const response = (await apiClient.post<unknown>(`/fines/payments/${encodeURIComponent(paymentId)}/void`, { reason: reason.trim() })).data;
+    if (!isRecord(response) || typeof response.message !== "string" || !isRecord(response.payment)) {
+      throw new ApiError("UNKNOWN", "The Server returned an invalid void result.");
+    }
+    return mapServerPayment(response.payment);
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
 export async function waiveFine(fineId: UUID, req: WaiveFineRequest): Promise<StaffFine> {

@@ -89,7 +89,7 @@ describe("finesService live API mapping", () => {
           id: "5", paymentId: "5", fineId: "41", penaltyId: "41", amount: 200,
           receiptNo: "OR-123", referenceNumber: "OR-123", paidAt: "2026-10-24T11:00:00.000Z",
           recordedByUserId: "3", recordedByName: "Staff", fineType: "DAMAGED_BOOK",
-          fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", remarks: null,
+          fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", remarks: null, paymentStatus: "Completed",
           student: liveFine.student,
         }],
         total: 3, page: 1, limit: 15,
@@ -122,6 +122,26 @@ describe("finesService live API mapping", () => {
     expect(post).toHaveBeenCalledWith("/fines/41/payments", {
       amount: 200, receiptNo: "OR-123", remarks: "Counter",
     });
+  });
+
+  it("voids a payment with the required reason and maps the voided record", async () => {
+    post.mockResolvedValue({
+      data: {
+        message: "Payment voided.",
+        payment: {
+          id: "5", fineId: "41", amount: 200, receiptNo: "OR-123", paidAt: "2026-10-24T11:00:00.000Z",
+          recordedByUserId: "3", recordedByName: "Staff", fineType: "DAMAGED_BOOK", fineTypeLabel: "Damaged Book",
+          bookTitle: "Algorithms", paymentStatus: "Voided", voidReason: "Wrong student", voidedByName: "Ada Admin",
+          voidedAt: "2026-10-25T09:00:00.000Z", student: liveFine.student,
+        },
+        fine: { id: "41", status: "Unpaid" },
+      },
+    });
+
+    const result = await service.voidPayment("5", "  Wrong student ");
+
+    expect(post).toHaveBeenCalledWith("/fines/payments/5/void", { reason: "Wrong student" });
+    expect(result).toMatchObject({ paymentStatus: "VOIDED", voidReason: "Wrong student", voidedByName: "Ada Admin" });
   });
 
   it("waives a fine with the required reason", async () => {

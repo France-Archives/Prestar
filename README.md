@@ -57,7 +57,7 @@ The API listens on `PORT` (default 3000).
 The SQL files in `Server/migrations/` are applied by hand, in file-name order, for example with `psql -d prestar -f migrations/<file>.sql`. Back up the database first.
 
 - **Fresh database:** apply `20261001_base_schema.sql` (the full production schema) and then every later file in order, **except** `20261007_add_signup_proof_bytea.sql` and `20261008_fix_users_student_id_default.sql`. Those two change tables that the base schema no longer has.
-- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql` and `20261212_copy_withdrawn_status.sql`.
+- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql`, `20261212_copy_withdrawn_status.sql` and `20261214_void_payments.sql`.
 
 ### First administrator
 
