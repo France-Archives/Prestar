@@ -22,7 +22,6 @@ export type CopyCondition = (typeof COPY_CONDITIONS)[number];
 export const BORROWING_REQUEST_STATUSES = [
   "PENDING",
   "APPROVED",
-  "ON_HOLD",
   "RELEASE_REJECTED",
   "CLAIMED",
   "EXPIRED",
@@ -48,7 +47,7 @@ export type FineStatus = (typeof FINE_STATUSES)[number];
 export const PAYMENT_METHODS = ["CASH", "OTHER_IN_PERSON"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export const HANDOVER_ACTIONS = ["CHECKED", "PLACED_ON_HOLD", "REJECTED", "CLAIMED"] as const;
+export const HANDOVER_ACTIONS = ["CHECKED", "REJECTED", "CLAIMED"] as const;
 export type HandoverAction = (typeof HANDOVER_ACTIONS)[number];
 
 export const ALLOWED_DURATION_DAYS = [3, 7, 14, 21, 30, 60] as const;
@@ -62,10 +61,10 @@ export const NOTIFICATION_TYPES = [
   "COR_REJECTED",
   "BORROW_REQUEST_APPROVED",
   "BORROW_REQUEST_REJECTED",
-  "BORROW_REQUEST_ON_HOLD",
   "HANDOVER_REJECTED",
   "PICKUP_REMINDER",
   "BORROW_REQUEST_EXPIRED",
+  "BORROW_REQUEST_CANCELLED",
   "RESERVATION_CONFIRMED",
   "RESERVATION_OFFERED",
   "RESERVATION_REMINDER",

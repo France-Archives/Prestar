@@ -1,6 +1,7 @@
 import {
   BorrowFlowError,
   cancelBorrowRequest,
+  cancelBorrowRequestAsStaff,
   createBorrowRequest,
   getAvailableCopiesForRequest,
   getPickupCheck,
@@ -32,6 +33,22 @@ export async function cancelRequest(req, res) {
     }
     console.error("Cancel borrow request error:", error);
     return res.status(500).json({ error: "Internal server error." });
+  }
+}
+
+export async function cancelRequestAsStaff(req, res, next) {
+  try {
+    const result = await cancelBorrowRequestAsStaff({
+      requestId: req.resourceId,
+      staffId: req.user.id,
+      reason: req.body?.reason,
+    });
+    return res.status(200).json({ message: "Borrow request cancelled.", data: result, request: result });
+  } catch (error) {
+    if (error instanceof BorrowFlowError) {
+      return res.status(error.status).json({ code: error.code, message: error.message, error: error.message });
+    }
+    return next(error);
   }
 }
 

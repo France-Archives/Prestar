@@ -3,6 +3,7 @@ export {
   BorrowFlowError,
   BorrowFlowError as BorrowRequestError,
   cancelBorrowRequest,
+  cancelBorrowRequestAsStaff,
   createBorrowRequest,
   expireStalePickups,
   getAvailableCopiesForRequest,

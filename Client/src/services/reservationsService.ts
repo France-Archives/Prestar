@@ -1,4 +1,4 @@
-import type { CreateReservationRequest, Loan, Reservation, ReservationCancellation, ReservationStatus, StaffReservation, UUID } from "@/types";
+import type { CreateReservationRequest, Reservation, ReservationCancellation, ReservationStatus, StaffReservation, UUID } from "@/types";
 import { apiClient } from "@/services/apiClient";
 import { ApiError, fail } from "@/utils/errors";
 import { validateDuration } from "@/utils/validators";
@@ -170,12 +170,4 @@ export async function listStaffReservations(params: { status?: ReservationStatus
       reservation.student.studentNumber,
     ))
     .sort((a, b) => a.bookTitle.localeCompare(b.bookTitle) || a.reservedAt.localeCompare(b.reservedAt));
-}
-
-/**
- * BLOCKED: Claiming a reservation is handled by the borrowing-request handover workflow.
- * This function is not available via a dedicated endpoint.
- */
-export async function claimReservation(_reservationId: UUID): Promise<Loan> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Claiming a reservation is handled via the borrowing-request handover workflow.", 501);
 }

@@ -4,7 +4,6 @@ import type {
   BookToRelease,
   ClaimRequest,
   HandoverAttempt,
-  HoldHandoverRequest,
   Loan,
   LoanStatus,
   MarkLostRequest,
@@ -44,7 +43,6 @@ function requestStatus(value: unknown): BorrowingRequestStatus {
   const values: Record<string, BorrowingRequestStatus> = {
     PENDING: "PENDING",
     APPROVED: "APPROVED",
-    ON_HOLD: "ON_HOLD",
     REJECTED: "RELEASE_REJECTED",
     FULFILLED: "CLAIMED",
     CLAIMED: "CLAIMED",
@@ -218,7 +216,7 @@ function matches(search: string | undefined, ...fields: (string | null | undefin
 
 // ---------- Books to Release and handover ----------
 
-/** H1 GET /staff/books-to-release: APPROVED and ON_HOLD requests, earliest pickup deadline first. */
+/** H1 GET /staff/books-to-release: APPROVED requests, earliest pickup deadline first. */
 export async function listBooksToRelease(params: { search?: string } = {}): Promise<BookToRelease[]> {
   return apiGet<BookToRelease[]>("/staff/books-to-release", params);
 }
@@ -285,11 +283,6 @@ export async function checkHandoverEligibility(requestId: UUID): Promise<Penalty
     const check = (await apiClient.get<unknown>(`/borrowed-books/${borrowId}/pickup-check`)).data;
     return mapPickupCheck(check, request.student.id);
   }
-}
-
-/** H3 POST /staff/borrowing-requests/:id/hold — BLOCKED: placing requests on hold is not supported by backend schema. */
-export async function holdHandover(_requestId: UUID, _req: HoldHandoverRequest): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Placing handovers on hold is not supported by the backend.", 501);
 }
 
 /** H4 POST /staff/borrowing-requests/:id/reject-handover. The release cannot proceed. Reason required. */
@@ -385,14 +378,11 @@ export async function reviewBorrowingRequest(
   });
 }
 
-/** P9 POST /staff/borrowing-requests/:id/cancel — BLOCKED: staff cancellation not supported; use Reject Handover. */
-export async function cancelBorrowingRequestAsStaff(_requestId: UUID, _reason: string): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Staff request cancellation is not supported; use Reject Handover instead.", 501);
-}
-
-/** P16 POST /staff/borrowing-requests/:id/expire — BLOCKED: requests expire automatically based on pickup deadline. */
-export async function expireBorrowingRequest(_requestId: UUID): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Expiring requests manually is not supported; requests expire automatically.", 501);
+/** P9 POST /borrow-requests/:id/staff-cancel. Pending or Approved (not picked up) only; reason required. */
+export async function cancelBorrowingRequestAsStaff(requestId: UUID, reason: string): Promise<void> {
+  const id = positiveIntegerId(requestId, "Request id");
+  if (!reason.trim()) fail("VALIDATION_ERROR", "A reason is required to cancel a request.", 422);
+  await apiClient.post(`/borrow-requests/${id}/staff-cancel`, { reason: reason.trim() });
 }
 
 // ---------- loans, returns, lost ----------

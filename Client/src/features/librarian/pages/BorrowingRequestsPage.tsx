@@ -16,10 +16,10 @@ import type { BorrowingRequestStatus, StaffBorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 
-const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "ON_HOLD", "RELEASE_REJECTED", "CLAIMED", "EXPIRED", "CANCELLED"];
-type Action = { kind: "approve" | "reject"; row: StaffBorrowingRequest };
+const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "RELEASE_REJECTED", "CLAIMED", "EXPIRED", "CANCELLED"];
+type Action = { kind: "approve" | "reject" | "cancel"; row: StaffBorrowingRequest };
 
-// Hold, Reject Handover, Cancel Request and Expire Request are distinct actions. Hold and Reject live on the handover page.
+// Reject Handover lives on the handover page. Cancel Request withdraws an open request (Pending or Approved, not picked up).
 export function BorrowingRequestsPanel() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -27,7 +27,6 @@ export function BorrowingRequestsPanel() {
   const [status, setStatus] = useState<"" | BorrowingRequestStatus>("");
   const [action, setAction] = useState<Action | null>(null);
   const list = useAsync(() => librarianService.listStaffBorrowingRequests({ status: status || undefined, search: search || undefined }), [status, search]);
-  const visibleStatuses = STATUSES.filter((item) => item !== "ON_HOLD");
 
   const columns: Column<StaffBorrowingRequest>[] = [
     { key: "student", header: "Student", render: (r) => `${r.student.firstName} ${r.student.lastName} (${r.student.studentNumber})` },
@@ -41,7 +40,7 @@ export function BorrowingRequestsPanel() {
       key: "actions",
       header: "",
       render: (r) => {
-        const open = r.status === "APPROVED" || r.status === "ON_HOLD";
+        const open = r.status === "APPROVED";
         return (
           <div className="row-actions">
             {r.status === "PENDING" && (
@@ -59,6 +58,11 @@ export function BorrowingRequestsPanel() {
                 Handover
               </Button>
             )}
+            {(open || r.status === "PENDING") && (
+              <Button variant="ghost" size="sm" onClick={() => setAction({ kind: "cancel", row: r })}>
+                Cancel request
+              </Button>
+            )}
           </div>
         );
       },
@@ -71,7 +75,7 @@ export function BorrowingRequestsPanel() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
         <select className="select" style={{ width: "auto" }} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
           <option value="">All statuses</option>
-          {visibleStatuses.map((s) => (
+          {STATUSES.map((s) => (
             <option key={s} value={s}>
               {statusLabel(s)}
             </option>
@@ -109,6 +113,22 @@ export function BorrowingRequestsPanel() {
           }}
         >
         </ConfirmDialog>
+      )}
+      {action?.kind === "cancel" && (
+        <ConfirmDialog
+          title={`Cancel request for ${action.row.student.firstName} ${action.row.student.lastName}?`}
+          message={`${action.row.bookTitle} will be cancelled${action.row.copy ? `, copy ${action.row.copy.barcode} goes back on the shelf` : ""} and the student will be notified.`}
+          details={[{ label: "Book", value: action.row.bookTitle }, { label: "Student", value: `${action.row.student.firstName} ${action.row.student.lastName}` }]}
+          variant="destructive"
+          confirmLabel="Cancel request"
+          reasonLabel="Reason for cancelling"
+          onClose={() => setAction(null)}
+          onConfirm={async (reason) => {
+            await librarianService.cancelBorrowingRequestAsStaff(action.row.id, reason);
+            toast.success("Request cancelled.");
+            await list.reload();
+          }}
+        />
       )}
     </div>
   );

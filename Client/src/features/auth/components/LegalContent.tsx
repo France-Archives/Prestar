@@ -13,7 +13,7 @@ export function TermsContent() {
         <li>Loans and renewals last 3, 7, 14, 21, 30 or 60 days. Approved pickups are held for 3 days.</li>
         <li>A loan starts only when library staff confirm the handover.</li>
         <li>There is a 3-day overdue grace period. Borrowing is restricted when a loan is more than 3 days overdue.</li>
-        <li>Damaged books cost ₱100 (minor) or ₱200 (major). A lost book costs ₱500. Fines are paid in person.</li>
+        <li>Damaged books cost ₱100 (minor) or ₱200 (major). A lost book costs its price (₱500 by default when no price is recorded). Fines are paid in person.</li>
       </ul>
     </div>
   );

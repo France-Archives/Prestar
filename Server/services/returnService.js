@@ -17,6 +17,7 @@ import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
 import { createNotification } from "./notificationService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
+import { LOST_BOOK_FINE_DEFAULT } from "../config/libraryRules.js";
 
 const VALID_CONDITIONS = ["NEW", "GOOD", "FAIR", "DAMAGED", "UNUSABLE"];
 
@@ -409,7 +410,7 @@ export async function returnBorrowedBook({
 
 /**
  * Mark a loan as lost (by staff or self-reported by student).
- * Standard ₱500 lost book penalty is assessed automatically.
+ * The lost-book penalty is the book's price, or LOST_BOOK_FINE_DEFAULT when no price is recorded.
  * Copy is updated to status='Lost', condition='Damaged'.
  */
 export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRole, notes = null }) {
@@ -417,6 +418,7 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
   let createdPenalty = null;
   let studentUserIdToNotify = null;
   let bookTitleForNotice = "";
+  let fineAmount = LOST_BOOK_FINE_DEFAULT;
   const isStudentSelfReport = actorRole === "Student";
 
   await withActor(effectiveActorId, async (transaction) => {
@@ -441,7 +443,7 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
 
     const book = await Book.findByPk(loan.book_id, {
       transaction,
-      attributes: ["book_id", "title"],
+      attributes: ["book_id", "title", "price"],
     });
 
     if (loan.status === "Lost") {
@@ -484,7 +486,8 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
       { transaction },
     );
 
-    // 3. Create ₱500 standard lost book penalty automatically
+    // 3. Lost-book penalty: the book's price when recorded, otherwise the admin default
+    if (book?.price != null && Number(book.price) > 0) fineAmount = Number(book.price);
     const defaultReason = isStudentSelfReport
       ? "Book self-reported as lost by the student."
       : "Book marked lost after confirming with the student.";
@@ -498,7 +501,7 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
         return_id: null,
         penalty_type: "Lost Book",
         reason: penaltyReason,
-        amount: 500.00,
+        amount: fineAmount,
         status: "Unpaid",
         created_by: effectiveActorId,
       },
@@ -508,9 +511,9 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
     createdPenalty = {
       id: String(penaltyRecord.penalty_id),
       fineType: "LOST_BOOK",
-      amount: 500,
+      amount: fineAmount,
       paidAmount: 0,
-      balance: 500,
+      balance: fineAmount,
       status: "UNPAID",
       recordedAt: new Date(penaltyRecord.created_at).toISOString(),
       loanId: String(loan.borrow_id),
@@ -522,10 +525,11 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
   // Notify student
   if (studentUserIdToNotify) {
     try {
+      const peso = `₱${fineAmount.toFixed(2)}`;
       const notifTitle = isStudentSelfReport ? "Book reported as lost" : "Book marked as lost";
       const notifMsg = isStudentSelfReport
-        ? `You self-reported "${bookTitleForNotice}" as lost. A standard ₱500.00 lost book replacement fine has been charged to your account.`
-        : `"${bookTitleForNotice}" was marked as lost by library staff. A standard ₱500.00 lost book fine has been recorded to your account.`;
+        ? `You self-reported "${bookTitleForNotice}" as lost. A ${peso} lost book replacement fine has been charged to your account.`
+        : `"${bookTitleForNotice}" was marked as lost by library staff. A ${peso} lost book fine has been recorded to your account.`;
 
       await createNotification({
         userId: studentUserIdToNotify,
@@ -544,7 +548,7 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
   const updatedLoan = await getStaffLoanDetails(borrowId);
 
   return {
-    message: "Loan marked as lost and ₱500 lost-book fine recorded.",
+    message: `Loan marked as lost and ₱${fineAmount.toFixed(2)} lost-book fine recorded.`,
     loan: updatedLoan,
     penalty: createdPenalty,
   };

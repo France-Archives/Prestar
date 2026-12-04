@@ -8,7 +8,7 @@ const TONES: Record<string, Tone> = {
   PENDING: "info", WAITING: "info", OFFERED: "info", UPCOMING: "info", PARTIALLY_PAID: "info", RESERVED: "teal",
   ON_LOAN: "info", PENDING_VERIFICATION: "info", STUDENT: "info", LIBRARIAN: "info", ADMIN: "info", FAIR: "info",
   CHECKED: "info", OTHER_IN_PERSON: "info",
-  ON_HOLD: "warn", PLACED_ON_HOLD: "warn", MAINTENANCE: "warn", SUPERSEDED: "warn", DAMAGED: "warn",
+  MAINTENANCE: "warn", SUPERSEDED: "warn", DAMAGED: "warn",
   NOT_YET_EFFECTIVE: "warn", SUSPENDED: "warn", MISSING: "warn",
   REJECTED: "danger", RELEASE_REJECTED: "danger", LOST: "danger", OVERDUE: "danger", UNPAID: "danger",
   EXPIRED: "danger", DISABLED: "danger", UNUSABLE: "danger",

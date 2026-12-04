@@ -3972,6 +3972,19 @@ Seeded roles: `STUDENT` (system), `LIBRARIAN_CIRCULATION` (CIRCULATION, COR_REVI
 
 **Other rule changes in this release:** a loan more than `OVERDUE_GRACE_DAYS` overdue blocks borrowing and renewal (`OVERDUE_GRACE_EXCEEDED`); overdue loans can't be renewed (`LOAN_OVERDUE`); renewal extends from the current due date; COR uploads attach to the admin's single Active term (409 if none); waiving a fine needs `FINE_WAIVE`; reject-handover accepts `reason_code` alone.
 
+**Suspensions, staff cancel, lost-book fine, popular books:**
+
+| Method | Path | Permission | Body / response |
+|---|---|---|---|
+| POST | /api/admin/users/:id/suspensions | USER_MANAGE | `{ reason, endDate? (YYYY-MM-DD, inclusive) }` → 201 `{ data: suspension }`; 404 not a student, 409 already suspended, 422 bad reason/date |
+| GET | /api/admin/users/:id/suspensions | USER_MANAGE | `{ data: [suspension] }` newest first |
+| GET | /api/admin/suspensions | USER_MANAGE | `{ data: [suspension] }` every Active one |
+| POST | /api/admin/suspensions/:id/lift | USER_MANAGE | `{ remarks? }` → `{ data: suspension }`; 409 already lifted |
+| POST | /api/borrow-requests/:id/staff-cancel | CIRCULATION | `{ reason }` → `{ data: { status: "Cancelled", ... } }`; Pending or Approved (not picked up) only, else 409 |
+| GET | /api/admin/reports/popular-books | REPORTS_VIEW | `?from&to&limit(1–50, default 10)` → `{ data: [{ id, bookId, title, loanCount, coverImageUrl }] }` |
+
+A suspension is `{ id, userId, reason, startDate, endDate, status: ACTIVE\|LIFTED\|EXPIRED, suspendedBy, liftedBy, liftedAt, liftRemarks, createdAt }`. While Active and today is within its dates, borrowing, reserving and renewing fail with `ACTIVE_SUSPENSION`. Past its end date it is marked Expired (status EXPIRED) by the 15-minute housekeeping job or the next list/create call. Creating, lifting and expiry are audited (`SUSPENSION_CREATED`, `SUSPENSION_LIFTED`, `SUSPENSION_EXPIRED`) and notify the student (`ACCOUNT_SUSPENDED`, `ACCOUNT_REACTIVATED`). Staff cancel notifies the student with `BORROW_REQUEST_CANCELLED`. The lost-book fine is the book's `price`, or the `LOST_BOOK_FINE_DEFAULT` setting (1–100000, default 500) when the book has no price.
+
 ---
 
 ## Appendix: Authentication Methods
