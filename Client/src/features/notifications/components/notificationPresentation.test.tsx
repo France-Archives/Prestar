@@ -31,6 +31,12 @@ describe("notification presentation and destinations", () => {
     ["LOAN_ISSUED", "success", undefined],
     ["RESERVATION_CONFIRMED", "info", undefined],
     ["RESERVATION_OFFERED", "success", "Ready to pick up"],
+    ["RESERVATION_SKIPPED", "warning", undefined],
+    ["LOAN_OVERDUE", "danger", undefined],
+    ["DUE_SOON", "warning", undefined],
+    ["BORROW_REQUEST_CANCELLED", "danger", undefined],
+    ["ACCOUNT_SUSPENDED", "danger", undefined],
+    ["ACCOUNT_REACTIVATED", "success", undefined],
   ])("maps %s to the expected tone and badge", (type, tone, badge) => {
     expect(getNotificationPresentation(type).tone).toBe(tone);
     expect(getNotificationPresentation(type).badge).toBe(badge);
@@ -49,8 +55,10 @@ describe("notification presentation and destinations", () => {
     ["LOAN_ISSUED", "/app/borrowing?tab=loans"],
     ["RESERVATION_CONFIRMED", "/app/borrowing?tab=waiting&reservationId=req-7"],
     ["RESERVATION_OFFERED", "/app/borrowing?tab=waiting&reservationId=req-7"],
+    ["RESERVATION_SKIPPED", "/app/borrowing?tab=waiting&reservationId=req-7"],
+    ["LOAN_OVERDUE", "/app/borrowing?tab=loans"],
   ])("links %s to its student destination", (type, path) => {
-    const entity = type.startsWith("RESERVATION_") ? "RESERVATION" : type === "LOAN_ISSUED" ? "LOAN" : "BORROWING_REQUEST";
+    const entity = type.startsWith("RESERVATION_") ? "RESERVATION" : type.startsWith("LOAN_") ? "LOAN" : "BORROWING_REQUEST";
     expect(getNotificationLink(item(type, entity), "STUDENT")).toBe(path);
   });
 

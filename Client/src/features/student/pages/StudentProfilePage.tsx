@@ -9,6 +9,7 @@ import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import * as authService from "@/services/authService";
+import AccountRestrictionAlert from "../components/AccountRestrictionAlert";
 import StudentInterestsSection from "../components/StudentInterestsSection";
 import "@/styles/profile.css";
 
@@ -29,6 +30,7 @@ export default function StudentProfilePage() {
     <div className="page profile-page">
       <PageHero eyebrow="Account" title="My profile" compact />
       <div className="profile-content">
+        {user && <AccountRestrictionAlert accountStatus={user.accountStatus} suspension={user.suspension} />}
         <div className="profile-overview">
           <section className="profile-identity" aria-label="Account identity">
             <div className="profile-identity__top">

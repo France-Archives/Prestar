@@ -78,7 +78,7 @@ export function RequireCapability({ capability }: { capability: Capability }) {
   if (
     user?.role === "STUDENT"
     && capability === "STUDENT_AREA"
-    && ((!user.emailVerifiedAt && user.accountStatus !== "ACTIVE") || user.accountStatus === "PENDING_VERIFICATION")
+    && user.accountStatus === "PENDING_VERIFICATION"
   ) {
     return <Navigate to={ROUTES.verificationPending} replace state={{ email: user.email }} />;
   }

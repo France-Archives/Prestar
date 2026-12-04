@@ -221,6 +221,37 @@ describe("auth hardening (token version, lockout, reset)", () => {
     }
   });
 
+  it("suspended or deactivated students can reset their password; inactive staff cannot, with the same answer", async () => {
+    const plantCode = (email) => EmailOtp.create({
+      email, otp_hash: bcrypt.hashSync("135790", 4), signup_payload: { purpose: "password_reset" },
+      expires_at: new Date(Date.now() + 10 * 60 * 1000), attempts: 0, resend_count: 1, last_sent_at: new Date(), created_at: new Date(),
+    });
+    const unknown = await requestPasswordReset("nobody_at_all@wmsu.edu.ph");
+    const shape = ({ email: _email, ...rest }) => rest;
+
+    for (const status of ["Inactive", "Suspended"]) {
+      const student = await makeUser(`reset_${status.toLowerCase()}`);
+      await student.update({ status });
+      const sent = [];
+      const answer = await requestPasswordReset(student.email, { sendEmail: async (...args) => { sent.push(args); }, wait: true });
+      assert.deepEqual(shape(answer), shape(unknown));
+      assert.equal(sent.length, 1, `${status} student gets a code`);
+      await EmailOtp.destroy({ where: { email: student.email } });
+      await plantCode(student.email);
+      await verifyAndResetPassword(student.email, "135790", "NewSecret456");
+      assert.equal((await freshLogin()(student.email, "NewSecret456")).status, 200);
+    }
+
+    const librarian = await makeUser("reset_staff", "Secret123", "Librarian");
+    await librarian.update({ status: "Inactive" });
+    const sent = [];
+    const answer = await requestPasswordReset(librarian.email, { sendEmail: async (...args) => { sent.push(args); }, wait: true });
+    assert.deepEqual(shape(answer), shape(unknown));
+    assert.equal(sent.length, 0);
+    await plantCode(librarian.email);
+    await assert.rejects(verifyAndResetPassword(librarian.email, "135790", "NewSecret456"), { status: 404 });
+  });
+
   it("a failing background lookup in forgot-password never becomes an unhandled rejection", async () => {
     const unhandled = [];
     const onUnhandled = (reason) => unhandled.push(reason);

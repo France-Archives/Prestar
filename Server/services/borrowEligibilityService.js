@@ -19,6 +19,33 @@ export function emailVerificationEligibilityReason(user) {
   };
 }
 
+/** The suspension blocking a student today (Active and its date window covers today), or null. */
+export function findActiveSuspension(userId, { transaction = null } = {}) {
+  const todayStr = todayInLibraryTz();
+  return Suspension.findOne({
+    where: {
+      user_id: userId,
+      status: "Active",
+      start_date: { [Op.lte]: todayStr },
+      [Op.or]: [
+        { end_date: null },
+        { end_date: { [Op.gte]: todayStr } },
+      ],
+    },
+    order: [["start_date", "DESC"]],
+    transaction,
+  });
+}
+
+/** e.g. "Your account is suspended until Jan 15, 2027: Damaged two books." */
+export function suspensionMessage(suspension) {
+  const until = suspension.end_date
+    ? new Date(`${suspension.end_date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : "the library lifts it";
+  const reason = String(suspension.reason_details ?? "").trim().replace(/\.$/, "");
+  return `Your account is suspended until ${until}${reason ? `: ${reason}` : ""}.`;
+}
+
 // Advisory-lock namespace for per-student limit checks (any int4 constant used only here).
 const STUDENT_LIMIT_LOCK = 72011;
 
@@ -95,31 +122,20 @@ export async function checkBorrowEligibility(userId, options = {}) {
   if (!user || user.status !== "Active" || user.role !== "Student") {
     reasons.push({
       code: "USER_NOT_ACTIVE",
-      message: "User account is not active.",
+      message: user?.status === "Inactive"
+        ? "Your account is deactivated. Contact the library."
+        : "User account is not active.",
     });
   }
   const emailVerificationReason = emailVerificationEligibilityReason(user);
   if (emailVerificationReason) reasons.push(emailVerificationReason);
 
   // 1b. ACTIVE_SUSPENSION: check if student has an active suspension
-  const todayStr = todayInLibraryTz();
-  const activeSuspension = await Suspension.findOne({
-    where: {
-      user_id: userId,
-      status: "Active",
-      start_date: { [Op.lte]: todayStr },
-      [Op.or]: [
-        { end_date: null },
-        { end_date: { [Op.gte]: todayStr } },
-      ],
-    },
-    transaction,
-  });
-
+  const activeSuspension = await findActiveSuspension(userId, { transaction });
   if (activeSuspension) {
     reasons.push({
       code: "ACTIVE_SUSPENSION",
-      message: "Student has an active suspension.",
+      message: suspensionMessage(activeSuspension),
       details: activeSuspension.reason_details,
     });
   }

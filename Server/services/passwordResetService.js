@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import { EmailOtp, User, sequelize } from "../models/index.js";
 import { sendPasswordResetEmail } from "./gmailService.js";
 import { passwordPolicyError } from "../validators/authValidator.js";
+import { canSignIn } from "../utils/accountStatus.js";
 
 const PASSWORD_COST   = 12;
 const OTP_HASH_COST   = 10;
@@ -84,10 +85,10 @@ export async function issueResetCode(email, overrides = {}) {
   // Silently succeed when user does not exist (no enumeration)
   const user = await UserModel.unscoped().findOne({
     where: { email },
-    attributes: ["user_id", "email", "first_name", "status"],
+    attributes: ["user_id", "email", "first_name", "status", "role"],
   });
-  if (!user) return;
-  if (user.status !== "Active") return;
+  // Anyone who may sign in may reset (suspended/deactivated students included); staff must be Active.
+  if (!canSignIn(user)) return;
 
   // Check for an existing reset OTP (or a signup OTP — leave it alone)
   const existingOtp = await EmailOtpModel.findOne({ where: { email } });
@@ -212,11 +213,11 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
       // Find the user (with password_hash)
       const user = await UserModel.unscoped().findOne({
         where: { email },
-        attributes: ["user_id", "status"],
+        attributes: ["user_id", "status", "role"],
         transaction: t,
         lock: t.LOCK.UPDATE,
       });
-      if (!user || user.status !== "Active") {
+      if (!canSignIn(user)) {
         throw new PasswordResetError(404, "Account not found or is inactive.");
       }
 

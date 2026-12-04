@@ -1,8 +1,8 @@
-import { Bell, BookOpen, CalendarClock, Check, CircleX, WalletCards } from "lucide-react";
+import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
-import { ROUTES } from "@/app/routeConfig";
 import type { NotificationItem as Item, UserRole } from "@/types";
 import { formatDate } from "@/utils/formatDate";
+import { getNotificationLink, getNotificationPresentation } from "./notificationPresentation";
 
 function relativeTime(value: string): string {
   const timestamp = new Date(value).getTime();
@@ -30,33 +30,6 @@ function relativeTime(value: string): string {
   return seconds < 0 ? `in ${label}` : `${label} ago`;
 }
 
-/** Where a notification leads, when its related record has a matching page. */
-export function notificationLink(n: Item, role: UserRole): string | null {
-  const type = n.relatedEntityType as string | null;
-  if (role === "STUDENT") {
-    if (["FINE_ASSESSED", "FINE_RECORDED", "FINE_PAYMENT_RECORDED", "FINE_WAIVED"].includes(n.type)) {
-      return ROUTES.student.penalties;
-    }
-    switch (type) {
-      case "BORROWING_REQUEST": return `${ROUTES.student.borrowings}?tab=requests`;
-      case "LOAN": return `${ROUTES.student.borrowings}?tab=loans`;
-      case "RESERVATION": return `${ROUTES.student.borrowings}?tab=waiting${n.relatedEntityId ? `&reservationId=${encodeURIComponent(n.relatedEntityId)}` : ""}`;
-      case "STUDENT_VERIFICATION": return ROUTES.student.cor;
-      case "USER": return ROUTES.student.profile;
-      default: return null;
-    }
-  }
-  return type === "STUDENT_VERIFICATION" ? ROUTES.staff.corReview : null;
-}
-
-function notificationIcon(type: Item["type"]) {
-  if (type.startsWith("COR_") || type.startsWith("RENEWAL_")) return type.endsWith("REJECTED") ? CircleX : BookOpen;
-  if (type.startsWith("FINE_")) return WalletCards;
-  if (type.startsWith("RESERVATION_")) return CalendarClock;
-  if (type.startsWith("BORROW_REQUEST_") || type.startsWith("LOAN_") || type === "DUE_SOON" || type === "PICKUP_REMINDER") return BookOpen;
-  return Bell;
-}
-
 interface NotificationItemProps {
   item: Item;
   role: UserRole;
@@ -66,8 +39,8 @@ interface NotificationItemProps {
 
 export default function NotificationItem({ item, role, onRead, readBusy = false }: NotificationItemProps) {
   const unread = item.readAt === null;
-  const link = notificationLink(item, role);
-  const Icon = notificationIcon(item.type);
+  const link = getNotificationLink(item, role);
+  const Icon = getNotificationPresentation(item.type).icon;
   return (
     <li className={`notification-item${unread ? " is-unread" : ""}`}>
       <span className="notification-item__icon" aria-hidden="true"><Icon size={20} /></span>

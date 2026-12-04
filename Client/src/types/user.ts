@@ -39,6 +39,8 @@ export interface LibrarianProfile {
  */
 export interface SessionUser extends AuthUser {
   emailVerified: boolean;
+  /** The student's active suspension, from /auth/me. */
+  suspension?: AccountSuspension | null;
   displayName: string;
   student: StudentProfile | null;
   librarian: LibrarianProfile | null;
@@ -52,6 +54,13 @@ export interface RoleRef {
   id?: string;
   code: string;
   name: string;
+}
+
+/** An active suspension as /auth/me and /me/dashboard return it. endDate null = until the library lifts it. */
+export interface AccountSuspension {
+  reason: string;
+  startDate: string;
+  endDate: string | null;
 }
 
 /** Short student reference used by staff tables. */

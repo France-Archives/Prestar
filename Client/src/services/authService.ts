@@ -37,6 +37,7 @@ interface BackendSessionUser {
   email: string;
   role: string;
   accountStatus: string;
+  suspension?: { reason: string; startDate: string; endDate: string | null } | null;
   emailVerified: boolean;
   firstName: string;
   lastName: string;
@@ -80,6 +81,7 @@ function mapBackendSessionUser(user: BackendSessionUser): SessionUser {
     email: user.email,
     role,
     accountStatus,
+    suspension: user.suspension ?? null,
     emailVerified: user.emailVerified,
     // /auth/me provides a boolean, not the email verification timestamp.
     emailVerifiedAt: null,

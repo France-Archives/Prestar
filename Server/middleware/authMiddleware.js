@@ -1,6 +1,7 @@
 // Server/middleware/authMiddleware.js
 import jwt from "jsonwebtoken";
 import { User } from "../models/index.js";
+import { canSignIn } from "../utils/accountStatus.js";
 export default async function authMiddleware(req, res, next) {
   const authHeader = req.headers?.authorization;
   const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
@@ -31,7 +32,7 @@ export default async function authMiddleware(req, res, next) {
     const user = await User.findByPk(payload.id);
     // Tokens issued before token_version existed carry no claim and count as version 0.
     const tokenVersion = payload.tv ?? 0;
-    if (!user || user.status?.toLowerCase() !== "active" || tokenVersion !== (user.token_version ?? 0)) {
+    if (!canSignIn(user) || tokenVersion !== (user.token_version ?? 0)) {
       return res.status(401).json({ error: "Invalid or expired session." });
     }
 
