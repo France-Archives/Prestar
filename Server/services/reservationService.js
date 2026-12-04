@@ -5,6 +5,7 @@ import {
   BookCopy,
   BorrowedBook,
   BorrowRequest,
+  Notification,
   Reservation,
   User,
   sequelize,
@@ -557,7 +558,18 @@ export async function processNextInReservationQueue(bookId) {
 
   if (skipped.length > 0) {
     const book = await Book.findByPk(bookId, { attributes: ["title"] });
+    const startOfToday = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`); // UTC, like the eligibility checks
     for (const { resRow, flagReason } of skipped) {
+      // At most one skip notice per reservation per day, however many copies are released.
+      const alreadyTold = await Notification.count({
+        where: {
+          type: "RESERVATION_SKIPPED",
+          related_entity_type: "RESERVATION",
+          related_entity_id: resRow.reservation_id,
+          created_at: { [Op.gte]: startOfToday },
+        },
+      });
+      if (alreadyTold) continue;
       await createNotification({
         userId: resRow.user_id,
         type: "RESERVATION_SKIPPED",
