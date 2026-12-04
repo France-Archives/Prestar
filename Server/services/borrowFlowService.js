@@ -818,7 +818,17 @@ export async function reviewBorrowRequest({
  * Step 4: Librarian marks a reserved loan picked up (Confirm Handover).
  * Accepts either borrowId (from borrowed_books) or requestId (from borrow_requests).
  */
-export async function pickupBook({ borrowId, requestId, issuerId, copyBarcode }) {
+export async function pickupBook(args) {
+  try {
+    return await pickupBookTx(args);
+  } catch (err) {
+    // Expire in its own committed step (releases the copy, serves the queue), then report the error.
+    if (err?.code === "PICKUP_EXPIRED") await expireStalePickups();
+    throw err;
+  }
+}
+
+async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
   return withActor(issuerId, async (transaction) => {
     let loan;
     if (borrowId) {
@@ -896,16 +906,7 @@ export async function pickupBook({ borrowId, requestId, issuerId, copyBarcode })
       request.pickup_deadline &&
       new Date() > new Date(request.pickup_deadline)
     ) {
-      await loan.update({ status: "Cancelled" }, { transaction });
-      await copy.update({ status: "Available" }, { transaction });
-      await BorrowRequest.update(
-        { status: "Expired" },
-        {
-          where: { request_id: request.request_id },
-          fields: ["status"],
-          transaction,
-        },
-      );
+      // Throwing rolls this transaction back; the expiry itself is committed below.
       throw new BorrowFlowError(
         409,
         "PICKUP_EXPIRED",
