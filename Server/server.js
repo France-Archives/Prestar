@@ -4,20 +4,29 @@ import { startOtpCleanup } from "./services/otpService.js";
 import { expireStalePickups } from "./services/borrowFlowService.js";
 import { expireOverdueVerifications } from "./services/academicTermService.js";
 import { loadSettings } from "./services/settingsService.js";
+import { sendLoanNotices } from "./services/loanNoticeService.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOUSEKEEPING_MS = 15 * 60 * 1000;
 
 startOtpCleanup();
 
-// Releases copies of unclaimed pickups (and serves the queue) and expires CORs even when nobody calls the API.
+// Circulation housekeeping, also when nobody calls the API: releases copies of unclaimed pickups
+// (including Ready reservations past their hold, via their linked request) and serves the queue,
+// expires CORs, and sends due-soon / overdue notices. Each step runs even if another fails.
 async function housekeeping() {
-  try {
-    await loadSettings(); // picks up limits the admin saved, also from other server processes
-    await expireStalePickups();
-    await expireOverdueVerifications(new Date());
-  } catch (error) {
-    console.error("[Housekeeping]:", error.message);
+  const steps = {
+    loadSettings, // picks up limits the admin saved, also from other server processes
+    expireStalePickups,
+    expireOverdueVerifications: () => expireOverdueVerifications(new Date()),
+    sendLoanNotices: () => sendLoanNotices(new Date()),
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    try {
+      await step();
+    } catch (error) {
+      console.error(`[Housekeeping] ${name}:`, error.message);
+    }
   }
 }
 housekeeping();

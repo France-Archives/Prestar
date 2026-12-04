@@ -21,7 +21,7 @@ import {
 import withActor from "../utils/withActor.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
 import { getActiveTerm } from "./academicTermService.js";
-import { closeReadyReservation, processNextInReservationQueue } from "./reservationService.js";
+import { closeReadyReservation, dispatchQueueAfterCommit, processNextInReservationQueue } from "./reservationService.js";
 import { createNotification } from "./notificationService.js";
 
 function formatNoticeDate(date) {
@@ -116,7 +116,7 @@ export async function expireStalePickups() {
 
   // Released copies go to the next student in the queue, after commit so the copy reads as Available.
   for (const bookId of new Set(expired.map((row) => String(row.book_id)))) {
-    processNextInReservationQueue(bookId).catch((err) => console.error("[Queue dispatch after expiry]:", err.message));
+    await processNextInReservationQueue(bookId).catch((err) => console.error("[Queue dispatch after expiry]:", err.message));
   }
   return expired.length;
 }
@@ -454,10 +454,7 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       requestId: request.request_id, userId, bookId: request.book_id, status: "Cancelled", remarks: "Request cancelled by the student", transaction,
     });
 
-    // Asynchronously dispatch any waiting reservations for this title
-    setImmediate(() => {
-      processNextInReservationQueue(request.book_id).catch(console.error);
-    });
+    dispatchQueueAfterCommit(transaction, request.book_id);
 
     return {
       id: request.request_id,
@@ -558,9 +555,7 @@ export async function reviewBorrowRequest({
         console.warn("[Notification] Error creating BORROW_REQUEST_REJECTED notification:", notifErr.message);
       }
 
-      setImmediate(() => {
-        processNextInReservationQueue(request.book_id).catch(console.error);
-      });
+      dispatchQueueAfterCommit(transaction, request.book_id);
 
       return {
         message: "Request rejected successfully.",
@@ -746,6 +741,7 @@ export async function reviewBorrowRequest({
           { status: "Available" },
           { where: { copy_id: borrowedBook.copy_id }, transaction },
         );
+        dispatchQueueAfterCommit(transaction, request.book_id); // the swapped-out copy is free again
         await BookCopy.update(
           { status: "Reserved" },
           { where: { copy_id: chosenCopyId }, transaction },
@@ -1128,10 +1124,7 @@ export async function rejectPickupBook({ borrowId, requestId, staffId, remarks, 
       console.warn("[Notification] Error creating HANDOVER_REJECTED notification:", notifErr.message);
     }
 
-    // Asynchronously dispatch any waiting reservations for this title
-    setImmediate(() => {
-      processNextInReservationQueue(request.book_id).catch(console.error);
-    });
+    dispatchQueueAfterCommit(transaction, request.book_id);
 
     return {
       message: "Pickup request rejected successfully. The assigned copy has been released.",

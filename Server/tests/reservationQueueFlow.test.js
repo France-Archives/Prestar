@@ -8,6 +8,7 @@ import {
   BorrowedBook,
   BorrowRequest,
   Category,
+  Notification,
   Reservation,
   Student,
   StudentVerification,
@@ -147,6 +148,7 @@ describe("Reservation FIFO Queue & Dual-Checkpoint Flag Enforcement Test Suite",
   after(async () => {
     try {
       const userIds = [eligibleStudent1?.user_id, eligibleStudent2?.user_id, flaggedStudent?.user_id].filter(Boolean);
+      await Notification.destroy({ where: { user_id: userIds } });
       await Reservation.destroy({ where: { user_id: userIds } });
       await BorrowedBook.destroy({ where: { book_id: testBookZeroCopies.book_id } });
       await BorrowRequest.destroy({ where: { book_id: testBookZeroCopies.book_id } });
@@ -259,13 +261,19 @@ describe("Reservation FIFO Queue & Dual-Checkpoint Flag Enforcement Test Suite",
     assert.equal(result.studentId, eligibleStudent2.user_id);
     assert.equal(result.copyId, newCopy.copy_id);
 
-    // Verify Student 1's reservation was updated to 'Cancelled' with exact flag reason in remarks
+    // Student 1 keeps their place: still Waiting, still first in line, and told why they were skipped
     const student1Res = await Reservation.findOne({
       where: { user_id: eligibleStudent1.user_id, book_id: testBookZeroCopies.book_id },
     });
-    assert.equal(student1Res.status, "Cancelled");
-    assert.ok(student1Res.remarks.startsWith("Skipped:"));
-    assert.ok(student1Res.remarks.includes("verification"));
+    assert.equal(student1Res.status, "Waiting");
+    const [mine] = (await listMyReservations(eligibleStudent1.user_id)).reservations;
+    assert.equal(mine.queuePosition, 1);
+    const skipNotice = await Notification.findOne({
+      where: { user_id: eligibleStudent1.user_id, type: "RESERVATION_SKIPPED", related_entity_id: student1Res.reservation_id },
+    });
+    assert.ok(skipNotice);
+    assert.ok(skipNotice.message.includes("verification"));
+    assert.ok(skipNotice.message.includes("keep your place"));
 
     // Verify Student 2's reservation was updated to 'Ready'
     const student2Res = await Reservation.findOne({

@@ -81,7 +81,13 @@ test("Permission check on POST /api/fines/:id/waive (no DB required)", async (t)
       status: "Active",
     }));
 
-    context.mock.method(sequelize, "transaction", async (cb) => cb({}));
+    // Fake transaction: runs afterCommit hooks (notifications) once the callback succeeds.
+    context.mock.method(sequelize, "transaction", async (cb) => {
+      const hooks = [];
+      const result = await cb({ afterCommit: (fn) => hooks.push(fn) });
+      for (const hook of hooks) await hook();
+      return result;
+    });
     context.mock.method(sequelize, "query", accessRows("ADMIN", ["FINE_PAYMENT", "FINE_WAIVE"]));
 
     context.mock.method(Penalty, "findByPk", async () => {
