@@ -25,7 +25,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | `CIRCULATION` | Desk work: requests, handover, returns, lost books, reservations, renewals, staff dashboard |
 | `COR_REVIEW` | COR queue, approve or reject, view COR images |
 | `FINE_PAYMENT` | Fines list, payment history, record cash payments |
-| `FINE_WAIVE` | Waive fines |
+| `FINE_WAIVE` | Waive fines, void payments |
 | `CATALOG_MANAGE` | Add and edit books, copies, categories and authors; archive books; withdraw copies |
 | `SHELF_MANAGE` | Move copies between shelves |
 | `USER_MANAGE` | User list, create staff accounts, assign roles, account status, suspensions |
@@ -180,9 +180,10 @@ Mounted at both `/api/fines` and `/api/penalties`. Payments are cash, recorded b
 |---|---|---|---|---|
 | GET | /api/me/fines | Login | /api/me/penalties, /api/fines/my | Own fines |
 | GET | /api/fines | FINE_PAYMENT | | All fines |
-| GET | /api/fines/payments | FINE_PAYMENT | | Payment history |
+| GET | /api/fines/payments | FINE_PAYMENT | | Payment history: completed and voided payments (`paymentStatus`, plus `voidedAt`, `voidedByName`, `voidReason` when voided) |
 | POST | /api/fines/:id/payments | FINE_PAYMENT | | Record a cash payment |
 | POST | /api/fines/:id/waive | FINE_WAIVE | | Waive a fine |
+| POST | /api/fines/payments/:paymentId/void | FINE_WAIVE | | Void a completed payment recorded by mistake (required `reason`, up to 2000 characters). The payment stays in the history as `Voided` (with `voidedAt`, `voidedByName`, `voidReason`), its fine is `Unpaid` again and the student is notified. 404 unknown payment, 409 not Completed, 422 missing reason. A voided payment's receipt number can be used again. |
 
 ### Academic terms and COR verification
 

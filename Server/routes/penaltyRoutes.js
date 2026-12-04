@@ -7,6 +7,7 @@ import {
   recordPaymentHandler,
   waiveFineHandler,
   getPaymentsHandler,
+  voidPaymentHandler,
   getMyFinesHandler,
 } from "../controllers/penaltyController.js";
 
@@ -18,6 +19,9 @@ router.use(authMiddleware);
 // Settled payments history for staff Payment Recording screen (Payment History table)
 // Placed before /:id routes so "payments" is not parsed as an ID parameter
 router.get("/payments", staffOnly, getPaymentsHandler);
+
+// Admin voids a payment recorded by mistake (the fine becomes unpaid again)
+router.post("/payments/:paymentId/void", requirePermission("FINE_WAIVE"), voidPaymentHandler);
 
 // Staff list of fines (defaults to all, or filtered by ?status=Unpaid, etc.)
 router.get("/", staffOnly, getFinesHandler);

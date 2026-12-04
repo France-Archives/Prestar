@@ -4,6 +4,7 @@ import {
   recordCashPayment,
   listStaffPayments,
   waivePenalty,
+  voidPayment,
   getStudentFines,
 } from "../services/penaltyPaymentService.js";
 import { BorrowFlowError } from "../services/borrowFlowService.js";
@@ -49,6 +50,15 @@ export async function waiveFineHandler(req, res, next) {
   try {
     const penaltyId = req.params.id || req.params.penaltyId;
     const result = await waivePenalty(penaltyId, req.body, req.user?.id);
+    return res.status(200).json(result);
+  } catch (error) {
+    return handleServiceError(error, res, next);
+  }
+}
+
+export async function voidPaymentHandler(req, res, next) {
+  try {
+    const result = await voidPayment(req.params.paymentId, req.body, req.user?.id);
     return res.status(200).json(result);
   } catch (error) {
     return handleServiceError(error, res, next);

@@ -13,6 +13,7 @@ import {
 import { BorrowFlowError } from "./borrowFlowService.js";
 import { createNotification } from "./notificationService.js";
 import withActor from "../utils/withActor.js";
+import { recordAuditEntry } from "./auditLogService.js";
 
 /**
  * Normalizes penalty types to frontend enum values.
@@ -129,6 +130,10 @@ export function formatStaffPayment(payment) {
     fineTypeLabel: penalty.penalty_type || "Penalty",
     bookTitle: book.title || "Unknown Book",
     remarks: plain.remarks || null,
+    voidedAt: plain.voided_at ? new Date(plain.voided_at).toISOString() : null,
+    voidedByUserId: plain.voided_by ? String(plain.voided_by) : null,
+    voidedByName: plain.voider ? `${plain.voider.first_name || ""} ${plain.voider.last_name || ""}`.trim() || null : null,
+    voidReason: plain.void_reason || null,
     student: {
       id: student.user_id ? String(student.user_id) : "",
       userId: student.user_id ? String(student.user_id) : "",
@@ -286,7 +291,8 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
   }
 
   // Check unique receipt_no across payments
-  const existingReceipt = await Payment.findOne({ where: { receipt_no: cleanReceipt } });
+  // A voided payment frees its receipt number (uq_payments_receipt_no_not_voided)
+  const existingReceipt = await Payment.findOne({ where: { receipt_no: cleanReceipt, payment_status: { [Op.ne]: "Voided" } } });
   if (existingReceipt) {
     throw new BorrowFlowError(
       409,
@@ -342,7 +348,7 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
       }
     });
   } catch (err) {
-    // payments_receipt_no_key: another payment took this receipt number concurrently
+    // uq_payments_receipt_no_not_voided: another payment took this receipt number concurrently
     if (err?.original?.code === "23505") {
       throw new BorrowFlowError(
         409,
@@ -375,44 +381,47 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
   };
 }
 
+// Student, book, recorder and voider of a payment, as formatStaffPayment reads them.
+function paymentIncludes() {
+  return [
+    {
+      model: Penalty,
+      as: "penalty",
+      include: [
+        {
+          model: BorrowedBook,
+          as: "borrow",
+          include: [
+            { model: Book, as: "book", attributes: ["book_id", "title"] },
+            {
+              model: BorrowRequest,
+              as: "request",
+              include: [
+                {
+                  model: Student,
+                  as: "student",
+                  attributes: ["user_id", "student_number"],
+                  include: [{ model: User, as: "user", attributes: ["user_id", "email", "first_name", "last_name"] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { model: User, as: "receiver", attributes: ["user_id", "first_name", "last_name", "role"] },
+    { model: User, as: "voider", attributes: ["user_id", "first_name", "last_name"] },
+  ];
+}
+
 /**
  * Settled Payments API for the frontend Payment Recording screen (Payment History table).
  */
 export async function listStaffPayments({ search, page = 1, limit = 50 } = {}) {
+  // Voided payments stay in the history, marked Voided with the reason; they never count as paid.
   const payments = await Payment.findAll({
-    where: { payment_status: "Completed" },
-    include: [
-      {
-        model: Penalty,
-        as: "penalty",
-        include: [
-          {
-            model: BorrowedBook,
-            as: "borrow",
-            include: [
-              { model: Book, as: "book", attributes: ["book_id", "title"] },
-              {
-                model: BorrowRequest,
-                as: "request",
-                include: [
-                  {
-                    model: Student,
-                    as: "student",
-                    attributes: ["user_id", "student_number"],
-                    include: [{ model: User, as: "user", attributes: ["user_id", "email", "first_name", "last_name"] }],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        model: User,
-        as: "receiver",
-        attributes: ["user_id", "first_name", "last_name", "role"],
-      },
-    ],
+    where: { payment_status: { [Op.in]: ["Completed", "Voided"] } },
+    include: paymentIncludes(),
     order: [["paid_at", "DESC"], ["created_at", "DESC"]],
   });
 
@@ -447,6 +456,86 @@ export async function listStaffPayments({ search, page = 1, limit = 50 } = {}) {
     total,
     page: numPage,
     limit: numLimit,
+  };
+}
+
+/**
+ * Voids a Completed payment recorded by mistake (admin only, FINE_WAIVE). The payment row stays,
+ * marked Voided with who, when and why; its penalty goes back to Unpaid, so the student is blocked again.
+ */
+export async function voidPayment(paymentId, payload, adminUserId) {
+  const id = Number(paymentId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new BorrowFlowError(400, "VALIDATION_ERROR", "Payment ID must be a positive integer.");
+  }
+  const reason = typeof payload?.reason === "string" ? payload.reason.trim() : "";
+  if (!reason || reason.length > 2000) {
+    throw new BorrowFlowError(422, "VALIDATION_ERROR", "A reason (up to 2000 characters) is required to void a payment.");
+  }
+
+  const found = await Payment.findByPk(id, { attributes: ["payment_id", "penalty_id"] });
+  if (!found) {
+    throw new BorrowFlowError(404, "NOT_FOUND", "We could not find that payment.");
+  }
+
+  let voided = null;
+  await withActor(adminUserId, async (transaction) => {
+    // Lock the penalty first, as recordCashPayment and waivePenalty do, then the payment.
+    const penalty = await Penalty.findByPk(found.penalty_id, { transaction, lock: transaction.LOCK.UPDATE });
+    const payment = await Payment.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (payment.payment_status !== "Completed") {
+      throw new BorrowFlowError(409, "INVALID_STATE", `Only a completed payment can be voided; this one is ${payment.payment_status}.`);
+    }
+
+    await payment.update(
+      { payment_status: "Voided", voided_by: adminUserId, voided_at: new Date(), void_reason: reason },
+      { transaction },
+    );
+    // Full payment only: the one completed payment was the whole settlement.
+    await penalty.update({ status: "Unpaid" }, { transaction });
+
+    const amount = Number(payment.amount).toFixed(2);
+    await recordAuditEntry({
+      actorUserId: adminUserId,
+      action: "PAYMENT_VOIDED",
+      entityTable: "payments",
+      entityId: payment.payment_id,
+      summary: `Voided payment of ₱${amount} (Receipt: ${payment.receipt_no || "N/A"}) for penalty #${penalty.penalty_id}: ${reason}`,
+      oldValues: { payment_status: "Completed", penalty_status: "Paid" },
+      newValues: { payment_status: "Voided", penalty_status: "Unpaid", void_reason: reason },
+      transaction,
+    });
+
+    const borrow = await BorrowedBook.findByPk(penalty.borrow_id, {
+      attributes: ["borrow_id", "request_id", "book_id"],
+      include: [
+        { model: Book, as: "book", attributes: ["title"] },
+        { model: BorrowRequest, as: "request", attributes: ["user_id"] },
+      ],
+      transaction,
+    });
+    if (borrow?.request?.user_id) {
+      await createNotification({
+        userId: borrow.request.user_id,
+        type: "FINE_ASSESSED",
+        title: "Payment voided",
+        message: `Your payment of ₱${amount} (Receipt No. ${payment.receipt_no || "N/A"}) for "${borrow.book?.title || "your borrowed book"}" was voided: ${reason}. The fine is unpaid again; please settle it at the library counter.`,
+        relatedEntityType: "PENALTY",
+        relatedEntityId: penalty.penalty_id,
+        transaction,
+      });
+    }
+    voided = payment;
+  });
+
+  const reloaded = await Payment.findByPk(voided.payment_id, {
+    include: paymentIncludes(),
+  });
+
+  return {
+    message: "Payment voided. The fine is unpaid again.",
+    payment: formatStaffPayment(reloaded),
+    fine: { id: String(reloaded.penalty_id), status: reloaded.penalty.status },
   };
 }
 

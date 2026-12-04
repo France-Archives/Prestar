@@ -48,6 +48,18 @@ export default function definePayment(sequelize) {
         type: DataTypes.TEXT,
         allowNull: true,
       },
+      voided_by: {
+        type: DataTypes.BIGINT,
+        allowNull: true,
+      },
+      voided_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      void_reason: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,
