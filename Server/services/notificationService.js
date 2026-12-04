@@ -30,6 +30,17 @@ export async function createNotification({
     throw new Error("userId, type, and message are required for creating a notification.");
   }
 
+  // Inside a transaction the notice waits for the commit: a failed insert would abort the
+  // transaction and roll back the business change, and a rolled-back change must not be announced.
+  if (transaction) {
+    transaction.afterCommit(() =>
+      createNotification({ userId, type, title, message, relatedEntityType, relatedEntityId }).catch((err) =>
+        console.warn(`[Notification] Could not send ${type} to user ${userId}:`, err.message),
+      ),
+    );
+    return null;
+  }
+
   const notification = await Notification.create(
     {
       user_id: userId,
