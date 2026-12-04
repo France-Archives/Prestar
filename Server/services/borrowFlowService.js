@@ -219,7 +219,7 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
   const activeLoansForBook = await BorrowedBook.count({
     where: {
       book_id: bookId,
-      status: { [Op.in]: ["Reserved", "Borrowed"] },
+      status: "Borrowed", // a Reserved loan is already counted through its Approved request
     },
     include: [
       {
@@ -249,7 +249,7 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
 
   const totalActiveLoans = await BorrowedBook.count({
     where: {
-      status: { [Op.in]: ["Reserved", "Borrowed"] },
+      status: "Borrowed", // a Reserved loan is already counted through its Approved request
     },
     include: [
       {

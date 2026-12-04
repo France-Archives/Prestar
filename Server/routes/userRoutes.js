@@ -6,7 +6,7 @@ import { getUsers } from "../controllers/userController.js";
 
 const router = Router();
 
-// Staff (Admin, Librarian) can get all users sorted by role and status
+// Users with USER_MANAGE (admins) can list all users sorted by role and status
 router.get("/", authMiddleware, requirePermission("USER_MANAGE"), getUsers);
 
 export default router;

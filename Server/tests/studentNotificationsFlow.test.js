@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import test, { describe, it, before, after } from "node:test";
 import {
-  AcademicTerm,
   Author,
   Book,
   BookCopy,
@@ -27,6 +26,7 @@ import {
   createReservation,
   processNextInReservationQueue,
 } from "../services/reservationService.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
 
 describe("Student Lifecycle Notifications Test Suite", () => {
   const uniqueSuffix = Date.now();
@@ -50,15 +50,7 @@ describe("Student Lifecycle Notifications Test Suite", () => {
       author = await Author.create({ name: `Author_${uniqueSuffix}` });
     }
 
-    activeTerm = await AcademicTerm.findOne({ where: { status: "Active" } });
-    if (!activeTerm) {
-      activeTerm = await AcademicTerm.create({
-        term_name: `Term_${uniqueSuffix}`,
-        start_date: "2026-01-01",
-        end_date: "2026-12-31",
-        status: "Active",
-      });
-    }
+    activeTerm = await getOrCreateTermForDate(new Date());
 
     // Create admin user for reviewing/pickup
     adminUser = await User.create({

@@ -104,7 +104,7 @@ export async function createReservation({ userId, bookId, requestedDays = 7 }) {
   const activeLoansForBook = await BorrowedBook.count({
     where: {
       book_id: bookId,
-      status: { [Op.in]: ["Reserved", "Borrowed"] },
+      status: "Borrowed", // a Reserved loan is already counted through its Approved request
     },
     include: [
       {
@@ -143,7 +143,7 @@ export async function createReservation({ userId, bookId, requestedDays = 7 }) {
   // 5. Total active library limit check: MAX_ACTIVE_BORROWS
   const totalActiveLoans = await BorrowedBook.count({
     where: {
-      status: { [Op.in]: ["Reserved", "Borrowed"] },
+      status: "Borrowed", // a Reserved loan is already counted through its Approved request
     },
     include: [
       {

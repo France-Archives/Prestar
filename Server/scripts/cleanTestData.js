@@ -28,6 +28,17 @@ import {
 
 const isDryRun = process.argv.includes("--dry-run");
 
+// Only ever run against a test database: npm test uses <DB_NAME>_test (see scripts/createTestDb.js).
+const dbName = sequelize.getDatabaseName();
+if (process.env.NODE_ENV !== "test" && !dbName?.endsWith("_test")) {
+  console.error(`Refusing to clean "${dbName}": set NODE_ENV=test or point DB_NAME at a database ending in _test.`);
+  process.exit(1);
+}
+
+// Test fixtures tag their rows with a Date.now() stamp: a standalone 13-digit number starting with 1.
+const TEST_STAMP = "(^|[^0-9])1[0-9]{12}([^0-9]|$)";
+const stamped = (column) => sequelize.where(sequelize.col(column), { [Op.regexp]: TEST_STAMP });
+
 async function runCleanup() {
   console.log(`\n🧹 Starting Database Test Data Cleanup (${isDryRun ? "DRY RUN - No changes will be saved" : "LIVE RUN"})...\n`);
 
@@ -35,12 +46,7 @@ async function runCleanup() {
     // 1. Find Test Users (emails or names generated with timestamps or test prefixes)
     const testUsers = await User.findAll({
       where: {
-        [Op.or]: [
-          sequelize.where(sequelize.col("email"), { [Op.regexp]: "[0-9]{10,}" }),
-          { email: { [Op.like]: "%@example.com%" } },
-          { email: { [Op.like]: "test_%" } },
-          sequelize.where(sequelize.col("last_name"), { [Op.regexp]: "[0-9]{10,}" }),
-        ],
+        [Op.or]: [stamped("email"), stamped("last_name")],
       },
       attributes: ["user_id", "email", "role"],
     });
@@ -51,12 +57,7 @@ async function runCleanup() {
     // 2. Find Test Books
     const testBooks = await Book.findAll({
       where: {
-        [Op.or]: [
-          sequelize.where(sequelize.col("title"), { [Op.regexp]: "[0-9]{10,}" }),
-          { title: { [Op.like]: "Test Book%" } },
-          { title: { [Op.like]: "%Shelf Book Title%" } },
-          sequelize.where(sequelize.col("isbn"), { [Op.regexp]: "^(978-)?(TEST|SH|AUD|FINE|TERMS)-" }),
-        ],
+        [Op.or]: [stamped("title"), stamped("isbn")],
       },
       attributes: ["book_id", "title", "isbn"],
     });
@@ -67,11 +68,7 @@ async function runCleanup() {
     // 3. Find Test Academic Terms
     const testTerms = await AcademicTerm.findAll({
       where: {
-        [Op.or]: [
-          sequelize.where(sequelize.col("term_name"), { [Op.regexp]: "[0-9]{10,}" }),
-          { term_name: { [Op.like]: "Test Term%" } },
-          { term_name: { [Op.like]: "Term Test%" } },
-        ],
+        [Op.or]: [stamped("term_name")],
       },
       attributes: ["term_id", "term_name"],
     });
@@ -82,10 +79,7 @@ async function runCleanup() {
     // 4. Find Test Authors
     const testAuthors = await Author.findAll({
       where: {
-        [Op.or]: [
-          sequelize.where(sequelize.col("last_name"), { [Op.regexp]: "[0-9]{10,}" }),
-          { last_name: { [Op.like]: "Test%" } },
-        ],
+        [Op.or]: [stamped("first_name"), stamped("last_name")],
       },
       attributes: ["author_id", "first_name", "last_name"],
     });
@@ -95,10 +89,7 @@ async function runCleanup() {
     // 5. Find Test Categories
     const testCategories = await Category.findAll({
       where: {
-        [Op.or]: [
-          sequelize.where(sequelize.col("category_name"), { [Op.regexp]: "[0-9]{10,}" }),
-          { category_name: { [Op.like]: "%Test%" } },
-        ],
+        [Op.or]: [stamped("category_name")],
       },
       attributes: ["category_id", "category_name"],
     });
@@ -229,13 +220,7 @@ async function runCleanup() {
 
       // G. Delete test OTPs
       await EmailOtp.destroy({
-        where: {
-          [Op.or]: [
-            sequelize.where(sequelize.col("email"), { [Op.regexp]: "[0-9]{10,}" }),
-            { email: { [Op.like]: "%@example.com%" } },
-            { email: { [Op.like]: "test_%" } },
-          ],
-        },
+        where: stamped("email"),
         transaction,
       });
     });

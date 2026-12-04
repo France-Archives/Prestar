@@ -309,11 +309,18 @@ test("Audit Logs API Suite (Staff Activity & From/To Date Range)", async (t) => 
     assert.ok(res.json?.data?.length <= 5);
   });
 
-  await t.test("8. GET /api/audit-logs alias also works for Librarian and Admin", async () => {
-    const res = await mockRequest(app, {
+  await t.test("8. GET /api/audit-logs alias works for Admin and refuses Librarians (AUDIT_VIEW is admin only)", async () => {
+    const libRes = await mockRequest(app, {
       method: "GET",
       url: "/api/audit-logs?pageSize=3",
       headers: librarianHeaders,
+    });
+    assert.equal(libRes.status, 403);
+
+    const res = await mockRequest(app, {
+      method: "GET",
+      url: "/api/audit-logs?pageSize=3",
+      headers: adminHeaders,
     });
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.json?.data));

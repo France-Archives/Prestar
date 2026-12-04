@@ -13,11 +13,11 @@ import {
   Student,
   StudentVerification,
   User,
-  AcademicTerm,
   sequelize,
 } from "../models/index.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
 
 async function mockRequest(expressApp, { method, url, headers = {}, body = null }) {
   const reqHeaders = { ...headers };
@@ -66,16 +66,7 @@ test("Shelf Locator, Pickup Release Response, and Return Shelf Update Suite", as
   const passwordHash = await bcrypt.hash("Password123!", 10);
 
   // 1. Resolve Active Academic Term
-  let activeTerm = await AcademicTerm.findOne({ where: { status: "Active" } });
-  if (!activeTerm) {
-    activeTerm = await AcademicTerm.create({
-      term_name: `Test Term Shelf ${stamp}`,
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      cor_deadline: "2026-12-31",
-      status: "Active",
-    });
-  }
+  let activeTerm = await getOrCreateTermForDate(new Date());
 
   // 2. Create Librarian
   const libUser = await User.create({

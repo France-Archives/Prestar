@@ -11,7 +11,6 @@ import {
   EmailOtp,
   Student,
   User,
-  AcademicTerm,
   StudentVerification,
   sequelize,
 } from "../models/index.js";
@@ -32,6 +31,7 @@ import {
   getTopBorrowedBooks,
   listBooks,
 } from "../services/bookService.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
 
 describe("Book Process & Frontend Form Integration Test Suite", () => {
   let testUser;
@@ -58,15 +58,7 @@ describe("Book Process & Frontend Form Integration Test Suite", () => {
     });
 
     // 2. Setup active academic term
-    testTerm = await AcademicTerm.findOne({ where: { status: "Active" } });
-    if (!testTerm) {
-      testTerm = await AcademicTerm.create({
-        term_name: `Term ${uniqueSuffix}`,
-        start_date: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-        end_date: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
-        status: "Active",
-      });
-    }
+    testTerm = await getOrCreateTermForDate(new Date());
 
     // 3. Setup test book with an available copy
     const author = await Author.create({

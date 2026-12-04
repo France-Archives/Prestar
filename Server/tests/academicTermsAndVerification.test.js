@@ -17,6 +17,22 @@ import {
 } from "../services/academicTermService.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
 
+// Approval needs the COR's term to be the single Active term: make `term` Active for `fn`, then restore.
+// Relies on test files running one at a time (npm test uses --test-concurrency=1).
+async function asActiveTerm(term, fn) {
+  const previous = await AcademicTerm.findOne({ where: { status: "Active" } });
+  if (previous?.term_id === term.term_id) return fn();
+  const termStatus = term.status;
+  await previous?.update({ status: "Upcoming" });
+  await term.update({ status: "Active" });
+  try {
+    return await fn();
+  } finally {
+    await term.update({ status: termStatus });
+    await previous?.update({ status: "Active" });
+  }
+}
+
 describe("Academic Terms & COR Verification Lifecycle Test Suite", () => {
   let librarianUser;
   let studentUser;
@@ -123,12 +139,12 @@ describe("Academic Terms & COR Verification Lifecycle Test Suite", () => {
         submitted_at: new Date("2026-10-14"),
       });
 
-      const approved = await approveStudentVerification({
+      const approved = await asActiveTerm(tempTerm, () => approveStudentVerification({
         verificationId: verification.verification_id,
         reviewerId: librarianUser.id,
         approvalDate,
         remarks: "COR verified for First Term",
-      });
+      }));
 
       assert.equal(approved.status, "Approved");
       assert.equal(approved.validFrom, "2026-10-15"); // Start date filled upon approval
@@ -151,12 +167,12 @@ describe("Academic Terms & COR Verification Lifecycle Test Suite", () => {
         submitted_at: new Date("2027-02-05"),
       });
 
-      const approved = await approveStudentVerification({
+      const approved = await asActiveTerm(tempTerm, () => approveStudentVerification({
         verificationId: verification.verification_id,
         reviewerId: librarianUser.id,
         approvalDate,
         remarks: "Approved for Second Term",
-      });
+      }));
 
       assert.equal(approved.status, "Approved");
       assert.equal(approved.validFrom, "2027-02-10");
@@ -178,12 +194,12 @@ describe("Academic Terms & COR Verification Lifecycle Test Suite", () => {
         submitted_at: new Date("2027-06-01"),
       });
 
-      const approved = await approveStudentVerification({
+      const approved = await asActiveTerm(tempTerm, () => approveStudentVerification({
         verificationId: verification.verification_id,
         reviewerId: librarianUser.id,
         approvalDate,
         remarks: "Approved for Summer Term",
-      });
+      }));
 
       assert.equal(approved.status, "Approved");
       assert.equal(approved.validFrom, "2027-06-05");
