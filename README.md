@@ -90,10 +90,10 @@ npm run test:db   # drops and recreates the test database, then applies the migr
 npm test          # runs every test in tests/
 ```
 
-- The test database is `TEST_DB_NAME` if set (it must end in `_test`), otherwise `<DB_NAME>_test`. It uses the same `DB_HOST`, `DB_USER` and `DB_PASSWORD` as the app. `npm test` reads `TEST_DB_NAME` too, but falls back to `prestar_test`, so set `TEST_DB_NAME` if your `DB_NAME` is not `prestar`.
+- The test database is `TEST_DB_NAME` if set (it must end in `_test`), otherwise `prestar_test`, for both `npm run test:db` and `npm test`. It uses the same `DB_HOST`, `DB_USER` and `DB_PASSWORD` as the app.
 - `npm run test:db` builds the database the way a fresh install does: the base schema plus every later migration, without `20261007` and `20261008`. Run it again after adding a migration.
 - `npm test` sets `NODE_ENV=test` and clears `GMAIL_REFRESH_TOKEN`, so no email is sent.
-- `npm run clean:test-data` (or `clean:test-data:dry` to preview) removes leftover test rows; it also only runs against a `_test` database or with `NODE_ENV=test`.
+- `npm run clean:test-data` (or `clean:test-data:dry` to preview) removes leftover test rows; it refuses to run unless `DB_NAME` ends in `_test`.
 
 ### Client
 
