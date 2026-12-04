@@ -306,8 +306,8 @@ describe("Concurrency and limit counting", () => {
 
     it("admin copiesByStatus lists the copy statuses the database allows", async () => {
       const { copiesByStatus } = await getAdminDashboardData(staff.user_id);
-      for (const key of ["AVAILABLE", "BORROWED", "RESERVED", "MAINTENANCE", "LOST"]) assert.ok(key in copiesByStatus, key);
-      for (const key of ["DAMAGED", "WITHDRAWN", "IN_REPAIR"]) assert.ok(!(key in copiesByStatus), key);
+      for (const key of ["AVAILABLE", "BORROWED", "RESERVED", "MAINTENANCE", "LOST", "WITHDRAWN"]) assert.ok(key in copiesByStatus, key);
+      for (const key of ["DAMAGED", "IN_REPAIR"]) assert.ok(!(key in copiesByStatus), key);
     });
   });
 
