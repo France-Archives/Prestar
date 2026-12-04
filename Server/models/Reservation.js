@@ -11,5 +11,6 @@ export default function defineReservation(sequelize) {
     expires_at: { type: DataTypes.DATE, allowNull: true },
     closed_at: { type: DataTypes.DATE, allowNull: true },
     remarks: { type: DataTypes.TEXT, allowNull: true },
+    requested_days: { type: DataTypes.SMALLINT, allowNull: true },
   }, { tableName: "reservations", timestamps: false });
 }

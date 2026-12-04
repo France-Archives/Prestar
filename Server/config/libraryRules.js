@@ -19,6 +19,8 @@ function positiveInteger(name, fallback) {
 export let PICKUP_WINDOW_DAYS = positiveInteger("PICKUP_WINDOW_DAYS", 3);
 export let RESERVATION_HOLD_DAYS = positiveInteger("RESERVATION_HOLD_DAYS", 3);
 export const MAX_REQUEST_DAYS = positiveInteger("MAX_REQUEST_DAYS", 60);
+// Loan length used when a request has none of its own (e.g. a reservation made before requested_days was stored).
+export const DEFAULT_LOAN_DAYS = positiveInteger("DEFAULT_LOAN_DAYS", 7);
 export let MAX_ACTIVE_BORROWS = positiveInteger("MAX_ACTIVE_BORROWS", 10);
 export let MAX_COPIES_PER_BOOK = positiveInteger("MAX_COPIES_PER_BOOK", 2);
 export let RENEWAL_LIMIT = positiveInteger("RENEWAL_LIMIT", 1);

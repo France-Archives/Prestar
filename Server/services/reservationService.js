@@ -10,8 +10,10 @@ import {
   sequelize,
 } from "../models/index.js";
 import {
+  DEFAULT_LOAN_DAYS,
   MAX_ACTIVE_BORROWS,
   MAX_COPIES_PER_BOOK,
+  MAX_REQUEST_DAYS,
   RESERVATION_HOLD_DAYS,
 } from "../config/libraryRules.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
@@ -45,7 +47,10 @@ export class ReservationError extends Error {
  * Allowed only when no copies are available in inventory.
  * Enforces all student flags, same-title limit, and total active borrows limit.
  */
-export async function createReservation({ userId, bookId, requestedDays = 7 }) {
+export async function createReservation({ userId, bookId, requestedDays = DEFAULT_LOAN_DAYS }) {
+  if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > MAX_REQUEST_DAYS) {
+    throw new ReservationError(422, "VALIDATION_ERROR", `Requested loan duration must be between 1 and ${MAX_REQUEST_DAYS} days.`);
+  }
   // 1. Verify active book exists
   const book = await Book.findOne({
     where: { book_id: bookId, status: "Active" },
@@ -186,6 +191,7 @@ export async function createReservation({ userId, bookId, requestedDays = 7 }) {
           book_id: bookId,
           reservation_date: new Date(),
           status: "Waiting",
+          requested_days: requestedDays,
           remarks: `Requested loan duration: ${requestedDays} days`,
         },
         { transaction },
@@ -364,12 +370,7 @@ export async function cancelReservation({ reservationId, userId }) {
       { transaction },
     );
 
-    // Asynchronously dispatch the next waiting student in queue
-    setImmediate(() => {
-      processNextInReservationQueue(reservation.book_id).catch((err) => {
-        console.error("[Reservation Dispatch Error on Cancel]:", err.message);
-      });
-    });
+    dispatchQueueAfterCommit(transaction, reservation.book_id);
 
     return {
       message: "Reservation cancelled successfully.",
@@ -379,16 +380,6 @@ export async function cancelReservation({ reservationId, userId }) {
   });
 }
 
-/**
- * Checkpoint 2: Automated Queue Processor.
- * Invoked whenever a copy of a book becomes 'Available'.
- * Processes FIFO queue (`ORDER BY reservation_date ASC`), evaluates student flags,
- * and either assigns the copy (Reserved loan) or skips to the next student if flagged.
- *
- * @param {number|string} bookId
- * @param {object} [options]
- * @returns {Promise<{ assigned: boolean, studentId?: number, copyId?: number }|null>}
- */
 /**
  * Closes the student's Ready reservation for a title once the request/loan it produced ends,
  * so it stops blocking new reservations, renewals and the staff release list.
@@ -404,143 +395,112 @@ export async function closeReadyReservation({ requestId, userId, bookId, status,
   return Reservation.update({ status, closed_at: new Date(), remarks }, { where, transaction });
 }
 
-export async function processNextInReservationQueue(bookId, options = {}) {
-  // 1. Fast-Exit (1ms zero overhead check)
-  const waitingCount = await Reservation.count({
-    where: { book_id: bookId, status: "Waiting" },
-  });
-  if (waitingCount === 0) {
-    return null;
+/**
+ * Serves the title's queue once `transaction` (which released a copy) has committed, so the
+ * dispatcher sees the copy as Available. A failed dispatch is logged and never undoes the release.
+ */
+export function dispatchQueueAfterCommit(transaction, bookId) {
+  transaction.afterCommit(() =>
+    processNextInReservationQueue(bookId).catch((err) =>
+      console.error(`[Reservation Queue] Dispatch for book ${bookId} failed:`, err.message),
+    ),
+  );
+}
+
+// Why a waiting student can't be offered a copy right now, or null when they can.
+async function queueSkipReason(userId, bookId) {
+  const eligibility = await checkBorrowEligibility(userId);
+  if (!eligibility.eligible) {
+    return eligibility.reasons[0]?.message || "Student is ineligible to borrow.";
   }
 
-  // 2. Check if an available good copy exists
-  const copy = await BookCopy.findOne({
-    where: {
-      book_id: bookId,
-      status: "Available",
-      condition_status: "Good",
-    },
-    order: [["copy_id", "ASC"]],
-  });
-  if (!copy) {
-    return null;
-  }
+  const activeLoans = (where) =>
+    BorrowedBook.count({
+      where: { ...where, status: { [Op.in]: ["Reserved", "Borrowed"] } },
+      include: [{ model: BorrowRequest, as: "request", where: { user_id: userId }, required: true }],
+    });
 
-  // 3. Fetch up to 5 waiting reservations in FIFO order
-  const waitingReservations = await Reservation.findAll({
+  if ((await activeLoans({ book_id: bookId })) >= MAX_COPIES_PER_BOOK) {
+    return `Maximum allowed copies for this title (${MAX_COPIES_PER_BOOK}) already reached.`;
+  }
+  if ((await activeLoans({})) >= MAX_ACTIVE_BORROWS) {
+    return `Maximum allowed active library borrows (${MAX_ACTIVE_BORROWS}) reached.`;
+  }
+  return null;
+}
+
+/**
+ * Checkpoint 2: Automated Queue Processor. Call it once a copy of the title is released
+ * (after that change commits). Offers the first Available Good copy to the first eligible
+ * Waiting student in FIFO order. Students ahead of them who are not eligible are skipped but
+ * keep their place (still Waiting) and are told why.
+ *
+ * @param {number|string} bookId
+ * @returns {Promise<{ assigned: true, studentId, copyId, reservationId, borrowId, pickupDeadline }|null>}
+ */
+export async function processNextInReservationQueue(bookId) {
+  const waiting = await Reservation.findAll({
     where: { book_id: bookId, status: "Waiting" },
     order: [
       ["reservation_date", "ASC"],
       ["reservation_id", "ASC"],
     ],
-    limit: 5,
   });
+  if (waiting.length === 0) return null;
 
-  // 4. Iterate FIFO queue and evaluate student flags
-  for (const resRow of waitingReservations) {
+  const copy = await BookCopy.findOne({
+    where: { book_id: bookId, status: "Available", condition_status: "Good" },
+    order: [["copy_id", "ASC"]],
+  });
+  if (!copy) return null;
+
+  const skipped = [];
+  let result = null;
+  for (const resRow of waiting) {
     const candidateUserId = resRow.user_id;
-
-    // Check student eligibility flags
-    const eligibility = await checkBorrowEligibility(candidateUserId);
-    let flagReason = null;
-
-    if (!eligibility.eligible) {
-      flagReason = eligibility.reasons[0]?.message || "Student is ineligible to borrow.";
-    } else {
-      // Check same-book limit
-      const activeLoansForBook = await BorrowedBook.count({
-        where: {
-          book_id: bookId,
-          status: { [Op.in]: ["Reserved", "Borrowed"] },
-        },
-        include: [
-          {
-            model: BorrowRequest,
-            as: "request",
-            where: { user_id: candidateUserId },
-            required: true,
-          },
-        ],
-      });
-
-      if (activeLoansForBook >= MAX_COPIES_PER_BOOK) {
-        flagReason = `Maximum allowed copies for this title (${MAX_COPIES_PER_BOOK}) already reached.`;
-      } else {
-        // Check total active library borrows limit
-        const totalActiveLoans = await BorrowedBook.count({
-          where: {
-            status: { [Op.in]: ["Reserved", "Borrowed"] },
-          },
-          include: [
-            {
-              model: BorrowRequest,
-              as: "request",
-              where: { user_id: candidateUserId },
-              required: true,
-            },
-          ],
-        });
-
-        if (totalActiveLoans >= MAX_ACTIVE_BORROWS) {
-          flagReason = `Maximum allowed active library borrows (${MAX_ACTIVE_BORROWS}) reached.`;
-        }
-      }
-    }
-
-    // If candidate has a flag: Mark Cancelled, record exact reason in remarks, and continue to NEXT candidate!
+    const flagReason = await queueSkipReason(candidateUserId, bookId);
     if (flagReason) {
-      await resRow.update({
-        status: "Cancelled",
-        closed_at: new Date(),
-        remarks: `Skipped: ${flagReason}`,
-      });
-      console.log(
-        `[Reservation Queue] Skipped student ${candidateUserId} for book ${bookId}: ${flagReason}`,
-      );
+      skipped.push({ resRow, flagReason });
+      console.log(`[Reservation Queue] Skipped student ${candidateUserId} for book ${bookId}: ${flagReason}`);
       continue;
     }
 
-    // Candidate has NO flags: Allocate copy, create row in borrowed_books, and mark reservation Ready
-    return await withActor(candidateUserId, async (transaction) => {
-      // Re-lock available copy inside transaction
-      const lockedCopy = await BookCopy.findOne({
-        where: {
-          copy_id: copy.copy_id,
-          status: "Available",
-        },
+    const outcome = await withActor(candidateUserId, async (transaction) => {
+      // Another dispatch may have served this student or taken the copy since we read them.
+      const lockedRes = await Reservation.findOne({
+        where: { reservation_id: resRow.reservation_id, status: "Waiting" },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
+      if (!lockedRes) return "candidate-gone";
 
-      if (!lockedCopy) {
-        // Copy was taken concurrently
-        return null;
-      }
+      const lockedCopy = await BookCopy.findOne({
+        where: { copy_id: copy.copy_id, status: "Available" },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!lockedCopy) return "copy-gone";
 
       await lockedCopy.update({ status: "Reserved" }, { transaction });
 
-      const pickupDeadline = new Date(
-        Date.now() + RESERVATION_HOLD_DAYS * 24 * 60 * 60 * 1000,
-      );
+      const pickupDeadline = new Date(Date.now() + RESERVATION_HOLD_DAYS * 24 * 60 * 60 * 1000);
 
-      // Create linked Approved borrow_requests row
       const borrowReq = await BorrowRequest.create(
         {
           user_id: candidateUserId,
           book_id: bookId,
-          requested_days: 7,
+          requested_days: lockedRes.requested_days ?? DEFAULT_LOAN_DAYS,
           status: "Approved",
           request_date: new Date(),
           reviewed_by: null,
           reviewed_at: new Date(),
           pickup_deadline: pickupDeadline,
           remarks: "Fulfilled from reservation queue",
-          reservation_id: resRow.reservation_id,
+          reservation_id: lockedRes.reservation_id,
         },
         { transaction },
       );
 
-      // Create Reserved row in borrowed_books
       const loan = await BorrowedBook.create(
         {
           request_id: borrowReq.request_id,
@@ -556,8 +516,7 @@ export async function processNextInReservationQueue(bookId, options = {}) {
         { transaction },
       );
 
-      // Update reservation status to Ready
-      await resRow.update(
+      await lockedRes.update(
         {
           status: "Ready",
           expires_at: pickupDeadline,
@@ -566,25 +525,16 @@ export async function processNextInReservationQueue(bookId, options = {}) {
         { transaction },
       );
 
-      try {
-        const book = await Book.findByPk(bookId, {
-          attributes: ["title"],
-          transaction,
-        });
-        const bookTitle = book?.title || "your reserved title";
-        const deadlineStr = formatNoticeDate(pickupDeadline);
-        await createNotification({
-          userId: candidateUserId,
-          type: "RESERVATION_OFFERED",
-          title: "A copy is ready",
-          message: `A copy of "${bookTitle}" is held for you until ${deadlineStr}.`,
-          relatedEntityType: "RESERVATION",
-          relatedEntityId: resRow.reservation_id,
-          transaction,
-        });
-      } catch (notifErr) {
-        console.warn("[Notification] Error creating RESERVATION_OFFERED notification:", notifErr.message);
-      }
+      const book = await Book.findByPk(bookId, { attributes: ["title"], transaction });
+      await createNotification({
+        userId: candidateUserId,
+        type: "RESERVATION_OFFERED",
+        title: "A copy is ready",
+        message: `A copy of "${book?.title || "your reserved title"}" is held for you until ${formatNoticeDate(pickupDeadline)}.`,
+        relatedEntityType: "RESERVATION",
+        relatedEntityId: lockedRes.reservation_id,
+        transaction,
+      });
 
       console.log(
         `[Reservation Queue] Assigned copy ${lockedCopy.copy_id} to student ${candidateUserId} for book ${bookId}`,
@@ -594,14 +544,32 @@ export async function processNextInReservationQueue(bookId, options = {}) {
         assigned: true,
         studentId: candidateUserId,
         copyId: lockedCopy.copy_id,
-        reservationId: resRow.reservation_id,
+        reservationId: lockedRes.reservation_id,
         borrowId: loan.borrow_id,
         pickupDeadline,
       };
     });
+
+    if (outcome === "candidate-gone") continue;
+    if (outcome !== "copy-gone") result = outcome;
+    break;
   }
 
-  return null;
+  if (skipped.length > 0) {
+    const book = await Book.findByPk(bookId, { attributes: ["title"] });
+    for (const { resRow, flagReason } of skipped) {
+      await createNotification({
+        userId: resRow.user_id,
+        type: "RESERVATION_SKIPPED",
+        title: "Reserved copy passed on",
+        message: `A copy of "${book?.title || "your reserved title"}" became available but could not be held for you: ${flagReason} You keep your place in the queue.`,
+        relatedEntityType: "RESERVATION",
+        relatedEntityId: resRow.reservation_id,
+      }).catch((err) => console.warn("[Notification] Error creating RESERVATION_SKIPPED notification:", err.message));
+    }
+  }
+
+  return result;
 }
 
 /**
