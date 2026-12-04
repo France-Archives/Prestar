@@ -1,6 +1,7 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Librarian, Student, User, sequelize } from "../models/index.js";
+import { Course, Librarian, Student, StudentVerification, User, sequelize } from "../models/index.js";
+import { findCourseId } from "../services/signupService.js";
 import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
 import { getDashboardRoute } from "../utils/roleRoutes.js";
@@ -138,33 +139,37 @@ export async function getCurrentUser(req, res) {
 export async function updateProfile(req, res) {
   try {
     const userId = req.user.id;
-    const body = req.body || {};
+    const { first_name, last_name, ...studentFields } = req.profile;
 
     const user = await User.findByPk(userId);
     if (!user) return res.status(404).json({ error: "User not found." });
 
-    const userUpdates = {};
-    const newFirst = body.firstName ?? body.first_name;
-    const newLast = body.lastName ?? body.last_name;
-    if (newFirst && typeof newFirst === "string") userUpdates.first_name = newFirst.trim();
-    if (newLast && typeof newLast === "string") userUpdates.last_name = newLast.trim();
-    if (Object.keys(userUpdates).length > 0) {
-      await user.update(userUpdates);
+    const student = user.role === "Student" ? await Student.findByPk(userId) : null;
+    if (student && Object.keys(studentFields).length > 0) {
+      const changesEnrolment = ["college", "course"].some(
+        (field) => field in studentFields && studentFields[field] !== student[field],
+      );
+      // College and course are what the librarian checked against the COR; after approval they are fixed.
+      if (changesEnrolment && await StudentVerification.count({ where: { user_id: userId, status: "Approved" } })) {
+        return res.status(409).json({
+          error: "College and course cannot be changed after your COR has been approved. Ask the library staff for help.",
+        });
+      }
+      if (changesEnrolment) {
+        studentFields.course_id = await findCourseId(
+          Course,
+          studentFields.college ?? student.college,
+          studentFields.course ?? student.course,
+        );
+      }
+      await student.update(studentFields);
     }
 
-    if (user.role === "Student") {
-      const student = await Student.findByPk(userId);
-      if (student) {
-        const studentUpdates = {};
-        const newCourse = body.program ?? body.course;
-        const newYear = body.yearLevel ?? body.year_level;
-        if (newCourse !== undefined) studentUpdates.course = newCourse ? String(newCourse).trim() : null;
-        if (newYear !== undefined) studentUpdates.year_level = newYear ? Number(newYear) : null;
-        if (body.college !== undefined) studentUpdates.college = body.college ? String(body.college).trim() : null;
-        if (Object.keys(studentUpdates).length > 0) {
-          await student.update(studentUpdates);
-        }
-      }
+    const userUpdates = {};
+    if (first_name !== undefined) userUpdates.first_name = first_name;
+    if (last_name !== undefined) userUpdates.last_name = last_name;
+    if (Object.keys(userUpdates).length > 0) {
+      await user.update(userUpdates);
     }
 
     return getCurrentUser(req, res);

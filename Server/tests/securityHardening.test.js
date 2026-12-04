@@ -5,7 +5,7 @@ import http from "node:http";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import app from "../app.js";
-import { EmailOtp, User } from "../models/index.js";
+import { AcademicTerm, EmailOtp, Student, StudentVerification, User } from "../models/index.js";
 import { sendOtpEmail, sendPasswordResetEmail } from "../services/gmailService.js";
 import { sendVerificationEmail } from "../services/otpMailService.js";
 import { requestPasswordReset, verifyAndResetPassword } from "../services/passwordResetService.js";
@@ -168,6 +168,53 @@ describe("auth hardening (token version, lockout, reset)", () => {
     });
     assert.equal(res.status, 200);
     assert.deepEqual(shape(await res.json()), shape(unknown));
+  });
+
+  it("PATCH /auth/me validates fields, saves middle name and suffix, and locks college/course after COR approval", async () => {
+    const user = await makeUser("profile");
+    await Student.create({ user_id: user.user_id, student_number: `SP-${stamp}`, college: "CCS", course: "BSCS", year_level: 1 });
+    const token = jwt.sign({ id: user.user_id, role: "Student" }, process.env.JWT_SECRET, { expiresIn: "1h" });
+    const patch = (body) => fetch(`${base}/api/auth/me`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+
+    for (const bad of [
+      { email: "x@wmsu.edu.ph" },
+      { role: "Admin" },
+      { firstName: "" },
+      { firstName: "A".repeat(101) },
+      { middleName: "<script>" },
+      { college: "C".repeat(151) },
+      { yearLevel: 11 },
+    ]) {
+      assert.equal((await patch(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
+    }
+
+    const ok = await patch({ middleName: "Santos", suffix: "Jr.", college: "CCS", program: "BSIT", yearLevel: 2 });
+    assert.equal(ok.status, 200);
+    const { user: session } = await ok.json();
+    assert.equal(session.student.middleName, "Santos");
+    assert.equal(session.student.suffix, "Jr.");
+    assert.equal(session.student.course, "BSIT");
+    assert.equal(session.role, "Student");
+
+    const term = await AcademicTerm.create({
+      term_name: `Sec Term ${stamp}`, start_date: "2020-01-01", end_date: "2020-05-31", status: "Completed",
+    });
+    const cor = await StudentVerification.create({ user_id: user.user_id, term_id: term.term_id, proof_file: "x.png", status: "Approved", reviewed_by: user.user_id, reviewed_at: new Date() });
+    try {
+      assert.equal((await patch({ program: "BSCS" })).status, 409);
+      assert.equal((await patch({ college: "CAS" })).status, 409);
+      // Unchanged values and other fields still save.
+      assert.equal((await patch({ college: "CCS", program: "BSIT", suffix: null })).status, 200);
+      assert.equal((await Student.findByPk(user.user_id)).suffix, null);
+    } finally {
+      await cor.destroy();
+      await term.destroy();
+      await Student.destroy({ where: { user_id: user.user_id } });
+    }
   });
 
   it("reset uses the signup password policy", async () => {
