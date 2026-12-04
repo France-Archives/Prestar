@@ -76,6 +76,7 @@ export const POLICY_SETTINGS: PolicySettingMeta[] = [
   { key: "OVERDUE_GRACE_DAYS", label: "Overdue grace period (calendar days)", description: "Borrowing is restricted only when MORE than this many days overdue.", min: 0, max: 14, defaultValue: LIMITS.OVERDUE_GRACE_DAYS },
   { key: "RENEWAL_LIMIT", label: "Renewals per loan", description: "Baseline is 1 (TO CONFIRM).", min: 0, max: 5, defaultValue: LIMITS.RENEWAL_LIMIT },
   { key: "DUE_SOON_DAYS", label: "Due-soon reminder (days before due)", description: "When the due-soon reminder is sent.", min: 1, max: 14, defaultValue: LIMITS.DUE_SOON_DAYS },
+  { key: "LOST_BOOK_FINE_DEFAULT", label: "Default lost-book fine (₱)", description: "Charged when the lost book has no price recorded.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.LOST_BOOK },
 ];
 
 // ---------- Routes ----------

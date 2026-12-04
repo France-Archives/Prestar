@@ -13,6 +13,7 @@ import * as librarianService from "@/services/librarianService";
 import type { ReturnResult, StaffLoan } from "@/types";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import { formatDate } from "@/utils/formatDate";
+import { formatPeso } from "@/utils/formatCurrency";
 import ReturnConditionForm from "../components/ReturnConditionForm";
 
 type Tab = "active" | "overdue" | "closed";
@@ -133,15 +134,15 @@ export function ReturnsPanel() {
             { label: "Book", value: dialog.loan.bookTitle },
             { label: "Student", value: `${dialog.loan.student.firstName} ${dialog.loan.student.lastName}` },
             { label: "Copy", value: dialog.loan.copyBarcode },
-            { label: "Fine", value: "₱500 lost-book fine" },
+            { label: "Fine", value: "The book's price, or the default lost-book fine" },
           ]}
           variant="destructive"
           confirmLabel="Mark as lost"
           reasonLabel="Notes (confirm you spoke with the student)"
           onClose={() => setDialog(null)}
           onConfirm={async (notes) => {
-            await librarianService.markLoanLost(dialog.loan.id, { notes });
-            toast.success("Loan marked lost. A ₱500 lost-book fine was recorded.");
+            const fine = await librarianService.markLoanLost(dialog.loan.id, { notes });
+            toast.success(`Loan marked lost. A ${formatPeso(fine.amount)} lost-book fine was recorded.`);
             await list.reload();
           }}
         />

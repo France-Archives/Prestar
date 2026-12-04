@@ -12,7 +12,7 @@ const FAQS: FAQItem[] = [
   { question: "What is a COR and why do I need it?",        answer: "The Certificate of Registration confirms your active enrollment, ensuring borrowing privileges remain reserved for enrolled students in good standing." },
   { question: "What happens when a book is unavailable?",   answer: "Join the automated FIFO waitlist. The moment a copy is returned, PRESTAR holds it for you at the circulation desk for 3 days." },
   { question: "How does the renewal process work?",          answer: "Request 1 extension online from 'My books' before your due date. Renewals approve automatically if no student is waiting in line." },
-  { question: "When do penalties apply?",                   answer: "No daily late fees. Fixed damage or lost penalties (₱100 minor, ₱200 major, ₱500 lost) apply only when assessed, payable in cash at the counter." },
+  { question: "When do penalties apply?",                   answer: "No daily late fees. Fixed damage or lost penalties (₱100 minor, ₱200 major; a lost book costs its price, ₱500 by default) apply only when assessed, payable in cash at the counter." },
   { question: "Can I cancel a request or waitlist spot?",   answer: "Yes, absolutely. You can cancel pending pickup requests or leave a waiting list anytime from 'My books' with zero penalty." },
 ];
 
