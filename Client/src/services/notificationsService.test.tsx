@@ -1,4 +1,8 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import NotificationList from "@/features/notifications/components/NotificationList";
 
 vi.mock("@/services/apiClient", () => ({
   apiClient: { get: vi.fn(), post: vi.fn() },
@@ -15,6 +19,23 @@ import {
 beforeEach(() => vi.clearAllMocks());
 
 describe("live notification service", () => {
+  it("keeps a notification of a type the client does not know, next to the others", async () => {
+    const row = (id: number, type: string) => ({
+      id, type, title: `Title ${id}`, message: "Details", relatedEntityType: null, relatedEntityId: null,
+      readAt: null, createdAt: "2026-10-24T10:00:00.000Z",
+    });
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { items: [row(1, "COR_APPROVED"), row(2, "SOMETHING_NEW"), row(3, "LOAN_OVERDUE")], total: 3, page: 1, pageSize: 10 },
+    });
+    const page = await listNotifications();
+    expect(page.data.map((n) => n.type)).toEqual(["COR_APPROVED", "SOMETHING_NEW", "LOAN_OVERDUE"]);
+
+    render(<MemoryRouter><NotificationList items={page.data} role="STUDENT" onRead={() => {}} /></MemoryRouter>);
+    expect(screen.getByText("Title 1")).toBeTruthy();
+    expect(screen.getByText("Title 2")).toBeTruthy();
+    expect(screen.getByText("Title 3")).toBeTruthy();
+  });
+
   it("maps the Server notification page and forwards paging filters", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
