@@ -2,6 +2,7 @@
 // Admin suspensions: create / list / lift over HTTP (USER_MANAGE), automatic lift after the end date,
 // and the block on borrowing, reserving and renewing while suspended.
 import assert from "node:assert/strict";
+import bcrypt from "bcrypt";
 import { after, before, describe, it } from "node:test";
 import { Op } from "sequelize";
 import {
@@ -25,11 +26,24 @@ import { createReservation } from "../services/reservationService.js";
 import { createRenewal } from "../services/renewalService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import { listSuspensions } from "../services/suspensionService.js";
+import { suspensionMessage } from "../services/borrowEligibilityService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
 
 const stamp = Date.now();
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+async function fetchLogin(email, password) {
+  const server = app.listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }),
+    });
+    return res.status;
+  } finally {
+    server.close();
+  }
+}
 
 async function call(method, url, token, body) {
   const server = app.listen(0);
@@ -176,13 +190,73 @@ describe("Student suspensions", () => {
     const created = await call("POST", `/api/admin/users/${student.user_id}/suspensions`, adminToken, { reason: "Damaged books" });
     assert.equal(created.status, 201);
 
-    const suspended = (err) => err.code === "ACTIVE_SUSPENSION" && err.status === 403;
+    const suspended = (err) => err.code === "ACTIVE_SUSPENSION" && err.status === 403
+      && err.message.endsWith("Your account is suspended until the library lifts it: Damaged books.");
     await assert.rejects(createBorrowRequest(student.user_id, (await makeBook()).book_id), suspended);
     await assert.rejects(createReservation({ userId: student.user_id, bookId: outOfStock.book_id }), suspended);
     await assert.rejects(createRenewal({ loanId: loan.borrow_id, userId: student.user_id }), suspended);
 
     await call("POST", `/api/admin/suspensions/${created.json.data.id}/lift`, adminToken);
     assert.equal((await createBorrowRequest(student.user_id, (await makeBook()).book_id)).status, "Approved");
+  });
+
+  it("a suspended student still signs in and sees the suspension on the dashboard and session; refusals give the end date and reason", async () => {
+    const student = await makeStudent();
+    const token = generateToken(student);
+    const free = await call("GET", "/api/me/dashboard", token);
+    assert.equal(free.status, 200);
+    assert.equal(free.json.data.suspension, null);
+    assert.equal(free.json.data.accountStatus, "ACTIVE");
+
+    await Suspension.create({
+      user_id: student.user_id, reason_type: "Manual", reason_details: "Lost a reference book", suspended_by: admin.user_id,
+      start_date: day(0), end_date: day(40), status: "Active",
+    });
+    const expected = { reason: "Lost a reference book", startDate: day(0), endDate: day(40) };
+    const until = new Date(`${day(40)}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const dashboard = await call("GET", "/api/me/dashboard", token);
+    assert.equal(dashboard.status, 200);
+    assert.deepEqual(dashboard.json.data.suspension, expected);
+    const me = await call("GET", "/api/auth/me", token);
+    assert.deepEqual(me.json.user.suspension, expected);
+
+    await assert.rejects(
+      createBorrowRequest(student.user_id, (await makeBook()).book_id),
+      (err) => err.code === "ACTIVE_SUSPENSION"
+        && err.message === `Borrow request rejected: Your account is suspended until ${until}: Lost a reference book.`,
+    );
+  });
+
+  it("a deactivated student still signs in, sees DISABLED, and is told to contact the library; a deactivated librarian cannot", async () => {
+    const student = await makeStudent();
+    await student.update({ status: "Inactive", password_hash: await bcrypt.hash("Passw0rd!x", 4) });
+    const login = await fetchLogin(student.email, "Passw0rd!x");
+    assert.equal(login, 200);
+
+    const token = generateToken(student);
+    const dashboard = await call("GET", "/api/me/dashboard", token);
+    assert.equal(dashboard.status, 200);
+    assert.equal(dashboard.json.data.accountStatus, "DISABLED");
+    assert.equal(dashboard.json.data.suspension, null);
+    assert.equal((await call("GET", "/api/auth/me", token)).json.user.accountStatus, "DISABLED");
+
+    const deactivated = (err) => err.code === "USER_NOT_ACTIVE" && err.message.endsWith("Your account is deactivated. Contact the library.");
+    await assert.rejects(createBorrowRequest(student.user_id, (await makeBook()).book_id), deactivated);
+    await assert.rejects(createReservation({ userId: student.user_id, bookId: (await makeBook(0)).book_id }), deactivated);
+
+    await librarian.update({ status: "Inactive" });
+    try {
+      assert.equal((await call("GET", "/api/auth/me", generateToken(librarian))).status, 401);
+    } finally {
+      await librarian.update({ status: "Active" });
+    }
+  });
+
+  it("the refusal message names the end date (or the library lifting it) and the reason", () => {
+    assert.equal(suspensionMessage({ end_date: "2027-01-15", reason_details: "Damaged a book." }),
+      "Your account is suspended until Jan 15, 2027: Damaged a book.");
+    assert.equal(suspensionMessage({ end_date: null, reason_details: "Unpaid fees" }),
+      "Your account is suspended until the library lifts it: Unpaid fees.");
   });
 
   it("a suspension whose end date passed expires automatically and the student is told", async () => {

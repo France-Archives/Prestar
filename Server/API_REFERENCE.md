@@ -7,8 +7,9 @@ This file lists every route the server mounts (see `Server/app.js` and `Server/r
 ## Conventions
 
 - **Authentication.** `POST /api/auth/login` sets an HTTP-only cookie, `auth_token` (a JWT valid for 6 hours). The server also accepts `Authorization: Bearer <token>`. The cookie is `Secure` only when `NODE_ENV=production`.
-- **Session checks.** Every authenticated request reloads the user. A token is refused if the account is not Active or if its `token_version` is out of date (a password reset bumps it, which signs out every older session).
-- **Login lockout.** Five failed logins lock the account for 15 minutes. Unknown, inactive, locked and wrong-password logins all get the same 401.
+- **Session checks.** Every authenticated request reloads the user. A token is refused if the account cannot sign in (see below) or if its `token_version` is out of date (a password reset bumps it, which signs out every older session).
+- **Who can sign in.** Active accounts. Students whose account is deactivated (Inactive) or suspended can also sign in on purpose, to see why they can't borrow; the borrowing checks refuse them. Staff accounts must be Active.
+- **Login lockout.** Five failed logins lock the account for 15 minutes. Unknown, inactive staff, locked and wrong-password logins all get the same 401.
 - **Permissions.** "Login" in the tables below means any signed-in user. Otherwise the user needs at least one of the listed permissions (see [Access control](#access-control)). Missing login: 401. Missing permission: 403.
 - **Responses.** Successful responses are JSON, usually `{ data, meta? }`. Errors are `{ error }`; business-rule errors from the circulation services also carry `code`, `message` and sometimes `reasons: [{ code, message }]`.
 - **Aliases.** Some routes have older aliases that call the same handler. They are listed in the "Also" column.
@@ -60,7 +61,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | POST | /api/auth/signup/resend-otp | Public, rate limited | | Send a new code (2-minute cooldown, limited resends) |
 | POST | /api/auth/login | Public, rate limited | | Sign in; sets the `auth_token` cookie |
 | POST | /api/auth/logout | Public | | Clear the cookie |
-| GET | /api/auth/me | Login | | Current user, profile, roles and permissions |
+| GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
 | PATCH | /api/auth/me | Login | /api/auth/profile | Update own profile |
 | POST | /api/auth/forgot-password | Public, rate limited | | Email a password reset code |
 | POST | /api/auth/reset-password | Public, rate limited | | Set a new password with the emailed code; signs out every older session |
@@ -210,7 +211,7 @@ There is at most one Active term. A student needs an approved COR (certificate o
 
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
-| GET | /api/me/dashboard | STUDENT_SELF | /api/student-dashboard | Student dashboard |
+| GET | /api/me/dashboard | STUDENT_SELF | /api/student-dashboard | Student dashboard. Includes `accountStatus` (`ACTIVE`, `SUSPENDED` or `DISABLED`) and `suspension` (`{ reason, startDate, endDate }` or null), as in `/api/auth/me` |
 | GET | /api/staff/dashboard | CIRCULATION | | Desk dashboard |
 | GET | /api/staff/books-to-release | CIRCULATION | | Approved requests waiting for pickup |
 | GET | /api/staff/students | CIRCULATION | | Student lookup |
@@ -247,7 +248,7 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | GET | /api/admin/suspensions | USER_MANAGE | | Every Active suspension |
 | POST | /api/admin/suspensions/:id/lift | USER_MANAGE | | Lift a suspension (optional `remarks`) |
 
-**Suspensions.** While a suspension is Active, the student cannot borrow, reserve or renew (`ACTIVE_SUSPENSION`). A student can have one Active suspension at a time (409 otherwise). A suspension with no end date lasts until lifted. Once its end date has passed it becomes Expired, either through the housekeeping job or the next create or list call. Creating, lifting and expiry are written to the audit log and notify the student.
+**Suspensions.** While a suspension is Active, the student cannot borrow, reserve or renew (`ACTIVE_SUSPENSION`, message e.g. "Your account is suspended until Jan 15, 2027: <reason>." or "… until the library lifts it: <reason>."). A deactivated (Inactive) student gets `USER_NOT_ACTIVE`, "Your account is deactivated. Contact the library." A student can have one Active suspension at a time (409 otherwise). A suspension with no end date lasts until lifted. Once its end date has passed it becomes Expired, either through the housekeeping job or the next create or list call. Creating, lifting and expiry are written to the audit log and notify the student.
 
 ### Settings, reports and audit log
 
