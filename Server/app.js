@@ -22,9 +22,9 @@ import userRoutes from "./routes/userRoutes.js";
 import penaltyRoutes from "./routes/penaltyRoutes.js";
 import shelfLocatorRoutes from "./routes/shelfLocatorRoutes.js";
 import collegeRoutes from "./routes/collegeRoutes.js";
+import authorRoutes from "./routes/authorRoutes.js";
 import authMiddleware from "./middleware/authMiddleware.js";
 import { requirePermission } from "./middleware/roleMiddleware.js";
-import { getAuthorsHandler } from "./controllers/bookController.js";
 import { getMyFinesHandler } from "./controllers/penaltyController.js";
 import { getAuditLogsHandler } from "./controllers/auditLogController.js";
 import {
@@ -91,8 +91,8 @@ app.put("/api/me/interests", authMiddleware, updateMyInterestsHandler);
 app.post("/api/me/interests", authMiddleware, updateMyInterestsHandler);
 app.get("/api/me/recommended-books", authMiddleware, getRecommendedBooksHandler);
 
-// Catalog helper lists (authenticated, any role)
-app.get("/api/authors", authMiddleware, getAuthorsHandler);
+// Authors: list for any authenticated user, management with CATALOG_MANAGE
+app.use("/api/authors", authorRoutes);
 
 // Shelf locator & inventory management routes
 app.use("/api/shelf-locator", shelfLocatorRoutes);

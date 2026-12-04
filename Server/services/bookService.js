@@ -13,6 +13,8 @@ import {
 import { BORROWABLE_COPY_WHERE } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
+import { recordAuditEntry } from "./auditLogService.js";
+import { nextAccessionNumbers } from "./catalogService.js";
 
 const bookIncludes = [
   { model: Author, as: "author", attributes: ["author_id", "first_name", "last_name"] },
@@ -79,8 +81,8 @@ export function formatBookRow(row, availableCopiesOverride) {
   };
 }
 
-export async function listBooks({ search, categoryId, page, limit }) {
-  const where = { status: "Active" };
+export async function listBooks({ search, categoryId, page, limit, status = "Active" }) {
+  const where = { status };
   if (categoryId !== undefined) where.category_id = categoryId;
   if (search) {
     const pattern = `%${search}%`;
@@ -192,6 +194,7 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
          SELECT COUNT(*)::int
          FROM book_copies bc2
          WHERE bc2.book_id = b.book_id
+           AND bc2.status <> 'Withdrawn'
            AND bc2.condition_status IN ('Good', 'Fair', 'New')
        ), 0) AS total_usable_copies
      FROM books b
@@ -347,11 +350,12 @@ export async function createBook(payload, actorUserId) {
     // Optional initial copies creation
     const copyCount = Number(initialCopies);
     if (Number.isInteger(copyCount) && copyCount > 0) {
-      for (let i = 1; i <= copyCount; i++) {
+      const numbers = await nextAccessionNumbers(createdBookId, copyCount, transaction);
+      for (const accession_no of numbers) {
         await BookCopy.create(
           {
             book_id: createdBookId,
-            accession_no: `ACC-${createdBookId}-${Date.now().toString().slice(-6)}-${i}`,
+            accession_no,
             condition_status: "Good",
             status: "Available",
           },
@@ -484,6 +488,17 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
 
   await withActor(actorUserId, async (transaction) => {
     await book.update(updates, { transaction });
+    // Archiving never touches copies, so restoring only needs the status back.
+    if (updates.status) {
+      await recordAuditEntry({
+        actorUserId,
+        action: updates.status === "Archived" ? "BOOK_ARCHIVED" : "BOOK_RESTORED",
+        entityTable: "books",
+        entityId: bookId,
+        summary: `${updates.status === "Archived" ? "Archived" : "Restored"} "${book.title}".`,
+        transaction,
+      });
+    }
   });
 
   return await getBookDetails(bookId, true);
