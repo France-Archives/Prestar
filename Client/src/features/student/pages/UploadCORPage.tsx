@@ -42,7 +42,8 @@ export default function UploadCORPage() {
   const activeTermVerification = activeTerm
     ? (verifications.data ?? []).find((verification) => verification.academicTermId === activeTerm.id)
     : undefined;
-  const uploadLocked = activeTermVerification?.status === "PENDING" || activeTermVerification?.status === "APPROVED";
+  // The server refuses a new upload only once this term's COR is approved; a Pending or Rejected one can be replaced.
+  const uploadLocked = activeTermVerification?.status === "APPROVED";
 
   const switchSource = (next: Source) => {
     setSource(next);
@@ -86,14 +87,16 @@ export default function UploadCORPage() {
           <Alert kind="info">Your captured COR photo will be securely uploaded and stored in private storage for library staff review.</Alert>
           <Alert kind="info">A photo is a submission. Library staff still review every COR, and you can borrow books once approved.</Alert>
           {uploadLocked ? (
-            <Alert kind="info">
-              You already submitted your COR for this term. Current status: <b>{activeTermVerification.status}</b>.
-            </Alert>
+            <Alert kind="info">Your COR for this term is already approved. You can submit a new one next term.</Alert>
+          ) : activeTermVerification?.status === "PENDING" ? (
+            <Alert kind="info">Your COR for this term is waiting for review. Submitting a new photo replaces it.</Alert>
           ) : activeTerm ? (
             <Alert kind="info">Your submission is assigned to the current academic term. Current term: {activeTerm.name}.</Alert>
           ) : (
             <Alert kind="warn">There is no active academic term, so a COR cannot be submitted right now.</Alert>
           )}
+
+          {formError && <Alert kind="error">{formError}</Alert>}
 
           {!uploadLocked && activeTerm && (
             <>
@@ -114,7 +117,6 @@ export default function UploadCORPage() {
                 <FileUpload label="COR image" file={file} onChange={(f) => { setFile(f); setFileError(null); }} error={fileError} hint="Only genuine captured images (JPG, PNG, WebP) up to 10MB are accepted. PDFs are not allowed." />
               )}
 
-              {formError && <Alert kind="error">{formError}</Alert>}
               <div className="row-actions">
                 <Button type="submit" disabled={busy || !chosen}>Submit COR</Button>
                 <Button variant="ghost" onClick={() => navigate(ROUTES.student.cor)} disabled={busy}>Cancel</Button>

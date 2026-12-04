@@ -28,7 +28,6 @@ const P = {
   VerificationPending: page(() => import("@/features/auth/pages/VerificationPendingPage")),
   ForgotPassword: page(() => import("@/features/auth/pages/ForgotPasswordPage")),
   ResetPassword: page(() => import("@/features/auth/pages/ResetPasswordPage")),
-  AcceptInvitation: page(() => import("@/features/auth/pages/AcceptInvitationPage")),
   // books (shared by every role)
   BookCatalog: page(() => import("@/features/books/pages/BookCatalogPage")),
   BookDetails: page(() => import("@/features/books/pages/BookDetailsPage")),
@@ -185,7 +184,6 @@ export const router = createBrowserRouter([
   { path: ROUTES.verifyEmail, element: el(P.VerifyEmail) },
   { path: ROUTES.verificationPending, element: el(P.VerificationPending) },
   { path: ROUTES.resetPassword, element: el(P.ResetPassword) },
-  { path: ROUTES.acceptInvitation, element: el(P.AcceptInvitation) },
   // Signed-in areas
   {
     element: <RequireAuth />,

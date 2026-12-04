@@ -268,10 +268,12 @@ describe("live signup and session requests", () => {
     });
   });
 
-  it("does not silently ignore profile fields the Server cannot update", async () => {
-    await expect(updateMyProfile({ middleName: "Marie" }))
-      .rejects.toMatchObject({ code: "UNSUPPORTED_OPERATION", status: 501 });
-    expect(apiPatch).not.toHaveBeenCalled();
+  it("sends middle name and suffix, including null to clear them", async () => {
+    vi.mocked(apiPatch).mockResolvedValue(sessionResponse);
+
+    await updateMyProfile({ middleName: "Marie", suffix: null });
+
+    expect(apiPatch).toHaveBeenCalledWith("/auth/me", { middleName: "Marie", suffix: null });
   });
 });
 

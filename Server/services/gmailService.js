@@ -49,7 +49,6 @@ export async function sendOtpEmail(toEmail, otpCode, firstName = "") {
   if (!clientId || !clientSecret || !refreshToken || !senderEmail) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(`[Gmail API] Dev mode — credentials missing, email not sent.`);
-      console.warn(`🔑 [DEV/TEST OTP for ${toEmail}] (${firstName || "unknown"}): ${otpCode}\n`);
       return { sent: true, devMode: true };
     }
     throw new Error("Gmail API credentials are not configured.");
@@ -99,7 +98,6 @@ export async function sendOtpEmail(toEmail, otpCode, firstName = "") {
       console.warn(
         `\n⚠️  [Gmail API] Failed to send email (${error.message}). Falling back to console log for development/test.`,
       );
-      console.warn(`🔑 [DEV/TEST OTP for ${toEmail}] (${firstName || "unknown"}): ${otpCode}\n`);
       return { sent: true, devMode: true };
     }
     throw new Error("Verification email delivery failed.");
@@ -123,7 +121,6 @@ export async function sendPasswordResetEmail(toEmail, otpCode, firstName = "") {
   if (!clientId || !clientSecret || !refreshToken || !senderEmail) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(`[Gmail API] Dev mode — credentials missing, email not sent.`);
-      console.warn(`🔑 [DEV/TEST RESET CODE for ${toEmail}] (${firstName || "unknown"}): ${otpCode}\n`);
       return { sent: true, devMode: true };
     }
     throw new Error("Gmail API credentials are not configured.");
@@ -168,7 +165,6 @@ export async function sendPasswordResetEmail(toEmail, otpCode, firstName = "") {
       console.warn(
         `\n⚠️  [Gmail API] Failed to send reset email (${error.message}). Dev fallback to console.`,
       );
-      console.warn(`🔑 [DEV/TEST RESET CODE for ${toEmail}] (${firstName || "unknown"}): ${otpCode}\n`);
       return { sent: true, devMode: true };
     }
     throw new Error("Password reset email delivery failed.");

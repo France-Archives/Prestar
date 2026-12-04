@@ -27,7 +27,7 @@ function deps(overrides = {}) {
 }
 
 // courses row matching the submitted college + course text (case-insensitive), else null.
-async function findCourseId(CourseModel, college, course, transaction) {
+export async function findCourseId(CourseModel, college, course, transaction) {
   if (!college || !course) return null;
   const row = await CourseModel.findOne({
     attributes: ["course_id"],

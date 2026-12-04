@@ -7,6 +7,12 @@ const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const COOLDOWN_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
 const HOURLY_CAP = 5;
+// Standalone OTP rows have an empty payload; signup and password-reset rows carry one and are off limits here.
+const STANDALONE_ROW = "(signup_payload IS NULL OR signup_payload = '{}'::jsonb)";
+
+async function deleteStandaloneOtp(email) {
+	await sequelize.query(`DELETE FROM email_otps WHERE email = $1 AND ${STANDALONE_ROW}`, { bind: [email] });
+}
 
 // In-memory tracker for global daily email send cap
 let dailySendCount = 0;
@@ -157,7 +163,7 @@ export async function verifyOtp(email, code) {
 	const [rows] = await sequelize.query(
 		`UPDATE email_otps
 		 SET attempts = attempts + 1
-		 WHERE email = $1 AND expires_at > NOW()
+		 WHERE email = $1 AND expires_at > NOW() AND ${STANDALONE_ROW}
 		 RETURNING *`,
 		{
 			bind: [normalizedEmail],
@@ -173,7 +179,7 @@ export async function verifyOtp(email, code) {
 
 	// 2. Lockout: if attempts exceeded max (5), delete code row immediately
 	if (record.attempts > MAX_ATTEMPTS) {
-		await EmailOtp.destroy({ where: { email: normalizedEmail } });
+		await deleteStandaloneOtp(normalizedEmail);
 		throw new OtpError(400, "Invalid or expired code.");
 	}
 
@@ -182,13 +188,13 @@ export async function verifyOtp(email, code) {
 	if (!safeCompare(expectedHash, record.otp_hash)) {
 		// If this was the 5th bad attempt, remove the row to enforce lockout
 		if (record.attempts >= MAX_ATTEMPTS) {
-			await EmailOtp.destroy({ where: { email: normalizedEmail } });
+			await deleteStandaloneOtp(normalizedEmail);
 		}
 		throw new OtpError(400, "Invalid or expired code.");
 	}
 
 	// 4. Success — single use: delete the row from email_otps
-	await EmailOtp.destroy({ where: { email: normalizedEmail } });
+	await deleteStandaloneOtp(normalizedEmail);
 
 	// 5. Mark user email_verified = true
 	await User.update(

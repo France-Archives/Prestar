@@ -253,4 +253,32 @@ test("Standalone Email OTP Request & Verification Test Suite", async (t) => {
 		const data = await res.json();
 		assert.equal(data.error, "Invalid or expired code.");
 	});
+	await t.test("10. Standalone verify never touches a pending signup or password-reset row", async () => {
+		for (const payload of [{ first_name: "Pending", password_hash: "x" }, { purpose: "password_reset" }]) {
+			const pendingEmail = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`;
+			await EmailOtp.create({
+				email: pendingEmail,
+				otp_hash: hmacCode(pendingEmail, "123123"),
+				signup_payload: payload,
+				expires_at: new Date(Date.now() + 5 * 60 * 1000),
+				attempts: 0,
+				resend_count: 1,
+				last_sent_at: new Date(),
+				created_at: new Date(),
+			});
+			try {
+				const res = await fetch(`${baseUrl}/api/otp/verify`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ email: pendingEmail, code: "123123" }),
+				});
+				assert.equal(res.status, 400);
+				const row = await EmailOtp.findOne({ where: { email: pendingEmail } });
+				assert.ok(row, "pending row must survive");
+				assert.equal(row.attempts, 0, "pending row attempts must not change");
+			} finally {
+				await EmailOtp.destroy({ where: { email: pendingEmail } });
+			}
+		}
+	});
 });

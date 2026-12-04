@@ -12,6 +12,7 @@ export default function generateToken(user) {
       id: user.id,
       email: user.email,
       role: user.role,
+      tv: user.token_version ?? 0,
     },
     secret,
     { expiresIn: "6h" },
