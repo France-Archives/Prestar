@@ -43,7 +43,6 @@ function requestStatus(value: unknown): BorrowingRequestStatus {
   const values: Record<string, BorrowingRequestStatus> = {
     PENDING: "PENDING",
     APPROVED: "APPROVED",
-    ON_HOLD: "ON_HOLD",
     REJECTED: "RELEASE_REJECTED",
     FULFILLED: "CLAIMED",
     CLAIMED: "CLAIMED",
@@ -217,7 +216,7 @@ function matches(search: string | undefined, ...fields: (string | null | undefin
 
 // ---------- Books to Release and handover ----------
 
-/** H1 GET /staff/books-to-release: APPROVED and ON_HOLD requests, earliest pickup deadline first. */
+/** H1 GET /staff/books-to-release: APPROVED requests, earliest pickup deadline first. */
 export async function listBooksToRelease(params: { search?: string } = {}): Promise<BookToRelease[]> {
   return apiGet<BookToRelease[]>("/staff/books-to-release", params);
 }

@@ -55,7 +55,7 @@ export interface BookToRelease {
   requestedDurationDays: number | null;
   approvedAt: ISODateTime | null;
   pickupDeadline: ISODateTime | null;
-  status: Extract<BorrowingRequestStatus, "APPROVED" | "ON_HOLD"> | "OFFERED";
+  status: Extract<BorrowingRequestStatus, "APPROVED"> | "OFFERED";
 }
 
 /** One row of handover_attempts, shown on the handover details page. */

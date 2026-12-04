@@ -28,7 +28,7 @@ describe("live student dashboard", () => {
       emailVerified: true,
       cor: { status: "APPROVED", currentTerm: { id: 4, name: "Second Semester" } },
       commitments: { active: 2, max: 5 },
-      pickupWaiting: [{ id: 7, status: "On Hold" }],
+      pickupWaiting: [{ id: 7, status: "Approved" }],
       activeLoans: [{ id: 8, bookTitle: "Example", status: "ACTIVE", dueAt: "2026-10-22" }],
       reservations: [{ id: 9, status: "Ready" }],
       recentNotifications: null,
@@ -52,7 +52,7 @@ describe("live student dashboard", () => {
     await expect(getStudentDashboard()).resolves.toMatchObject({
       accountStatus: "ACTIVE",
       cor: { status: "APPROVED", currentTerm: { id: "4", name: "Second Semester" } },
-      pickupWaiting: [{ id: "7", status: "ON_HOLD" }],
+      pickupWaiting: [{ id: "7", status: "APPROVED" }],
       reservations: [{ id: "9", status: "OFFERED" }],
       recentNotifications: null,
       unreadCount: null,

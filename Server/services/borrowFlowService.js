@@ -415,13 +415,7 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       throw new BorrowFlowError(404, "REQUEST_NOT_FOUND", "Borrow request not found.");
     }
 
-    const currentStatus = String(request.status).toLowerCase();
-    if (
-      currentStatus !== "pending" &&
-      currentStatus !== "approved" &&
-      currentStatus !== "on_hold" &&
-      currentStatus !== "on hold"
-    ) {
+    if (request.status !== "Pending" && request.status !== "Approved") {
       throw new BorrowFlowError(
         409,
         "INVALID_STATE",
@@ -429,7 +423,7 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       );
     }
 
-    // Release any reserved copy if request was Approved or On Hold
+    // Release any reserved copy if request was Approved
     const loan = await BorrowedBook.findOne({
       where: { request_id: requestId, status: "Reserved" },
       transaction,

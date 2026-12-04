@@ -25,7 +25,6 @@ const PRESENTATION: Record<string, NotificationPresentation> = {
   COR_REJECTED: { icon: CircleX, tone: "danger" },
   BORROW_REQUEST_APPROVED: { icon: BookOpen, tone: "success", badge: "Ready to pick up" },
   BORROW_REQUEST_REJECTED: { icon: CircleX, tone: "danger" },
-  BORROW_REQUEST_ON_HOLD: { icon: Clock3, tone: "warning" },
   BORROW_REQUEST_EXPIRED: { icon: Clock3, tone: "warning" },
   BORROW_REQUEST_CANCELLED: { icon: CircleX, tone: "danger" },
   HANDOVER_REJECTED: { icon: CircleX, tone: "danger" },
@@ -63,7 +62,6 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
   switch (item.type) {
     case "BORROW_REQUEST_APPROVED":
     case "BORROW_REQUEST_REJECTED":
-    case "BORROW_REQUEST_ON_HOLD":
     case "BORROW_REQUEST_EXPIRED":
     case "BORROW_REQUEST_CANCELLED":
     case "HANDOVER_REJECTED":

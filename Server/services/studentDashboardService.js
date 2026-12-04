@@ -88,7 +88,7 @@ export async function getStudentDashboardData(userId) {
       BorrowRequest.findAll({
         where: {
           user_id: userId,
-          status: { [Op.in]: ["Approved", "On Hold"] },
+          status: "Approved",
         },
         include: [{ model: Book, as: "book", attributes: ["book_id", "title"] }],
         order: [["request_date", "ASC"]],
@@ -159,7 +159,7 @@ export async function getStudentDashboardData(userId) {
     },
     pickupWaiting: pickupRequests.map((request) => ({
       id: toId(request.request_id),
-      status: request.status === "On Hold" ? "ON_HOLD" : "APPROVED",
+      status: "APPROVED",
     })),
     activeLoans: loans.map((loan) => ({
       id: toId(loan.borrow_id),

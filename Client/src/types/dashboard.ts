@@ -41,7 +41,6 @@ export interface StudentDashboardData {
 export interface StaffDashboardData {
   booksToRelease: BookToRelease[];
   awaitingRelease: number;
-  onHold: number;
   pendingCorReviews: number | null; // null when the viewer lacks COR_REVIEW
   overdueLoans: StaffLoan[];
   offeredReservations: StaffReservation[];

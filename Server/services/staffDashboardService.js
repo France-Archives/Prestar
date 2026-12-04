@@ -46,10 +46,10 @@ function overdueDays(dueDateValue) {
  * Returns books awaiting release (approved / on-hold borrow requests and ready reservations)
  */
 export async function getBooksToReleaseList({ search = "" } = {}) {
-  // 1) Books to release: Approved / On Hold borrow requests
+  // 1) Books to release: Approved borrow requests
   const approvedRequests = await BorrowRequest.findAll({
     where: {
-      status: { [Op.in]: ["Approved", "On Hold"] },
+      status: "Approved",
     },
     include: [
       {
@@ -104,7 +104,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
       requestedDurationDays: r.requested_days ?? null,
       approvedAt: r.reviewed_at,
       pickupDeadline: r.pickup_deadline,
-      status: r.status === "On Hold" ? "ON_HOLD" : "APPROVED",
+      status: "APPROVED",
     };
   });
 
@@ -182,7 +182,7 @@ export async function getStaffDashboardData(userId) {
 
   const canReviewCor = user.role === "Admin" || user.role === "Librarian";
 
-  // 1) Books to release: Approved / On Hold borrow requests + Offered reservations
+  // 1) Books to release: Approved borrow requests + Offered reservations
   const booksToRelease = await getBooksToReleaseList();
 
   // 2) Offered reservations with "Ready" status
@@ -271,7 +271,6 @@ export async function getStaffDashboardData(userId) {
 
   // 4) Counts
   const awaitingRelease = booksToRelease.filter((b) => b.status === "APPROVED" || b.status === "OFFERED").length;
-  const onHold = booksToRelease.filter((b) => b.status === "ON_HOLD").length;
   const pendingCorReviews = canReviewCor
     ? await StudentVerification.count({ where: { status: "Pending" } })
     : null;
@@ -288,7 +287,6 @@ export async function getStaffDashboardData(userId) {
   return {
     booksToRelease,
     awaitingRelease,
-    onHold,
     pendingCorReviews,
     overdueLoans: formattedOverdueLoans,
     offeredReservations: offeredReservationEntries,

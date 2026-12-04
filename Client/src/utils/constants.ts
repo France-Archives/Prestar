@@ -210,7 +210,6 @@ const STATUS_TONE: Record<string, Tone> = {
   DAMAGED: "warn",
   UNUSABLE: "danger",
   // requests / loans / reservations
-  ON_HOLD: "warn",
   RELEASE_REJECTED: "danger",
   CLAIMED: "info",
   CANCELLED: "neutral",
@@ -225,7 +224,6 @@ const STATUS_TONE: Record<string, Tone> = {
   WAIVED: "neutral",
   // handover attempts
   CHECKED: "info",
-  PLACED_ON_HOLD: "warn",
   // derived display values (never stored)
   OVERDUE: "danger",
   DUE_SOON: "warn",
