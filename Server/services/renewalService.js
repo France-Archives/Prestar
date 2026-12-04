@@ -234,6 +234,27 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
 
   // 7. Approve Renewal in a transaction
   return await withActor(userId, async (transaction) => {
+    // Re-check under a row lock so two simultaneous renewals can't both pass the limit
+    const locked = await BorrowedBook.findByPk(loan.borrow_id, { transaction, lock: transaction.LOCK.UPDATE });
+    const approvedNow = await Renewal.count({
+      where: { borrow_id: loan.borrow_id, renewal_status: "Approved" },
+      transaction,
+    });
+    if (locked.status !== "Borrowed") {
+      throw new RenewalError(409, "INVALID_STATE", "Only active loans can be renewed.");
+    }
+    if (approvedNow >= RENEWAL_LIMIT) {
+      throw new RenewalError(
+        403,
+        "RENEWAL_LIMIT_REACHED",
+        `This loan has reached its maximum renewal limit of ${RENEWAL_LIMIT}.`,
+      );
+    }
+    if (String(locked.due_date) !== String(oldDueDate)) {
+      // Another renewal moved the due date since it was read; the computed date is stale
+      throw new RenewalError(409, "CONFLICT", "This loan was just updated. Please try again.");
+    }
+
     await loan.update(
       {
         due_date: newDueDateStr,
