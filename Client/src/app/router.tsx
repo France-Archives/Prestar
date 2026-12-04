@@ -135,6 +135,7 @@ const staffRoutes: RouteObject[] = [
     { path: "categories", element: <RedirectKeepQuery to="/staff/books?tab=categories" /> },
     { path: "authors", element: <RedirectKeepQuery to="/staff/books?tab=authors" /> },
     { path: "maintenance", element: <RedirectKeepQuery to="/staff/books?tab=maintenance" /> },
+    { path: "archived-books", element: <RedirectKeepQuery to="/staff/books?tab=archived" /> },
   ]),
   { path: "shelf-locator", element: <RedirectKeepQuery to="/staff/books?tab=shelves" /> },
 ];

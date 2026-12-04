@@ -24,13 +24,14 @@ interface NameListManagerProps {
   loading: boolean;
   error: string | null;
   hideHero?: boolean;
+  readOnly?: boolean;
   onReload: () => void;
   onSave: (name: string, id?: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<unknown>;
 }
 
-// Shared by the Categories and Authors pages. These management endpoints are not in the source: mock only (TO CONFIRM).
-export default function NameListManager({ title, description, noun, items, loading, error, hideHero = false, onReload, onSave, onDelete }: NameListManagerProps) {
+// Author management list (create, rename, delete). The Server refuses to delete an author linked to books.
+export default function NameListManager({ title, description, noun, items, loading, error, hideHero = false, readOnly = false, onReload, onSave, onDelete }: NameListManagerProps) {
   const toast = useToast();
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
@@ -62,10 +63,10 @@ export default function NameListManager({ title, description, noun, items, loadi
 
   const columns: Column<Item>[] = [
     { key: "name", header: "Name" },
-    {
+    ...(readOnly ? [] : [{
       key: "actions",
       header: "",
-      render: (i) => (
+      render: (i: Item) => (
         <div className="row-actions">
           <Button variant="ghost" size="sm" onClick={() => openForm(i)}>
             Edit
@@ -75,15 +76,15 @@ export default function NameListManager({ title, description, noun, items, loadi
           </Button>
         </div>
       ),
-    },
+    }]),
   ];
 
   return (
     <div className={hideHero ? "panel-content" : "page"} style={{ maxWidth: 820 }}>
       {!hideHero && (
-        <PageHero eyebrow="Catalog" title={title} description={description} compact actions={<Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
+        <PageHero eyebrow="Catalog" title={title} description={description} compact actions={readOnly ? undefined : <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
       )}
-      {hideHero && (
+      {hideHero && !readOnly && (
         <div className="toolbar" style={{ marginTop: 0 }}>
           <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>
         </div>
@@ -119,7 +120,7 @@ export default function NameListManager({ title, description, noun, items, loadi
       {deleting && (
         <ConfirmDialog
           title={`Delete ${noun.toLowerCase()} ${deleting.name}?`}
-          message={`${deleting.name} will be removed; linked titles may prevent deletion.`}
+          message={`${deleting.name} will be removed. An ${noun.toLowerCase()} linked to books (archived ones included) cannot be deleted.`}
           details={[{ label: noun, value: deleting.name }]}
           variant="destructive"
           confirmLabel={`Delete ${noun.toLowerCase()}`}
