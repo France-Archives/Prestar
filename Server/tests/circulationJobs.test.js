@@ -173,6 +173,29 @@ describe("Circulation jobs", () => {
       assert.equal(await notices("LOAN_OVERDUE", dueTomorrow.borrow_id), 1);
     });
 
+    it("sends a new due-soon notice after a renewal moves the due date, still once per due date", async () => {
+      const student = await makeStudent();
+      const loan = await makeLoan(student, day(1));
+      await sendLoanNotices();
+      assert.equal(await notices("DUE_SOON", loan.borrow_id), 1);
+
+      await loan.update({ due_date: day(8) }); // what an approved renewal does to the loan
+      const nearNewDate = new Date(Date.now() + 7 * 86400000);
+      await sendLoanNotices(nearNewDate);
+      await sendLoanNotices(nearNewDate);
+      await sendLoanNotices();
+
+      const sent = await Notification.findAll({
+        where: { type: "DUE_SOON", related_entity_type: "LOAN", related_entity_id: loan.borrow_id },
+        attributes: ["message"],
+        order: [["notification_id", "ASC"]],
+      });
+      assert.equal(sent.length, 2);
+      const newDate = new Date(`${day(8)}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric", timeZone: "UTC" });
+      assert.match(sent[1].message, new RegExp(newDate));
+      assert.equal(await notices("LOAN_OVERDUE", loan.borrow_id), 0);
+    });
+
     it("skips returned loans", async () => {
       const student = await makeStudent();
       const loan = await makeLoan(student, day(-1));
