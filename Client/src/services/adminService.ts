@@ -27,6 +27,7 @@ import type {
   Setting,
   StaffFine,
   StudentProfile,
+  Suspension,
   UUID,
   UpdateAcademicTermRequest,
   UpdateSettingRequest,
@@ -441,6 +442,39 @@ export async function broadcastNotification(req: { audience: BroadcastAudience; 
   try {
     const response = (await apiClient.post<{ message: string; recipients: number }>("/admin/notifications/broadcast", req)).data;
     return { recipients: response.recipients };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+// ---------- suspensions ----------
+
+/** GET /admin/suspensions (every active one), or GET /admin/users/:id/suspensions (one student's history). */
+export async function listSuspensions(userId?: UUID): Promise<Suspension[]> {
+  try {
+    return await apiGet<Suspension[]>(userId ? `/admin/users/${encodeURIComponent(userId)}/suspensions` : "/admin/suspensions");
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /admin/users/:id/suspensions. Reason required; endDate (YYYY-MM-DD) optional, omitted = until lifted. */
+export async function suspendStudent(userId: UUID, req: { reason: string; endDate?: string }): Promise<Suspension> {
+  check(validateRequired(req.reason, "A reason"));
+  try {
+    return await apiPost<Suspension>(`/admin/users/${encodeURIComponent(userId)}/suspensions`, {
+      reason: req.reason.trim(),
+      ...(req.endDate ? { endDate: req.endDate } : {}),
+    });
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /admin/suspensions/:id/lift */
+export async function liftSuspension(suspensionId: UUID): Promise<Suspension> {
+  try {
+    return await apiPost<Suspension>(`/admin/suspensions/${encodeURIComponent(suspensionId)}/lift`);
   } catch (error) {
     throw toApiError(error);
   }

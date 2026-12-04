@@ -593,4 +593,61 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
     const untouchedLoan = await BorrowedBook.findByPk(victimLoan.borrow_id);
     assert.equal(untouchedLoan.status, "Borrowed");
   });
+
+  it("10. Lost-book fine uses the book's price, else the LOST_BOOK_FINE_DEFAULT setting", async () => {
+    const admin = await User.create({
+      email: `admin_lostfine_${Date.now()}@wmsu.edu.ph`, password_hash: "x",
+      first_name: "Admin", last_name: "Fine", role: "Admin", status: "Active", email_verified: true,
+    });
+    const markLost = async (book) => {
+      const student = await createVerifiedStudent("student_lostfine");
+      const copy = await BookCopy.create({
+        book_id: book.book_id, accession_no: `ACC-LF-${Date.now()}-${Math.random()}`, condition_status: "Good", status: "Borrowed",
+      });
+      const request = await BorrowRequest.create({
+        user_id: student.user_id, book_id: book.book_id, requested_days: 7, status: "Fulfilled", request_date: new Date(),
+      });
+      const loan = await BorrowedBook.create({
+        request_id: request.request_id, book_id: book.book_id, copy_id: copy.copy_id, status: "Borrowed",
+        borrow_date: new Date(), due_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        issued_by: librarianUser.user_id,
+      });
+      const res = await mockRequest(app, {
+        method: "POST",
+        url: `/api/borrowed-books/${loan.borrow_id}/mark-lost`,
+        headers: { authorization: `Bearer ${librarianToken}` },
+        body: {},
+      });
+      assert.equal(res.status, 200, res.text);
+      const penalty = await Penalty.findOne({ where: { borrow_id: loan.borrow_id } });
+      const notice = await Notification.findOne({ where: { user_id: student.user_id, type: "FINE_ASSESSED" } });
+      return { amount: Number(penalty.amount), apiAmount: res.json.penalty.amount, notice: notice.message };
+    };
+
+    const pricedBook = await Book.create({
+      title: `Priced Lost Book ${Date.now()}`, isbn: `979${String(Date.now()).slice(-10)}`, status: "Active", price: 1234.5,
+      category_id: testBook.category_id, author_id: testBook.author_id,
+    });
+    const priced = await markLost(pricedBook);
+    assert.equal(priced.amount, 1234.5);
+    assert.equal(priced.apiAmount, 1234.5);
+    assert.match(priced.notice, /₱1234\.50/);
+
+    // testBook has no price: the default setting applies
+    const unpriced = await markLost(testBook);
+    assert.equal(unpriced.amount, 500);
+    assert.match(unpriced.notice, /₱500\.00/);
+
+    const { updateSetting } = await import("../services/settingsService.js");
+    const { SystemSetting } = await import("../models/index.js");
+    try {
+      await updateSetting({ key: "LOST_BOOK_FINE_DEFAULT", value: 750, actorId: admin.user_id });
+      const changed = await markLost(testBook);
+      assert.equal(changed.amount, 750);
+      assert.match(changed.notice, /₱750\.00/);
+    } finally {
+      await updateSetting({ key: "LOST_BOOK_FINE_DEFAULT", value: 500, actorId: admin.user_id });
+      await SystemSetting.destroy({ where: { key: "LOST_BOOK_FINE_DEFAULT" } });
+    }
+  });
 });

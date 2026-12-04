@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
+import Button from "@/components/common/Button";
 import Card from "@/components/ui/Card";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
@@ -15,6 +17,7 @@ import * as adminService from "@/services/adminService";
 import type { CorVerification, Loan, Reservation, StaffFine } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
+import { LiftSuspensionDialog, SuspendDialog, suspensionLabel } from "../components/SuspensionDialogs";
 
 const LOAN_COLS: Column<Loan>[] = [
   { key: "bookTitle", header: "Book" },
@@ -46,11 +49,17 @@ const COR_COLS: Column<CorVerification>[] = [
 export default function StudentDetailsPage() {
   const { studentId = "" } = useParams();
   const details = useAsync(() => adminService.getStudentDetails(studentId), [studentId]);
+  const userId = details.data?.user.id;
+  const suspensions = useAsync(() => (userId ? adminService.listSuspensions(userId) : Promise.resolve([])), [userId]);
+  const [dialog, setDialog] = useState<"suspend" | "lift" | null>(null);
 
   if (details.loading && !details.data) return <div className="page"><LoadingState rows={5} /></div>;
   if (details.error || !details.data) return <div className="page"><ErrorState message={details.error ?? "Student not found."} onRetry={() => void details.reload()} /></div>;
   const d = details.data;
   const p = d.profile;
+  const name = `${p.firstName} ${p.lastName}`;
+  const activeSuspension = suspensions.data?.find((s) => s.status === "ACTIVE");
+  const afterChange = () => { void suspensions.reload(); void details.reload(); };
 
   return (
     <div className="page">
@@ -67,6 +76,27 @@ export default function StudentDetailsPage() {
             <div><dt>COR (current term)</dt><dd><StatusBadge status={d.cor.status} /></dd></div>
           </dl>
         </Card>
+        <Card title="Suspension" note="A suspended student cannot borrow, reserve or renew.">
+          {suspensions.error ? (
+            <ErrorState message={suspensions.error} onRetry={() => void suspensions.reload()} />
+          ) : !suspensions.data ? (
+            <LoadingState rows={1} />
+          ) : activeSuspension ? (
+            <div className="stack">
+              <dl className="kv">
+                <div><dt>Status</dt><dd>{suspensionLabel(activeSuspension)}</dd></div>
+                <div><dt>Since</dt><dd>{formatDate(activeSuspension.startDate)}</dd></div>
+                <div><dt>Reason</dt><dd>{activeSuspension.reason}</dd></div>
+              </dl>
+              <div className="row-actions"><Button size="sm" onClick={() => setDialog("lift")}>Lift suspension</Button></div>
+            </div>
+          ) : (
+            <div className="row-actions" style={{ alignItems: "center" }}>
+              <span className="subtle">Not suspended.</span>
+              <Button variant="danger" size="sm" onClick={() => setDialog("suspend")}>Suspend</Button>
+            </div>
+          )}
+        </Card>
         <Card title="Live eligibility check" note="Computed now by the backend (the mock engine in this demo).">
           <PenaltySummary check={d.penaltyCheck} />
         </Card>
@@ -75,6 +105,10 @@ export default function StudentDetailsPage() {
         <Card title="Fines" padded={false}><DataTable columns={FINE_COLS} rows={d.fines} rowKey={(f) => f.id} empty="No fines." pageSize={5} /></Card>
         <Card title="COR submissions" padded={false}><DataTable columns={COR_COLS} rows={d.verifications} rowKey={(c) => c.id} empty="No COR submitted." pageSize={5} /></Card>
       </div>
+      {dialog === "suspend" && userId && <SuspendDialog name={name} userId={userId} onClose={() => setDialog(null)} onDone={afterChange} />}
+      {dialog === "lift" && activeSuspension && (
+        <LiftSuspensionDialog name={name} suspension={activeSuspension} onClose={() => setDialog(null)} onDone={afterChange} />
+      )}
     </div>
   );
 }

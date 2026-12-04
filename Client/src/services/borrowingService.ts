@@ -17,7 +17,6 @@ function backendStatus(value: unknown): BorrowingRequestStatus {
   const statuses: Record<string, BorrowingRequestStatus> = {
     PENDING: "PENDING",
     APPROVED: "APPROVED",
-    ON_HOLD: "ON_HOLD",
     REJECTED: "RELEASE_REJECTED",
     RELEASE_REJECTED: "RELEASE_REJECTED",
     FULFILLED: "CLAIMED",
@@ -133,7 +132,7 @@ export async function listMyBorrowingRequests(params: { status?: BorrowingReques
   return params.status ? rows.filter((request) => request.status === params.status) : rows;
 }
 
-/** B3 POST /borrowing-requests/:id/cancel. Allowed from APPROVED / ON_HOLD (TC-11 baseline). The held copy is released. */
+/** B3 POST /borrowing-requests/:id/cancel. Allowed from PENDING / APPROVED. The held copy is released. */
 export async function cancelBorrowingRequest(requestId: UUID): Promise<BorrowingRequest> {
   const id = positiveIntegerId(requestId, "Request id");
   await apiClient.post(`/borrow-requests/${id}/cancel`);

@@ -7,10 +7,11 @@ import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import * as adminService from "@/services/adminService";
-import type { AccountStatus, AdminUserListRow, AdminUserRow, UserRole } from "@/types";
+import type { AccountStatus, AdminUserListRow, AdminUserRow, Suspension, UserRole } from "@/types";
 import { can } from "@/utils/permissions";
 import { statusLabel } from "@/utils/constants";
 import AccountStatusDialog from "../components/AccountStatusDialog";
+import { LiftSuspensionDialog, SuspendDialog } from "../components/SuspensionDialogs";
 import UserManagementTable from "../components/UserManagementTable";
 import UserRolesDialog from "../components/UserRolesDialog";
 
@@ -30,6 +31,10 @@ export default function UserManagementPage() {
     () => adminService.listUsers({ search: search || undefined, role: role || undefined, accountStatus: status || undefined, page, pageSize: PAGE_SIZE }),
     [search, role, status, page],
   );
+  const active = useAsync(() => adminService.listSuspensions(), []);
+  const suspensions = new Map((active.data ?? []).map((s) => [s.userId, s]));
+  const [suspendTarget, setSuspendTarget] = useState<AdminUserRow | null>(null);
+  const [liftTarget, setLiftTarget] = useState<{ user: AdminUserRow; suspension: Suspension } | null>(null);
   const meta = list.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
 
@@ -38,7 +43,7 @@ export default function UserManagementPage() {
       <PageHero
         eyebrow="People"
         title="Users"
-        description="Students, Librarians and Admins. Suspending an account blocks new borrowing but never changes existing loans or due dates."
+        description="Students, Librarians and Admins. Suspending a student blocks borrowing, reserving and renewing but never changes existing loans or due dates."
         compact
       />
       <div className="toolbar" style={{ marginTop: 0 }}>
@@ -65,6 +70,9 @@ export default function UserManagementPage() {
             currentUserId={user?.id}
             onChangeStatus={setTarget}
             onEditRoles={can(user, "MANAGE_LIBRARIANS") ? setRolesTarget : undefined}
+            suspensions={suspensions}
+            onSuspend={active.data ? setSuspendTarget : undefined}
+            onLift={(u, s) => setLiftTarget({ user: u, suspension: s })}
           />
           {meta && (
             <Pagination
@@ -88,6 +96,17 @@ export default function UserManagementPage() {
           }}
           onClose={() => setRolesTarget(null)}
           onDone={() => void list.reload()}
+        />
+      )}
+      {suspendTarget && (
+        <SuspendDialog name={suspendTarget.displayName} userId={suspendTarget.id} onClose={() => setSuspendTarget(null)} onDone={() => void active.reload()} />
+      )}
+      {liftTarget && (
+        <LiftSuspensionDialog
+          name={liftTarget.user.displayName}
+          suspension={liftTarget.suspension}
+          onClose={() => setLiftTarget(null)}
+          onDone={() => void active.reload()}
         />
       )}
       {target && <AccountStatusDialog user={target} onClose={() => setTarget(null)} onDone={() => void list.reload()} />}

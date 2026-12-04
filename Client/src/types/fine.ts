@@ -30,12 +30,6 @@ export interface StaffFine extends FineSummary {
   waiveRemarks?: string | null;
 }
 
-/** Mock-only assessment request; the live Server creates fines during circulation. */
-export interface CreateFineRequest {
-  fineType: FineType;
-  notes: string;
-}
-
 /** POST /api/fines/:id/waive (reason required and audited). */
 export interface WaiveFineRequest {
   reason: string;

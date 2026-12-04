@@ -26,6 +26,8 @@ export let MAX_COPIES_PER_BOOK = positiveInteger("MAX_COPIES_PER_BOOK", 2);
 export let RENEWAL_LIMIT = positiveInteger("RENEWAL_LIMIT", 1);
 // Borrowing and renewal are blocked once a loan is MORE than this many days overdue (no late fine).
 export let OVERDUE_GRACE_DAYS = positiveInteger("OVERDUE_GRACE_DAYS", 3);
+// Lost-book fine (pesos) charged when the book has no price recorded.
+export let LOST_BOOK_FINE_DEFAULT = positiveInteger("LOST_BOOK_FINE_DEFAULT", 500);
 
 // Admin-editable settings. Keys match the client's POLICY_SETTINGS.
 export const EDITABLE_SETTINGS = {
@@ -52,6 +54,10 @@ export const EDITABLE_SETTINGS = {
   RENEWAL_LIMIT: {
     min: 0, max: 5, description: "Renewals allowed per loan.",
     get: () => RENEWAL_LIMIT, set: (v) => { RENEWAL_LIMIT = v; },
+  },
+  LOST_BOOK_FINE_DEFAULT: {
+    min: 1, max: 100000, description: "Lost-book fine (pesos) charged when the book has no price recorded.",
+    get: () => LOST_BOOK_FINE_DEFAULT, set: (v) => { LOST_BOOK_FINE_DEFAULT = v; },
   },
 };
 

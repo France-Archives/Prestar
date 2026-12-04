@@ -1,5 +1,4 @@
 import type {
-  CreateFineRequest,
   FineStatus,
   Paginated,
   RecordFinePaymentRequest,
@@ -179,11 +178,6 @@ export async function getMyPenalties(): Promise<{ fines: StaffFine[]; totalBalan
   } catch (error) {
     throw toApiError(error);
   }
-}
-
-/** F1 — Fines are created automatically by backend circulation workflows. */
-export async function createFine(_loanId: UUID, _req: CreateFineRequest): Promise<StaffFine> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Fines are created automatically by the backend when a book is returned damaged or marked lost.", 501);
 }
 
 export async function recordPayment(fineId: UUID, req: RecordFinePaymentRequest): Promise<StaffFine | void> {

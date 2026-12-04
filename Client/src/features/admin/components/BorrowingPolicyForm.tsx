@@ -15,9 +15,10 @@ export default function BorrowingPolicyForm({ settings, onSaved }: { settings: S
       <Card title="Fixed by the agreements" note="Not editable in the UI.">
         <dl className="kv">
           <div><dt>Allowed durations</dt><dd>{ALLOWED_DURATIONS.join(", ")} days</dd></div>
-          {Object.entries(FINE_AMOUNTS).map(([type, amount]) => (
+          {Object.entries(FINE_AMOUNTS).filter(([type]) => type !== "LOST_BOOK").map(([type, amount]) => (
             <div key={type}><dt>{statusLabel(type)}</dt><dd>{formatPeso(amount)}</dd></div>
           ))}
+          <div><dt>{statusLabel("LOST_BOOK")}</dt><dd>The book&apos;s price, or the default lost-book fine above</dd></div>
           <div><dt>Daily overdue fine</dt><dd>None</dd></div>
         </dl>
       </Card>

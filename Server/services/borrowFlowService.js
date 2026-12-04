@@ -376,13 +376,7 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       throw new BorrowFlowError(404, "REQUEST_NOT_FOUND", "Borrow request not found.");
     }
 
-    const currentStatus = String(request.status).toLowerCase();
-    if (
-      currentStatus !== "pending" &&
-      currentStatus !== "approved" &&
-      currentStatus !== "on_hold" &&
-      currentStatus !== "on hold"
-    ) {
+    if (request.status !== "Pending" && request.status !== "Approved") {
       throw new BorrowFlowError(
         409,
         "INVALID_STATE",
@@ -390,7 +384,7 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       );
     }
 
-    // Release any reserved copy if request was Approved or On Hold
+    // Release any reserved copy if request was Approved
     const loan = await BorrowedBook.findOne({
       where: { request_id: requestId, status: "Reserved" },
       transaction,
@@ -425,6 +419,77 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       remarks: "Cancelled by the student",
     };
   });
+}
+
+/**
+ * Step 1c: Staff cancel a student's open request (Pending, or Approved and not picked up).
+ * The reserved copy goes back to Available and the student is notified.
+ */
+export async function cancelBorrowRequestAsStaff({ requestId, staffId, reason }) {
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
+  if (!cleanReason) {
+    throw new BorrowFlowError(422, "REASON_REQUIRED", "A reason is required to cancel a request.");
+  }
+  if (cleanReason.length > 2000) {
+    throw new BorrowFlowError(422, "VALIDATION_ERROR", "The reason must be at most 2000 characters.");
+  }
+  await expireStalePickups();
+
+  const result = await withActor(staffId, async (transaction) => {
+    const request = await BorrowRequest.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!request) {
+      throw new BorrowFlowError(404, "REQUEST_NOT_FOUND", "Borrow request not found.");
+    }
+    if (request.status !== "Pending" && request.status !== "Approved") {
+      throw new BorrowFlowError(409, "INVALID_STATE", "Only a pending or approved request that was not picked up can be cancelled.");
+    }
+
+    const loan = await BorrowedBook.findOne({
+      where: { request_id: request.request_id, status: "Reserved" },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (loan) {
+      await loan.update({ status: "Cancelled" }, { transaction });
+      await BookCopy.update({ status: "Available" }, { where: { copy_id: loan.copy_id }, transaction });
+    }
+
+    const remarks = `Cancelled by staff: ${cleanReason}`;
+    await BorrowRequest.update(
+      { status: "Cancelled", remarks, reviewed_by: staffId, reviewed_at: new Date() },
+      { where: { request_id: request.request_id }, fields: ["status", "remarks", "reviewed_by", "reviewed_at"], transaction },
+    );
+    await closeReadyReservation({
+      requestId: request.request_id, userId: request.user_id, bookId: request.book_id, status: "Cancelled", remarks: "Request cancelled by staff", transaction,
+    });
+
+    const book = await Book.findByPk(request.book_id, { attributes: ["title"], transaction });
+    await createNotification({
+      userId: request.user_id,
+      type: "BORROW_REQUEST_CANCELLED",
+      title: "Borrow request cancelled",
+      message: `The library cancelled your request for "${book?.title || "your requested book"}": ${cleanReason}`,
+      relatedEntityType: "BORROWING_REQUEST",
+      relatedEntityId: request.request_id,
+      transaction,
+    });
+
+    return {
+      id: request.request_id,
+      request_id: request.request_id,
+      bookId: request.book_id,
+      status: "Cancelled",
+      remarks,
+      decisionReason: remarks,
+      copyReleased: Boolean(loan),
+    };
+  });
+
+  // After commit: offer the released copy to the next student waiting for this title.
+  if (result.copyReleased) {
+    await processNextInReservationQueue(result.bookId).catch((error) => console.error(error));
+  }
+  return result;
 }
 
 /**

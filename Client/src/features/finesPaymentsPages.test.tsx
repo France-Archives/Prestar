@@ -26,7 +26,6 @@ vi.mock("@/services/finesService", () => ({
   waiveFine: mocks.waiveFine,
   listFines: vi.fn(),
   listPayments: vi.fn(),
-  createFine: vi.fn(),
   getMyPenalties: vi.fn(),
 }));
 vi.mock("@/services/adminService", () => ({
