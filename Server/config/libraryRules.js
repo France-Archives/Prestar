@@ -28,6 +28,9 @@ export let RENEWAL_LIMIT = positiveInteger("RENEWAL_LIMIT", 1);
 export let OVERDUE_GRACE_DAYS = positiveInteger("OVERDUE_GRACE_DAYS", 3);
 // Lost-book fine (pesos) charged when the book has no price recorded.
 export let LOST_BOOK_FINE_DEFAULT = positiveInteger("LOST_BOOK_FINE_DEFAULT", 500);
+// Damage fines (pesos) for a copy returned with minor / major damage.
+export let DAMAGE_FINE_MINOR = positiveInteger("DAMAGE_FINE_MINOR", 100);
+export let DAMAGE_FINE_MAJOR = positiveInteger("DAMAGE_FINE_MAJOR", 200);
 
 // Admin-editable settings. Keys match the client's POLICY_SETTINGS.
 export const EDITABLE_SETTINGS = {
@@ -58,6 +61,14 @@ export const EDITABLE_SETTINGS = {
   LOST_BOOK_FINE_DEFAULT: {
     min: 1, max: 100000, description: "Lost-book fine (pesos) charged when the book has no price recorded.",
     get: () => LOST_BOOK_FINE_DEFAULT, set: (v) => { LOST_BOOK_FINE_DEFAULT = v; },
+  },
+  DAMAGE_FINE_MINOR: {
+    min: 1, max: 100000, description: "Fine (pesos) for a copy returned with minor damage.",
+    get: () => DAMAGE_FINE_MINOR, set: (v) => { DAMAGE_FINE_MINOR = v; },
+  },
+  DAMAGE_FINE_MAJOR: {
+    min: 1, max: 100000, description: "Fine (pesos) for a copy returned with major damage.",
+    get: () => DAMAGE_FINE_MAJOR, set: (v) => { DAMAGE_FINE_MAJOR = v; },
   },
 };
 

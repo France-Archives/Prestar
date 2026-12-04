@@ -50,7 +50,7 @@ The API listens on `PORT` (default 3000).
 | `TRUST_PROXY` | No | Number of reverse proxies in front of the API (default `1`), or an Express "trust proxy" value. Set `0` when clients reach the API directly, so they cannot fake their IP with `X-Forwarded-For` and dodge the rate limits. |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | For book covers | Supabase Storage for cover images (bucket defaults to `book-covers`) |
-| `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
+| `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `DAMAGE_FINE_MINOR`, `DAMAGE_FINE_MAJOR`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
 
 ### Database migrations
 

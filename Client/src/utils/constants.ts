@@ -20,7 +20,7 @@ export const LIMITS = {
   INTEREST_COUNT: 3,
 } as const;
 
-// Fines are fixed amounts. No daily overdue fine. Waiver workflow TO CONFIRM (TC-15).
+// Default fine amounts; the admin can change them in Settings (DAMAGE_FINE_MINOR/MAJOR, LOST_BOOK_FINE_DEFAULT). No daily overdue fine.
 export const FINE_AMOUNTS: Record<FineType, number> = {
   DAMAGE_MINOR: 100,
   DAMAGE_MAJOR: 200,
@@ -77,6 +77,8 @@ export const POLICY_SETTINGS: PolicySettingMeta[] = [
   { key: "RENEWAL_LIMIT", label: "Renewals per loan", description: "Baseline is 1 (TO CONFIRM).", min: 0, max: 5, defaultValue: LIMITS.RENEWAL_LIMIT },
   { key: "DUE_SOON_DAYS", label: "Due-soon reminder (days before due)", description: "When the due-soon reminder is sent.", min: 1, max: 14, defaultValue: LIMITS.DUE_SOON_DAYS },
   { key: "LOST_BOOK_FINE_DEFAULT", label: "Default lost-book fine (₱)", description: "Charged when the lost book has no price recorded.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.LOST_BOOK },
+  { key: "DAMAGE_FINE_MINOR", label: "Minor damage fine (₱)", description: "Charged when a copy is returned with minor damage.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.DAMAGE_MINOR },
+  { key: "DAMAGE_FINE_MAJOR", label: "Major damage fine (₱)", description: "Charged when a copy is returned with major damage.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.DAMAGE_MAJOR },
 ];
 
 // ---------- Routes ----------

@@ -149,7 +149,7 @@ Mounted at both `/api/borrowed-books` and `/api/staff/loans`.
 | GET | /api/borrowed-books/:id/pickup-check | CIRCULATION | | Eligibility and copy details before handover |
 | POST | /api/borrowed-books/:id/pickup | CIRCULATION | | Hand over a reserved loan (same rules as confirm-handover) |
 | POST | /api/borrowed-books/:id/reject-pickup | CIRCULATION | /:id/reject | Refuse the handover |
-| POST | /api/borrowed-books/:id/return | CIRCULATION | | Receive a return (`condition`: NEW, GOOD, FAIR, DAMAGED or UNUSABLE; optional `notes`, `fineType`, `fineAmount`) |
+| POST | /api/borrowed-books/:id/return | CIRCULATION | | Receive a return (`condition`: NEW, GOOD, FAIR, DAMAGED or UNUSABLE; optional `notes`, `fineType`, `fineAmount`). A DAMAGED or UNUSABLE return with a `fineType` charges `fineAmount`, or else the `DAMAGE_FINE_MINOR` / `DAMAGE_FINE_MAJOR` setting |
 | POST | /api/borrowed-books/:id/mark-lost | CIRCULATION or STUDENT_SELF | /:id/report-lost | Mark a loan lost and charge the book's price, or `LOST_BOOK_FINE_DEFAULT` when it has none. Students may only report their own loans. |
 
 ### Renewals
@@ -274,6 +274,8 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | `OVERDUE_GRACE_DAYS` | 0–14 | 3 | Borrowing and renewal are blocked once a loan is more than this many days overdue |
 | `RENEWAL_LIMIT` | 0–5 | 1 | Renewals per loan |
 | `LOST_BOOK_FINE_DEFAULT` | 1–100000 | 500 | Lost-book fine in pesos when the book has no price |
+| `DAMAGE_FINE_MINOR` | 1–100000 | 100 | Fine in pesos for a copy returned with minor damage (`fineType` DAMAGE_MINOR) |
+| `DAMAGE_FINE_MAJOR` | 1–100000 | 200 | Fine in pesos for a copy returned with major damage (`fineType` DAMAGE_MAJOR) |
 
 `MAX_REQUEST_DAYS` (60) and `DEFAULT_LOAN_DAYS` (7) can be set only through the environment.
 

@@ -651,4 +651,53 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       await SystemSetting.destroy({ where: { key: "LOST_BOOK_FINE_DEFAULT" } });
     }
   });
+
+  it("11. Damage fines come from the DAMAGE_FINE_MINOR / DAMAGE_FINE_MAJOR settings", async () => {
+    const admin = await User.create({
+      email: `admin_damagefine_${Date.now()}@wmsu.edu.ph`, password_hash: "x",
+      first_name: "Admin", last_name: "Damage", role: "Admin", status: "Active", email_verified: true,
+    });
+    const returnDamaged = async (fineType) => {
+      const student = await createVerifiedStudent("student_damagefine");
+      const copy = await BookCopy.create({
+        book_id: testBook.book_id, accession_no: `ACC-DF-${Date.now()}-${Math.random()}`, condition_status: "Good", status: "Borrowed",
+      });
+      const request = await BorrowRequest.create({
+        user_id: student.user_id, book_id: testBook.book_id, requested_days: 7, status: "Fulfilled", request_date: new Date(),
+      });
+      const loan = await BorrowedBook.create({
+        request_id: request.request_id, book_id: testBook.book_id, copy_id: copy.copy_id, status: "Borrowed",
+        borrow_date: new Date(), due_date: addDays(todayInLibraryTz(), 7), issued_by: librarianUser.user_id,
+      });
+      const res = await mockRequest(app, {
+        method: "POST",
+        url: `/api/borrowed-books/${loan.borrow_id}/return`,
+        headers: { authorization: `Bearer ${librarianToken}` },
+        body: { condition: "DAMAGED", fineType },
+      });
+      assert.equal(res.status, 200, res.text);
+      const notice = await Notification.findOne({ where: { user_id: student.user_id, type: "FINE_ASSESSED" } });
+      return { amount: Number(res.json.penalty.amount), notice: notice.message };
+    };
+
+    assert.equal((await returnDamaged("DAMAGE_MINOR")).amount, 100);
+    assert.equal((await returnDamaged("DAMAGE_MAJOR")).amount, 200);
+
+    const { updateSetting } = await import("../services/settingsService.js");
+    const { SystemSetting } = await import("../models/index.js");
+    try {
+      await updateSetting({ key: "DAMAGE_FINE_MINOR", value: 150, actorId: admin.user_id });
+      await updateSetting({ key: "DAMAGE_FINE_MAJOR", value: 350, actorId: admin.user_id });
+      const minor = await returnDamaged("DAMAGE_MINOR");
+      assert.equal(minor.amount, 150);
+      assert.match(minor.notice, /₱150\.00/);
+      const major = await returnDamaged("DAMAGE_MAJOR");
+      assert.equal(major.amount, 350);
+      assert.match(major.notice, /₱350\.00/);
+    } finally {
+      await updateSetting({ key: "DAMAGE_FINE_MINOR", value: 100, actorId: admin.user_id });
+      await updateSetting({ key: "DAMAGE_FINE_MAJOR", value: 200, actorId: admin.user_id });
+      await SystemSetting.destroy({ where: { key: ["DAMAGE_FINE_MINOR", "DAMAGE_FINE_MAJOR"] } });
+    }
+  });
 });
