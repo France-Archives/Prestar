@@ -11,6 +11,7 @@ import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
 import { getTopBorrowedBooks } from "./bookService.js";
 import { getRecommendedBooksForUser } from "./interestService.js";
 import { getActiveTerm } from "./academicTermService.js";
+import { countHeldItems } from "./borrowEligibilityService.js";
 
 const toId = (value) => String(value);
 
@@ -79,9 +80,7 @@ export async function getStudentDashboardData(userId) {
     pickupRequests,
     loans,
     reservations,
-    openRequestCount,
-    activeLoanCount,
-    activeReservationCount,
+    heldItems,
     popularBooks,
     recommendedBooks,
   ] = await Promise.all([
@@ -115,22 +114,7 @@ export async function getStudentDashboardData(userId) {
         include: [{ model: Book, as: "book", attributes: ["book_id", "title"] }],
         order: [["reservation_date", "DESC"]],
       }),
-      BorrowRequest.count({
-        where: { user_id: userId, status: { [Op.in]: ["Pending", "Approved"] } },
-      }),
-      BorrowedBook.count({
-        where: { status: { [Op.in]: ["Reserved", "Borrowed"] } },
-        include: [{
-          model: BorrowRequest,
-          as: "request",
-          where: { user_id: userId },
-          attributes: [],
-          required: true,
-        }],
-      }),
-      Reservation.count({
-        where: { user_id: userId, status: { [Op.in]: ["Waiting", "Ready"] } },
-      }),
+      countHeldItems(userId),
       getTopBorrowedBooks(5, new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)),
       getRecommendedBooksForUser(userId, 8),
     ]);
@@ -154,7 +138,7 @@ export async function getStudentDashboardData(userId) {
       currentTerm,
     },
     commitments: {
-      active: openRequestCount + activeLoanCount + activeReservationCount,
+      active: heldItems.total,
       max: MAX_ACTIVE_BORROWS,
     },
     pickupWaiting: pickupRequests.map((request) => ({

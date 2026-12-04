@@ -14,7 +14,7 @@ import {
   MAX_COPIES_PER_BOOK,
   RESERVATION_HOLD_DAYS,
 } from "../config/libraryRules.js";
-import { checkBorrowEligibility } from "./borrowEligibilityService.js";
+import { checkBorrowEligibility, countHeldItems, lockStudentLimits } from "./borrowEligibilityService.js";
 import withActor from "../utils/withActor.js";
 import { createNotification } from "./notificationService.js";
 
@@ -84,102 +84,47 @@ export async function createReservation({ userId, bookId, requestedDays = 7 }) {
     );
   }
 
-  // 4. Duplicate queue entry check (a student cannot join the queue twice for the same title)
-  const alreadyInQueue = await Reservation.findOne({
-    where: {
-      user_id: userId,
-      book_id: bookId,
-      status: { [Op.in]: ["Waiting", "Ready"] },
-    },
-  });
-  if (alreadyInQueue) {
-    throw new ReservationError(
-      409,
-      "DUPLICATE_RESERVATION",
-      "Reservation rejected: You are already in the reservation queue for this title.",
-    );
-  }
-
-  // 5. Same-Title limit check: MAX_COPIES_PER_BOOK (active loans + approved requests + active reservations)
-  const activeLoansForBook = await BorrowedBook.count({
-    where: {
-      book_id: bookId,
-      status: "Borrowed", // a Reserved loan is already counted through its Approved request
-    },
-    include: [
-      {
-        model: BorrowRequest,
-        as: "request",
-        where: { user_id: userId },
-        required: true,
-      },
-    ],
-  });
-
-  const activeRequestsForBook = await BorrowRequest.count({
-    where: {
-      user_id: userId,
-      book_id: bookId,
-      status: { [Op.in]: ["Pending", "Approved"] },
-    },
-  });
-
-  const activeReservationsForBook = await Reservation.count({
-    where: {
-      user_id: userId,
-      book_id: bookId,
-      status: { [Op.in]: ["Waiting", "Ready"] },
-    },
-  });
-
-  if (activeLoansForBook + activeRequestsForBook + activeReservationsForBook >= MAX_COPIES_PER_BOOK) {
-    throw new ReservationError(
-      409,
-      "MAX_COPIES_PER_BOOK_EXCEEDED",
-      `Reservation rejected: You already have active loans, requests, or queue entries for this title, reaching the limit of ${MAX_COPIES_PER_BOOK} per title.`,
-    );
-  }
-
-  // 5. Total active library limit check: MAX_ACTIVE_BORROWS
-  const totalActiveLoans = await BorrowedBook.count({
-    where: {
-      status: "Borrowed", // a Reserved loan is already counted through its Approved request
-    },
-    include: [
-      {
-        model: BorrowRequest,
-        as: "request",
-        where: { user_id: userId },
-        required: true,
-      },
-    ],
-  });
-
-  const totalOpenRequests = await BorrowRequest.count({
-    where: {
-      user_id: userId,
-      status: { [Op.in]: ["Pending", "Approved"] },
-    },
-  });
-
-  const totalActiveReservations = await Reservation.count({
-    where: {
-      user_id: userId,
-      status: { [Op.in]: ["Waiting", "Ready"] },
-    },
-  });
-
-  if (totalActiveLoans + totalOpenRequests + totalActiveReservations >= MAX_ACTIVE_BORROWS) {
-    throw new ReservationError(
-      409,
-      "MAX_ACTIVE_BORROWS_EXCEEDED",
-      `Reservation rejected: You have reached the maximum allowed limit of ${MAX_ACTIVE_BORROWS} active book loans/requests/reservations.`,
-    );
-  }
-
-  // 6. Join FIFO reservation queue
+  // 4-5 run under a per-student lock in the same transaction as the insert,
+  // so concurrent requests can't both pass the duplicate and limit checks.
   try {
     return await withActor(userId, async (transaction) => {
+      await lockStudentLimits(userId, transaction);
+
+      // 4. Duplicate queue entry check (a student cannot join the queue twice for the same title)
+      const alreadyInQueue = await Reservation.findOne({
+        where: {
+          user_id: userId,
+          book_id: bookId,
+          status: { [Op.in]: ["Waiting", "Ready"] },
+        },
+        transaction,
+      });
+      if (alreadyInQueue) {
+        throw new ReservationError(
+          409,
+          "DUPLICATE_RESERVATION",
+          "Reservation rejected: You are already in the reservation queue for this title.",
+        );
+      }
+
+      // 5. Same-title (MAX_COPIES_PER_BOOK) and total (MAX_ACTIVE_BORROWS) limits
+      const held = await countHeldItems(userId, { bookId, transaction });
+      if (held.forBook >= MAX_COPIES_PER_BOOK) {
+        throw new ReservationError(
+          409,
+          "MAX_COPIES_PER_BOOK_EXCEEDED",
+          `Reservation rejected: You already have active loans, requests, or queue entries for this title, reaching the limit of ${MAX_COPIES_PER_BOOK} per title.`,
+        );
+      }
+      if (held.total >= MAX_ACTIVE_BORROWS) {
+        throw new ReservationError(
+          409,
+          "MAX_ACTIVE_BORROWS_EXCEEDED",
+          `Reservation rejected: You have reached the maximum allowed limit of ${MAX_ACTIVE_BORROWS} active book loans/requests/reservations.`,
+        );
+      }
+
+      // 6. Join FIFO reservation queue
       const reservation = await Reservation.create(
         {
           user_id: userId,
