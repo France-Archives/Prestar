@@ -51,7 +51,7 @@ export interface Suspension {
   reason: string;
   startDate: string; // YYYY-MM-DD
   endDate: string | null; // YYYY-MM-DD, inclusive; null = until lifted
-  status: "ACTIVE" | "LIFTED";
+  status: "ACTIVE" | "LIFTED" | "EXPIRED"; // EXPIRED = ended on its end date
   suspendedBy: UUID;
   liftedBy: UUID | null;
   liftedAt: ISODateTime | null;

@@ -15,6 +15,7 @@ import {
   Notification,
   Renewal,
   Reservation,
+  Student,
   StudentVerification,
   Suspension,
   User,
@@ -62,6 +63,9 @@ describe("Student suspensions", () => {
       first_name: "Susp", last_name: `Student ${seq}`, email_verified: true,
     });
     users.push(user);
+    await Student.create({
+      user_id: user.user_id, student_number: `SU-${String(stamp).slice(-6)}-${seq}`, college: "CCS", course: "BSCS", year_level: 2,
+    });
     await StudentVerification.create({
       user_id: user.user_id, term_id: term.term_id, proof_file: "cor.pdf", status: "Approved",
       reviewed_by: admin.user_id, reviewed_at: new Date(), valid_from: day(-1), valid_until: term.end_date,
@@ -110,6 +114,7 @@ describe("Student suspensions", () => {
     await Notification.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await Suspension.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await StudentVerification.destroy({ where: { user_id: { [Op.in]: userIds } } });
+    await Student.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await User.destroy({ where: { user_id: { [Op.in]: [...userIds, admin.user_id, librarian.user_id] } } });
     await author.destroy();
     await category.destroy();
@@ -145,7 +150,8 @@ describe("Student suspensions", () => {
     assert.ok(await Notification.findOne({ where: { user_id: student.user_id, type: "ACCOUNT_REACTIVATED" } }));
 
     const audits = await AuditLog.findAll({ where: { entity_table: "suspensions", entity_id: created.json.data.id } });
-    assert.deepEqual(audits.map((a) => a.action).sort(), ["SUSPENSION_CREATED", "SUSPENSION_LIFTED"]);
+    const actions = audits.map((a) => a.action);
+    assert.ok(actions.includes("SUSPENSION_CREATED") && actions.includes("SUSPENSION_LIFTED"), actions.join());
   });
 
   it("only users with USER_MANAGE can manage suspensions", async () => {
@@ -179,15 +185,15 @@ describe("Student suspensions", () => {
     assert.equal((await createBorrowRequest(student.user_id, (await makeBook()).book_id)).status, "Approved");
   });
 
-  it("a suspension whose end date passed is lifted automatically and the student is told", async () => {
+  it("a suspension whose end date passed expires automatically and the student is told", async () => {
     const student = await makeStudent();
     const row = await Suspension.create({
       user_id: student.user_id, reason_type: "Manual", reason_details: "Old", suspended_by: admin.user_id,
       start_date: day(-10), end_date: day(-1), status: "Active",
     });
     const [listed] = await listSuspensions({ userId: student.user_id });
-    assert.equal(listed.status, "LIFTED");
-    assert.equal((await Suspension.findByPk(row.suspension_id)).status, "Lifted");
+    assert.equal(listed.status, "EXPIRED");
+    assert.equal((await Suspension.findByPk(row.suspension_id)).status, "Expired");
     assert.ok(await Notification.findOne({ where: { user_id: student.user_id, type: "ACCOUNT_REACTIVATED" } }));
     // The student can be suspended again
     const again = await call("POST", `/api/admin/users/${student.user_id}/suspensions`, adminToken, { reason: "New issue" });

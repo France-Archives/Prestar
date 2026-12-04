@@ -2,7 +2,7 @@
 // Admin suspensions of students. borrowEligibilityService blocks borrowing, reserving and renewing
 // while an Active suspension's date window covers today; this service creates, lists and lifts them.
 import { Op } from "sequelize";
-import { Suspension, User } from "../models/index.js";
+import { Student, Suspension } from "../models/index.js";
 import withActor from "../utils/withActor.js";
 import { recordAuditEntry } from "./auditLogService.js";
 import { createNotification } from "./notificationService.js";
@@ -32,20 +32,20 @@ function formatSuspension(row) {
   };
 }
 
-/** Marks Active suspensions whose end date has passed as Lifted, and tells each student. */
+/** Marks Active suspensions whose end date has passed as Expired, and tells each student. */
 export async function liftEndedSuspensions() {
   const ended = await Suspension.findAll({ where: { status: "Active", end_date: { [Op.lt]: today() } } });
   for (const row of ended) {
     await withActor(null, async (transaction) => {
       const [count] = await Suspension.update(
-        { status: "Lifted", lifted_at: new Date(), lift_remarks: "Ended automatically on its end date." },
+        { status: "Expired", lifted_at: new Date(), lift_remarks: "Ended automatically on its end date." },
         { where: { suspension_id: row.suspension_id, status: "Active" }, transaction },
       );
       if (!count) return; // lifted concurrently
       await recordAuditEntry({
-        actorUserId: null, action: "SUSPENSION_LIFTED", entityTable: "suspensions", entityId: row.suspension_id,
+        actorUserId: null, action: "SUSPENSION_EXPIRED", entityTable: "suspensions", entityId: row.suspension_id,
         summary: `Suspension of user ${row.user_id} ended on ${row.end_date}.`,
-        oldValues: { status: "Active" }, newValues: { status: "Lifted", automatic: true }, transaction,
+        oldValues: { status: "Active" }, newValues: { status: "Expired" }, transaction,
       });
       await createNotification({
         userId: row.user_id, type: "ACCOUNT_REACTIVATED", title: "Suspension ended",
@@ -71,8 +71,9 @@ export async function createSuspension({ userId, actorId, reason, endDate }) {
 
   await liftEndedSuspensions();
   return withActor(actorId, async (transaction) => {
-    const student = await User.findByPk(userId, { attributes: ["user_id", "role"], transaction, lock: transaction.LOCK.UPDATE });
-    if (!student || student.role !== "Student") throw httpError(404, "We could not find that student.");
+    // suspensions.user_id references students(user_id)
+    const student = await Student.findByPk(userId, { attributes: ["user_id"], transaction, lock: transaction.LOCK.UPDATE });
+    if (!student) throw httpError(404, "We could not find that student.");
     const current = await Suspension.findOne({ where: { user_id: userId, status: "Active" }, transaction });
     if (current) throw httpError(409, "This student is already suspended. Lift the current suspension first.");
 

@@ -4,6 +4,7 @@ import { startOtpCleanup } from "./services/otpService.js";
 import { expireStalePickups } from "./services/borrowFlowService.js";
 import { expireOverdueVerifications } from "./services/academicTermService.js";
 import { loadSettings } from "./services/settingsService.js";
+import { liftEndedSuspensions } from "./services/suspensionService.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOUSEKEEPING_MS = 15 * 60 * 1000;
@@ -18,6 +19,11 @@ async function housekeeping() {
     await expireOverdueVerifications(new Date());
   } catch (error) {
     console.error("[Housekeeping]:", error.message);
+  }
+  try {
+    await liftEndedSuspensions(); // notifies students whose suspension end date has passed
+  } catch (error) {
+    console.error("[Housekeeping] suspensions:", error.message);
   }
 }
 housekeeping();

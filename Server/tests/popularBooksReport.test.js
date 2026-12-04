@@ -10,8 +10,11 @@ import {
   BorrowedBook,
   BorrowRequest,
   Category,
+  Student,
+  StudentVerification,
   User,
 } from "../models/index.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
 
@@ -53,7 +56,7 @@ describe("Popular books report", () => {
       const request = await BorrowRequest.create({ user_id: student.user_id, book_id: book.book_id, status: "Fulfilled", requested_days: 7 });
       await BorrowedBook.create({
         request_id: request.request_id, book_id: book.book_id, copy_id: copy.copy_id, status,
-        borrow_date: borrowDate, due_date: "2001-02-28", issued_by: admin.user_id,
+        borrow_date: borrowDate, due_date: "2001-12-31", issued_by: admin.user_id,
       });
     }
     return book;
@@ -68,6 +71,13 @@ describe("Popular books report", () => {
       email: `pop_student_${stamp}@wmsu.edu.ph`, password_hash: "x", role: "Student", status: "Active",
       first_name: "Pop", last_name: "Student", email_verified: true,
     });
+    // borrow_requests' eligibility trigger needs a students row and an Approved COR for the Active term
+    await Student.create({ user_id: student.user_id, student_number: `POP-${String(stamp).slice(-8)}`, college: "CCS", course: "BSCS", year_level: 1 });
+    const term = await getOrCreateTermForDate(new Date());
+    await StudentVerification.create({
+      user_id: student.user_id, term_id: term.term_id, proof_file: "cor.pdf", status: "Approved",
+      reviewed_by: admin.user_id, reviewed_at: new Date(),
+    });
     category = await Category.create({ category_name: `Popular ${stamp}` });
     author = await Author.create({ first_name: "Pop", last_name: `Author ${stamp}` });
   });
@@ -78,6 +88,8 @@ describe("Popular books report", () => {
     await BorrowRequest.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await BookCopy.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await Book.destroy({ where: { book_id: { [Op.in]: bookIds } } });
+    await StudentVerification.destroy({ where: { user_id: student.user_id } });
+    await Student.destroy({ where: { user_id: student.user_id } });
     await User.destroy({ where: { user_id: { [Op.in]: [admin.user_id, student.user_id] } } });
     await author.destroy();
     await category.destroy();
