@@ -11,7 +11,8 @@ import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
 import { getTopBorrowedBooks } from "./bookService.js";
 import { getRecommendedBooksForUser } from "./interestService.js";
 import { getActiveTerm } from "./academicTermService.js";
-import { countHeldItems } from "./borrowEligibilityService.js";
+import { countHeldItems, findActiveSuspension } from "./borrowEligibilityService.js";
+import { accountStatusCode, canSignIn } from "../utils/accountStatus.js";
 import { todayInLibraryTz } from "../utils/libraryDate.js";
 
 const toId = (value) => String(value);
@@ -60,7 +61,7 @@ export async function getStudentDashboardData(userId) {
   const user = await User.findByPk(userId, {
     attributes: ["user_id", "role", "status", "email_verified"],
   });
-  if (!user || user.role !== "Student" || user.status?.toLowerCase() !== "active") {
+  if (!user || user.role !== "Student" || !canSignIn(user)) {
     const error = new Error("Student account is not active.");
     error.status = 401;
     throw error;
@@ -84,6 +85,7 @@ export async function getStudentDashboardData(userId) {
     heldItems,
     popularBooks,
     recommendedBooks,
+    suspension,
   ] = await Promise.all([
       BorrowRequest.findAll({
         where: {
@@ -118,6 +120,7 @@ export async function getStudentDashboardData(userId) {
       countHeldItems(userId),
       getTopBorrowedBooks(5, new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)),
       getRecommendedBooksForUser(userId, 8),
+      findActiveSuspension(userId),
     ]);
 
   const currentTerm = activeTerm
@@ -132,7 +135,10 @@ export async function getStudentDashboardData(userId) {
     : null;
 
   return {
-    accountStatus: String(user.status).toUpperCase(),
+    accountStatus: accountStatusCode(user.status),
+    suspension: suspension
+      ? { reason: suspension.reason_details, startDate: suspension.start_date, endDate: suspension.end_date }
+      : null,
     emailVerified: user.email_verified === true,
     cor: {
       status: effectiveCorStatus(verification, today),

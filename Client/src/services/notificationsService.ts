@@ -1,5 +1,4 @@
 import {
-  NOTIFICATION_TYPES,
   RELATED_ENTITY_TYPES,
   type NotificationItem,
   type NotificationType,
@@ -18,8 +17,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function mapNotification(value: unknown): NotificationItem {
   if (!isRecord(value)
     || (typeof value.id !== "string" && typeof value.id !== "number")
-    || typeof value.type !== "string"
-    || !NOTIFICATION_TYPES.includes(value.type as NotificationType)
+    // Any type string is accepted: the server keeps adding types, and an unknown one is shown generically.
+    || typeof value.type !== "string" || !value.type.trim()
     || typeof value.title !== "string" || !value.title.trim()
     || typeof value.message !== "string" || !value.message.trim()
     || (value.relatedEntityType !== null && (typeof value.relatedEntityType !== "string"

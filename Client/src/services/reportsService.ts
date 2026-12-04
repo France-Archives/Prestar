@@ -70,6 +70,7 @@ function mapStudentDashboard(value: StudentDashboardData): StudentDashboardData 
   return {
     ...response,
     accountStatus: normalizedStatus(response.accountStatus) as StudentDashboardData["accountStatus"],
+    suspension: response.suspension ?? null,
     emailVerified: Boolean(response.emailVerified),
     cor: {
       status: normalizedStatus(cor.status) as StudentDashboardData["cor"]["status"],

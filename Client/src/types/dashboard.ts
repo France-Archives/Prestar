@@ -4,6 +4,7 @@ import type { BookSummary } from "./book";
 import type { Loan, StaffLoan } from "./borrowing";
 import type { EffectiveCorStatus } from "./verification";
 import type { NotificationItem } from "./notification";
+import type { AccountSuspension } from "./user";
 import type { StaffReservation } from "./reservation";
 import type { BookToRelease } from "./staff";
 
@@ -26,6 +27,7 @@ export interface TopBorrowedBook {
 
 export interface StudentDashboardData {
   accountStatus: AccountStatus;
+  suspension: AccountSuspension | null;
   emailVerified: boolean;
   cor: { status: EffectiveCorStatus; currentTerm?: { id: UUID; name: string } | null };
   commitments: { active: number; max: number };

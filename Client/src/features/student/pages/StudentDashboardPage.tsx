@@ -12,6 +12,7 @@ import * as booksService from "@/services/booksService";
 import * as reportsService from "@/services/reportsService";
 import BookGrid from "@/features/books/components/BookGrid";
 import PageHero from "@/components/layout/PageHero";
+import AccountRestrictionAlert from "../components/AccountRestrictionAlert";
 import DueDateAlert from "../components/DueDateAlert";
 import RecommendedBooks from "../components/RecommendedBooks";
 
@@ -77,7 +78,7 @@ export default function StudentDashboardPage() {
       </div>
 
       <div className="dash-notices">
-        {d.accountStatus === "SUSPENDED" && <Alert kind="warn">Your account is suspended. You can browse and see your history, but you cannot start new borrowing.</Alert>}
+        <AccountRestrictionAlert accountStatus={d.accountStatus} suspension={d.suspension} />
         {d.accountStatus === "PENDING_VERIFICATION" && <Alert kind="warn">Verify your email to activate borrowing. Check the verification link we sent you.</Alert>}
         {needsCor && (
           <Alert kind="warn">

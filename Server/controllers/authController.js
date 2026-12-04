@@ -6,6 +6,8 @@ import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
 import { getDashboardRoute } from "../utils/roleRoutes.js";
 import { getUserInterests } from "../services/interestService.js";
+import { findActiveSuspension } from "../services/borrowEligibilityService.js";
+import { accountStatusCode, canSignIn } from "../utils/accountStatus.js";
 
 const COOKIE_NAME = "auth_token";
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -43,7 +45,7 @@ export async function login(req, res) {
     const locked = user?.locked_until && new Date(user.locked_until) > new Date();
 
     // Same answer for unknown, inactive, locked and wrong-password so none of them can be told apart.
-    if (!user || user.status?.toLowerCase() !== "active" || locked || !passwordMatches) {
+    if (!canSignIn(user) || locked || !passwordMatches) {
       if (user && !locked && !passwordMatches) await recordFailedLogin(user.user_id);
       return res.status(401).json({ error: "Invalid email or password." });
     }
@@ -91,13 +93,17 @@ export async function getCurrentUser(req, res) {
     const access = await getUserAccess(user.id);
 
     const interests = user.role === "Student" ? await getUserInterests(user.id) : [];
+    const suspension = user.role === "Student" ? await findActiveSuspension(user.id) : null;
 
     const sessionUser = {
       id: user.id,
       email: user.email,
       role: user.role,
       status: user.status,
-      accountStatus: user.status?.toUpperCase() || "ACTIVE",
+      accountStatus: accountStatusCode(user.status),
+      suspension: suspension
+        ? { reason: suspension.reason_details, startDate: suspension.start_date, endDate: suspension.end_date }
+        : null,
       emailVerified: user.email_verified === true,
       firstName: user.first_name,
       lastName: user.last_name,
