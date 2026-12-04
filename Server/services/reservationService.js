@@ -354,22 +354,24 @@ export function dispatchQueueAfterCommit(transaction, bookId) {
 }
 
 // Why a waiting student can't be offered a copy right now, or null when they can.
-async function queueSkipReason(userId, bookId) {
+async function queueSkipReason(userId) {
   const eligibility = await checkBorrowEligibility(userId);
   if (!eligibility.eligible) {
     return eligibility.reasons[0]?.message || "Student is ineligible to borrow.";
   }
+  return null;
+}
 
-  const activeLoans = (where) =>
-    BorrowedBook.count({
-      where: { ...where, status: { [Op.in]: ["Reserved", "Borrowed"] } },
-      include: [{ model: BorrowRequest, as: "request", where: { user_id: userId }, required: true }],
-    });
-
-  if ((await activeLoans({ book_id: bookId })) >= MAX_COPIES_PER_BOOK) {
+// Limits use the same per-student lock and count as borrowing and reserving. The Waiting
+// reservation being offered is already counted and offering it adds nothing, so only a
+// student who is over a limit (e.g. after the admin lowered it) is skipped.
+async function queueLimitReason(userId, bookId, transaction) {
+  await lockStudentLimits(userId, transaction);
+  const held = await countHeldItems(userId, { bookId, transaction });
+  if (held.forBook > MAX_COPIES_PER_BOOK) {
     return `Maximum allowed copies for this title (${MAX_COPIES_PER_BOOK}) already reached.`;
   }
-  if ((await activeLoans({})) >= MAX_ACTIVE_BORROWS) {
+  if (held.total > MAX_ACTIVE_BORROWS) {
     return `Maximum allowed active library borrows (${MAX_ACTIVE_BORROWS}) reached.`;
   }
   return null;
@@ -404,7 +406,7 @@ export async function processNextInReservationQueue(bookId) {
   let result = null;
   for (const resRow of waiting) {
     const candidateUserId = resRow.user_id;
-    const flagReason = await queueSkipReason(candidateUserId, bookId);
+    const flagReason = await queueSkipReason(candidateUserId);
     if (flagReason) {
       skipped.push({ resRow, flagReason });
       console.log(`[Reservation Queue] Skipped student ${candidateUserId} for book ${bookId}: ${flagReason}`);
@@ -419,6 +421,9 @@ export async function processNextInReservationQueue(bookId) {
         lock: transaction.LOCK.UPDATE,
       });
       if (!lockedRes) return "candidate-gone";
+
+      const limitReason = await queueLimitReason(candidateUserId, bookId, transaction);
+      if (limitReason) return { skip: limitReason };
 
       const lockedCopy = await BookCopy.findOne({
         where: { copy_id: copy.copy_id, status: "Available" },
@@ -497,6 +502,11 @@ export async function processNextInReservationQueue(bookId) {
     });
 
     if (outcome === "candidate-gone") continue;
+    if (outcome?.skip) {
+      skipped.push({ resRow, flagReason: outcome.skip });
+      console.log(`[Reservation Queue] Skipped student ${candidateUserId} for book ${bookId}: ${outcome.skip}`);
+      continue;
+    }
     if (outcome !== "copy-gone") result = outcome;
     break;
   }
