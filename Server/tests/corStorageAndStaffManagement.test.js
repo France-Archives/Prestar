@@ -260,6 +260,8 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     });
     assert.equal(fromRejected.status, 409);
 
+    const rejectedFilePath = resolveCorFilePath(storedCorFilename);
+    assert.ok(rejectedFilePath, "the rejected COR file is on disk before the re-upload");
     const resubmit = await mockRequest(app, {
       method: "POST",
       url: "/api/me/verifications",
@@ -272,7 +274,11 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     assert.equal(resubmit.status, 201);
     assert.equal(resubmit.json.status, "Pending");
     assert.equal(String(resubmit.json.id), String(submittedVerificationId), "resubmitting reuses the term's record");
+    assert.notEqual(resubmit.json.proofFile, storedCorFilename);
+    // The replaced file is deleted after the update commits; the new one stays.
+    assert.equal(fs.existsSync(rejectedFilePath), false, "the replaced COR file is deleted");
     storedCorFilename = resubmit.json.proofFile;
+    assert.ok(resolveCorFilePath(storedCorFilename), "the new COR file is kept");
 
     const approveRes = await mockRequest(app, {
       method: "POST",
@@ -818,14 +824,28 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     assert.ok(rejectAliasRes.json.student);
     assert.equal(rejectAliasRes.json.reviewer.role, "Admin");
 
-    // 8. Approving specific COR via /api/librarian/verifications/:id/approve (after the student re-uploads)
-    const resubmitRes = await mockRequest(app, {
-      method: "POST",
-      url: "/api/me/verifications",
-      headers: { Authorization: `Bearer ${customStudentToken}` },
-      body: { image: realPngDataUrl, originalFileName: "hermione_cor_retake.png" },
-    });
+    // 8. Approving specific COR via /api/librarian/verifications/:id/approve (after the student re-uploads).
+    // A failed delete of the replaced file is only logged: the re-upload still succeeds.
+    const replacedPath = resolveCorFilePath(submitRes.json.proofFile);
+    const unlink = t.mock.method(fs.promises, "unlink", async () => { throw new Error("disk busy"); });
+    const warn = t.mock.method(console, "warn", () => {});
+    let resubmitRes;
+    try {
+      resubmitRes = await mockRequest(app, {
+        method: "POST",
+        url: "/api/me/verifications",
+        headers: { Authorization: `Bearer ${customStudentToken}` },
+        body: { image: realPngDataUrl, originalFileName: "hermione_cor_retake.png" },
+      });
+    } finally {
+      unlink.mock.restore();
+      warn.mock.restore();
+    }
     assert.equal(resubmitRes.status, 201);
+    assert.deepEqual(unlink.mock.calls.map((c) => c.arguments[0]), [replacedPath], "only the replaced file is deleted");
+    assert.ok(warn.mock.calls.some((c) => String(c.arguments[0]).includes("Could not delete replaced file")));
+    assert.ok(resolveCorFilePath(resubmitRes.json.proofFile), "the new COR file is kept");
+    await fs.promises.unlink(replacedPath).catch(() => {});
 
     const approveNotFound = await mockRequest(app, {
       method: "POST",

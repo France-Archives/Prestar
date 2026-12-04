@@ -11,7 +11,7 @@ import {
   listAcademicTerms,
   rejectStudentVerification,
 } from "../services/academicTermService.js";
-import { AcademicTerm, Student, StudentVerification, User } from "../models/index.js";
+import { AcademicTerm, Student, StudentVerification, User, sequelize } from "../models/index.js";
 import { createNotification } from "../services/notificationService.js";
 import { loadAccess } from "../middleware/roleMiddleware.js";
 import {
@@ -166,24 +166,38 @@ export async function submitVerification(req, res, next) {
     });
 
     if (verification) {
-      // Conditional so a COR approved while this upload was in flight is never reset to Pending.
-      const [updated] = await StudentVerification.update({
-        proof_file: storedFileName,
-        status: "Pending",
-        submitted_at: new Date(),
-        reviewed_by: null,
-        reviewed_at: null,
-        valid_from: null,
-        valid_until: null,
-        remarks: null,
-      }, { where: { verification_id: verification.verification_id, status: { [Op.ne]: "Approved" } } });
-      if (updated === 0) {
+      // Row lock: a COR approved while this upload was in flight is never reset to Pending, and
+      // the file replaced is exactly the one this update overwrote (even with concurrent uploads).
+      let replacedFile = null;
+      const replaced = await sequelize.transaction(async (transaction) => {
+        const locked = await StudentVerification.findByPk(verification.verification_id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (locked.status === "Approved") return null;
+        replacedFile = locked.proof_file;
+        return locked.update({
+          proof_file: storedFileName,
+          status: "Pending",
+          submitted_at: new Date(),
+          reviewed_by: null,
+          reviewed_at: null,
+          valid_from: null,
+          valid_until: null,
+          remarks: null,
+        }, { transaction });
+      });
+      if (!replaced) {
         await fs.promises.unlink(resolveCorFilePath(storedFileName)).catch(() => {});
         return res.status(409).json({
           error: `Your COR for ${term.term_name || "this term"} is already approved. You can upload a new one next term.`,
         });
       }
-      await verification.reload();
+      verification = replaced;
+      // After commit: the old document is no longer referenced. A failed delete only leaves a stray file.
+      if (replacedFile && replacedFile !== storedFileName) {
+        const oldPath = resolveCorFilePath(replacedFile);
+        if (oldPath) {
+          await fs.promises.unlink(oldPath).catch((err) => console.warn(`[COR] Could not delete replaced file ${replacedFile}:`, err.message));
+        }
+      }
     } else {
       verification = await StudentVerification.create({
         user_id: userId,
