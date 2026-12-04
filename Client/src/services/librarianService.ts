@@ -4,7 +4,6 @@ import type {
   BookToRelease,
   ClaimRequest,
   HandoverAttempt,
-  HoldHandoverRequest,
   Loan,
   LoanStatus,
   MarkLostRequest,
@@ -287,11 +286,6 @@ export async function checkHandoverEligibility(requestId: UUID): Promise<Penalty
   }
 }
 
-/** H3 POST /staff/borrowing-requests/:id/hold — BLOCKED: placing requests on hold is not supported by backend schema. */
-export async function holdHandover(_requestId: UUID, _req: HoldHandoverRequest): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Placing handovers on hold is not supported by the backend.", 501);
-}
-
 /** H4 POST /staff/borrowing-requests/:id/reject-handover. The release cannot proceed. Reason required. */
 export async function rejectHandover(requestId: UUID, req: RejectHandoverRequest): Promise<StaffBorrowingRequest> {
   const id = positiveIntegerId(requestId, "Request id");
@@ -388,11 +382,6 @@ export async function reviewBorrowingRequest(
 /** P9 POST /staff/borrowing-requests/:id/cancel — BLOCKED: staff cancellation not supported; use Reject Handover. */
 export async function cancelBorrowingRequestAsStaff(_requestId: UUID, _reason: string): Promise<StaffBorrowingRequest> {
   throw new ApiError("UNSUPPORTED_OPERATION", "Staff request cancellation is not supported; use Reject Handover instead.", 501);
-}
-
-/** P16 POST /staff/borrowing-requests/:id/expire — BLOCKED: requests expire automatically based on pickup deadline. */
-export async function expireBorrowingRequest(_requestId: UUID): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Expiring requests manually is not supported; requests expire automatically.", 501);
 }
 
 // ---------- loans, returns, lost ----------

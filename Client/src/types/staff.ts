@@ -71,11 +71,6 @@ export interface HandoverAttempt {
 
 // ----- Request bodies -----
 
-/** H3 POST /staff/borrowing-requests/:id/hold (reason required) */
-export interface HoldHandoverRequest {
-  reasonCode: string;
-  notes: string;
-}
 /** H4 POST /staff/borrowing-requests/:id/reject-handover (reason required) */
 export interface RejectHandoverRequest {
   reasonCode: string;
