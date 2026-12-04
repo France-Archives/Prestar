@@ -14,6 +14,7 @@ import {
   Notification,
   Penalty,
   Renewal,
+  Student,
   StudentVerification,
   Suspension,
   User,
@@ -56,6 +57,14 @@ describe("Borrow Flow Test Suite", () => {
       ...fields,
     });
     users.push(user);
+    // student_verifications.user_id references students(user_id), as in the real database
+    await Student.create({
+      user_id: user.user_id,
+      student_number: `BF-${String(stamp).slice(-6)}-${seq}`,
+      college: "CCS",
+      course: "BSCS",
+      year_level: 3,
+    });
     if (cor) {
       await StudentVerification.create({
         user_id: user.user_id,
@@ -150,6 +159,7 @@ describe("Borrow Flow Test Suite", () => {
     await BorrowRequest.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await BookCopy.destroy({ where: { book_id: { [Op.in]: bookIds } } });
     await Book.destroy({ where: { book_id: { [Op.in]: bookIds } } });
+    await Student.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await User.destroy({ where: { user_id: { [Op.in]: userIds } } });
     await author.destroy();
     await category.destroy();
