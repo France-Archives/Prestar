@@ -299,41 +299,59 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
   const bookTitle = penalty.borrow?.book?.title || "your borrowed book";
   const studentUserId = penalty.borrow?.request?.user_id || penalty.borrow?.request?.student?.user_id;
 
-  await withActor(librarianUserId, async (transaction) => {
-    createdPayment = await Payment.create(
-      {
-        penalty_id: penalty.penalty_id,
-        amount: penaltyAmount,
-        payment_method: "Cash",
-        payment_status: "Completed",
-        receipt_no: cleanReceipt,
-        paid_at: new Date(),
-        received_by: librarianUserId,
-        remarks: remarks?.trim() || null,
-      },
-      { transaction }
-    );
+  try {
+    await withActor(librarianUserId, async (transaction) => {
+      // Re-check under a row lock: a simultaneous payment or waiver may have settled it since the read above
+      const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (locked.status === "Paid" || locked.status === "Waived") {
+        throw new BorrowFlowError(409, "CONFLICT", `This penalty was already ${locked.status.toLowerCase()} by another staff action.`);
+      }
 
-    await penalty.update(
-      {
-        status: "Paid",
-      },
-      { transaction }
-    );
+      createdPayment = await Payment.create(
+        {
+          penalty_id: penalty.penalty_id,
+          amount: penaltyAmount,
+          payment_method: "Cash",
+          payment_status: "Completed",
+          receipt_no: cleanReceipt,
+          paid_at: new Date(),
+          received_by: librarianUserId,
+          remarks: remarks?.trim() || null,
+        },
+        { transaction }
+      );
 
-    // Notify student of full settlement
-    if (studentUserId) {
-      await createNotification({
-        userId: studentUserId,
-        type: "FINE_PAYMENT_RECORDED",
-        title: "Payment received",
-        message: `Payment of ₱${penaltyAmount.toFixed(2)} received in full for "${bookTitle}". Receipt No. ${cleanReceipt}.`,
-        relatedEntityType: "PENALTY",
-        relatedEntityId: penalty.penalty_id,
-        transaction,
-      });
+      await penalty.update(
+        {
+          status: "Paid",
+        },
+        { transaction }
+      );
+
+      // Notify student of full settlement
+      if (studentUserId) {
+        await createNotification({
+          userId: studentUserId,
+          type: "FINE_PAYMENT_RECORDED",
+          title: "Payment received",
+          message: `Payment of ₱${penaltyAmount.toFixed(2)} received in full for "${bookTitle}". Receipt No. ${cleanReceipt}.`,
+          relatedEntityType: "PENALTY",
+          relatedEntityId: penalty.penalty_id,
+          transaction,
+        });
+      }
+    });
+  } catch (err) {
+    // uq_payments_receipt_no: another payment took this receipt number concurrently
+    if (err?.original?.code === "23505") {
+      throw new BorrowFlowError(
+        409,
+        "CONFLICT",
+        `Receipt number "${cleanReceipt}" already exists in the system. Please enter a unique receipt number.`
+      );
     }
-  });
+    throw err;
+  }
 
   return {
     message: "Payment recorded and penalty settled successfully.",
