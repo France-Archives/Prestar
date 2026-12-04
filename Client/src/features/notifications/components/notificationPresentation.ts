@@ -32,8 +32,10 @@ const PRESENTATION: Record<string, NotificationPresentation> = {
   RESERVATION_OFFERED: { icon: CalendarClock, tone: "success", badge: "Ready to pick up" },
   RESERVATION_REMINDER: { icon: CalendarClock, tone: "warning" },
   RESERVATION_EXPIRED: { icon: CalendarClock, tone: "danger" },
+  RESERVATION_SKIPPED: { icon: CalendarClock, tone: "warning" },
   LOAN_ISSUED: { icon: BookOpen, tone: "success" },
   DUE_SOON: { icon: CalendarClock, tone: "warning" },
+  LOAN_OVERDUE: { icon: Clock3, tone: "danger" },
   PICKUP_REMINDER: { icon: CalendarClock, tone: "warning" },
   OVERDUE_RESTRICTION: { icon: CircleX, tone: "danger" },
   LOAN_RETURNED: { icon: CircleCheck, tone: "success" },
@@ -72,6 +74,7 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
     case "RESERVATION_OFFERED":
     case "RESERVATION_REMINDER":
     case "RESERVATION_EXPIRED":
+    case "RESERVATION_SKIPPED":
       return item.relatedEntityId
         ? `${ROUTES.student.borrowings}?tab=waiting&reservationId=${encodeURIComponent(item.relatedEntityId)}`
         : `${ROUTES.student.borrowings}?tab=waiting`;
@@ -88,6 +91,7 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
     case "RENEWAL_REJECTED":
       return `${ROUTES.student.borrowings}?tab=renewals`;
     case "DUE_SOON":
+    case "LOAN_OVERDUE":
     case "PICKUP_REMINDER":
     case "OVERDUE_RESTRICTION":
       return `${ROUTES.student.borrowings}?tab=loans`;
