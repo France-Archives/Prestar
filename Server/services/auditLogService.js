@@ -181,13 +181,6 @@ function interpretAction(row) {
         summary: `Marked borrowed book #${borrowId} as lost.`,
       };
     }
-    if (nv.status === "Overdue") {
-      return {
-        action: "LOAN_OVERDUE",
-        entityType: "LOAN",
-        summary: `Marked borrowed book #${borrowId} as overdue.`,
-      };
-    }
     if (rawAction.includes("INSERT")) {
       return {
         action: "HANDOVER_CLAIMED",

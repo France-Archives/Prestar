@@ -467,7 +467,7 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
       where: { book_id: bookId, status: ["Pending", "Approved"] },
     });
     const openReservations = await Reservation.count({
-      where: { book_id: bookId, status: ["Waiting", "Offered"] },
+      where: { book_id: bookId, status: ["Waiting", "Ready"] },
     });
 
     if (activeLoans > 0 || openRequests > 0 || openReservations > 0) {
