@@ -1,5 +1,4 @@
 import type {
-  AcceptInvitationRequest,
   AccountStatus,
   ForgotPasswordRequest,
   Interest,
@@ -186,11 +185,6 @@ export async function resetPassword(req: ResetPasswordRequest): Promise<void> {
   } catch (error) {
     throw toApiError(error);
   }
-}
-
-/** P2 POST /auth/accept-invitation — BLOCKED: invitation flow not fully implemented in backend. */
-export async function acceptInvitation(_req: AcceptInvitationRequest): Promise<void> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Librarian invitation acceptance is not yet available.", 501);
 }
 
 // ---------- student profile and interests ----------

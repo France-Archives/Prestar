@@ -56,15 +56,6 @@ export interface UpdateUserStatusRequest {
   reason: string;
 }
 
-/** A9 POST /admin/librarians/invitations. Body is not defined in the source. TO CONFIRM. */
-export interface InviteLibrarianRequest {
-  email: string;
-  firstName: string;
-  lastName: string;
-  employeeNumber?: string | null;
-  permissions?: LibrarianPermission[];
-}
-
 export interface CreateStaffAccountRequest {
   email: string;
   password: string;
@@ -111,7 +102,7 @@ export interface CreatedStaffAccount {
   emailVerified: boolean;
 }
 
-/** Librarian list row (Admin). Invitation acceptance flow is TO CONFIRM (TC-19). */
+/** Librarian list row (Admin). Librarians are created by an Admin with a password; there are no invitations. */
 export interface LibrarianAccount {
   userId: UUID;
   email: string;
@@ -119,7 +110,6 @@ export interface LibrarianAccount {
   employeeNumber: string | null;
   accountStatus: AccountStatus;
   permissions: LibrarianPermission[];
-  invitation: "PENDING" | "ACCEPTED";
   createdAt: ISODateTime;
 }
 

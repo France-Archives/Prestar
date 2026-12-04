@@ -120,12 +120,6 @@ export interface ResetPasswordRequest {
   password: string;
   confirmPassword: string;
 }
-/** P2 POST /auth/accept-invitation (proposed). */
-export interface AcceptInvitationRequest {
-  token: string;
-  password: string;
-}
-
 /** S2 PATCH /me/profile. Email change policy is TO CONFIRM (TC-03), so email is not editable. */
 export interface UpdateProfileRequest {
   firstName?: string;

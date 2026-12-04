@@ -16,7 +16,6 @@ export const ROUTES = {
   verificationPending: "/verification-pending",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
-  acceptInvitation: "/accept-invitation",
 
   student: {
     dashboard: "/app/dashboard",

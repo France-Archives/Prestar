@@ -12,7 +12,6 @@ import {
 // Each validator returns an object of { fieldName: message }. An empty object means the form is valid.
 
 export type FieldErrors = Record<string, string>;
-export type FormErrors = FieldErrors;
 
 export interface LoginValues {
   email: string;
@@ -49,17 +48,12 @@ export function validateLogin(v: LoginValues): FieldErrors {
   ]);
 }
 
-/** Used by Reset password (A7) and Accept invitation (P2). */
+/** Used by Reset password (A7). */
 export function validateNewPassword(password: string, confirm: string): FieldErrors {
   return collect([
     ["password", validatePassword(password)],
     ["confirm", validatePasswordMatch(password, confirm)],
   ]);
-}
-
-/** Same rules as validateNewPassword. Kept as a separate name because AcceptInvitationPage imports it. */
-export function validatePasswordPair(password: string, confirm: string): FormErrors {
-  return validateNewPassword(password, confirm);
 }
 
 export function validateSignup(v: SignupValues): FieldErrors {
