@@ -12,6 +12,7 @@ import { getTopBorrowedBooks } from "./bookService.js";
 import { getRecommendedBooksForUser } from "./interestService.js";
 import { getActiveTerm } from "./academicTermService.js";
 import { countHeldItems } from "./borrowEligibilityService.js";
+import { todayInLibraryTz } from "../utils/libraryDate.js";
 
 const toId = (value) => String(value);
 
@@ -74,7 +75,7 @@ export async function getStudentDashboardData(userId) {
         attributes: ["verification_id", "status", "valid_from", "valid_until"],
       })
     : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInLibraryTz();
 
   const [
     pickupRequests,

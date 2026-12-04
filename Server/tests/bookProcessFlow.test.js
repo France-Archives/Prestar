@@ -32,6 +32,7 @@ import {
   listBooks,
 } from "../services/bookService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 describe("Book Process & Frontend Form Integration Test Suite", () => {
   let testUser;
@@ -136,8 +137,8 @@ describe("Book Process & Frontend Form Integration Test Suite", () => {
       status: "Approved",
       reviewed_by: staffUser.id,
       reviewed_at: new Date(),
-      valid_from: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-      valid_until: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      valid_from: addDays(todayInLibraryTz(), -5),
+      valid_until: addDays(todayInLibraryTz(), 60),
     });
   });
 

@@ -19,6 +19,7 @@ import {
   PICKUP_WINDOW_DAYS,
 } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
+import { addDays, daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 import { checkBorrowEligibility, countHeldItems, lockStudentLimits } from "./borrowEligibilityService.js";
 import { getActiveTerm } from "./academicTermService.js";
 import { closeReadyReservation, dispatchQueueAfterCommit, processNextInReservationQueue } from "./reservationService.js";
@@ -927,10 +928,7 @@ async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
     }
 
     const now = new Date();
-    const dueDateObj = new Date(
-      Date.now() + Number(request.requested_days) * 24 * 60 * 60 * 1000,
-    );
-    const dueDateStr = dueDateObj.toISOString().slice(0, 10);
+    const dueDateStr = addDays(todayInLibraryTz(), Number(request.requested_days));
 
     await loan.update(
       {
@@ -1499,17 +1497,14 @@ export async function listMyBorrowedBooks(userId, { status }) {
     order: [["borrow_id", "DESC"]],
   });
 
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = todayInLibraryTz();
 
   return loans.map((loan) => {
     let daysRemaining = null;
     let isOverdue = false;
 
     if (loan.status === "Borrowed" && loan.due_date) {
-      const due = new Date(loan.due_date);
-      const diffMs = due.getTime() - now.getTime();
-      daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      daysRemaining = daysBetween(todayStr, loan.due_date);
       isOverdue = loan.due_date < todayStr;
     }
 

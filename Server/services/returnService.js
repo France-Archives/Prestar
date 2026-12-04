@@ -18,6 +18,7 @@ import { BorrowFlowError } from "./borrowFlowService.js";
 import { createNotification } from "./notificationService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
 import { LOST_BOOK_FINE_DEFAULT } from "../config/libraryRules.js";
+import { daysBetween, libraryDate } from "../utils/libraryDate.js";
 
 const VALID_CONDITIONS = ["NEW", "GOOD", "FAIR", "DAMAGED", "UNUSABLE"];
 
@@ -35,12 +36,7 @@ function normalizeCondition(condition) {
 
 function calculateOverdueDays(dueDateVal, asOfDate = new Date()) {
   if (!dueDateVal) return 0;
-  const due = new Date(dueDateVal);
-  due.setHours(0, 0, 0, 0);
-  const now = new Date(asOfDate);
-  now.setHours(0, 0, 0, 0);
-  const diffDays = Math.floor((now.getTime() - due.getTime()) / (24 * 60 * 60 * 1000));
-  return Math.max(0, diffDays);
+  return Math.max(0, daysBetween(dueDateVal, libraryDate(asOfDate)));
 }
 
 /**

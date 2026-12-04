@@ -45,6 +45,7 @@ The API listens on `PORT` (default 3000).
 | `OTP_DAILY_CAP` | No | Most verification emails sent per day (default 400) |
 | `NODE_ENV` | No | `production` makes the session cookie `Secure` and requires real email delivery. Outside production, a failed email send is logged instead of failing the request. `npm test` sets `test`. |
 | `PORT` | No | API port (default 3000) |
+| `LIBRARY_TZ` | No | IANA time zone of the library (default `Asia/Manila`). Every "today" decision (due dates, overdue and its grace period, renewals, suspensions, COR validity, due-soon/overdue notices, report day boundaries) uses the calendar day in this zone, and each database session is set to it, so `CURRENT_DATE` agrees. |
 | `FRONTEND_ORIGINS` | No | Comma-separated origins allowed by CORS (default `http://localhost:5173,http://127.0.0.1:5173`) |
 | `TRUST_PROXY` | No | Number of reverse proxies in front of the API (default `1`), or an Express "trust proxy" value. Set `0` when clients reach the API directly, so they cannot fake their IP with `X-Forwarded-For` and dodge the rate limits. |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices |

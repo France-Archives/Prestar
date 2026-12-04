@@ -11,6 +11,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { mapPenaltyTypeToEnum } from "./penaltyPaymentService.js";
+import { addDays, daysBetween, startOfLibraryDay, todayInLibraryTz } from "../utils/libraryDate.js";
 
 function isValidDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -18,7 +19,7 @@ function isValidDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-/** Validate calendar-date query filters and translate them to Manila calendar-day bounds. */
+/** Validate calendar-date query filters and translate them to library-local (LIBRARY_TZ) calendar-day bounds. */
 export function parseReportDateRange({ from, to } = {}) {
   if (from !== undefined && !isValidDate(from)) {
     const error = new Error("'from' must be a valid date in YYYY-MM-DD format.");
@@ -37,12 +38,8 @@ export function parseReportDateRange({ from, to } = {}) {
   }
 
   const range = {};
-  if (from) range[Op.gte] = new Date(`${from}T00:00:00+08:00`);
-  if (to) {
-    const nextDay = new Date(`${to}T00:00:00+08:00`);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    range[Op.lt] = nextDay;
-  }
+  if (from) range[Op.gte] = startOfLibraryDay(from);
+  if (to) range[Op.lt] = startOfLibraryDay(addDays(to, 1));
   // Op keys are symbols, so Object.keys() would always be empty here
   return Reflect.ownKeys(range).length ? range : null;
 }
@@ -108,12 +105,7 @@ export async function getOverdueReport({ from, to } = {}) {
     if (to) where.due_date[Op.lte] = to;
   }
 
-  const todayKey = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const todayKey = todayInLibraryTz();
   where.due_date = { ...(where.due_date ?? {}), [Op.lt]: todayKey };
   const loans = await BorrowedBook.findAll({
     where,
@@ -124,14 +116,12 @@ export async function getOverdueReport({ from, to } = {}) {
   return loans.map((loan) => {
     const request = loan.request?.get ? loan.request.get({ plain: true }) : loan.request;
     const record = loan.get ? loan.get({ plain: true }) : loan;
-    const dueDay = Date.parse(`${record.due_date}T00:00:00Z`);
-    const todayDay = Date.parse(`${todayKey}T00:00:00Z`);
     return {
       loanId: String(record.borrow_id),
       ...studentFields(request),
       bookTitle: record.book?.title ?? "Unknown Book",
       dueAt: record.due_date,
-      overdueDays: Math.max(0, Math.floor((todayDay - dueDay) / 86_400_000)),
+      overdueDays: Math.max(0, daysBetween(record.due_date, todayKey)),
     };
   }).filter((row) => !range || ((!from || row.dueAt >= from) && (!to || row.dueAt <= to)))
     .sort((a, b) => b.overdueDays - a.overdueDays);

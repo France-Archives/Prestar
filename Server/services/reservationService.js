@@ -19,6 +19,7 @@ import {
 } from "../config/libraryRules.js";
 import { checkBorrowEligibility, countHeldItems, lockStudentLimits } from "./borrowEligibilityService.js";
 import withActor from "../utils/withActor.js";
+import { startOfLibraryDay } from "../utils/libraryDate.js";
 import { createNotification } from "./notificationService.js";
 
 function formatNoticeDate(date) {
@@ -513,7 +514,7 @@ export async function processNextInReservationQueue(bookId) {
 
   if (skipped.length > 0) {
     const book = await Book.findByPk(bookId, { attributes: ["title"] });
-    const startOfToday = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`); // UTC, like the eligibility checks
+    const startOfToday = startOfLibraryDay(); // library-local day, like the eligibility checks
     for (const { resRow, flagReason } of skipped) {
       // At most one skip notice per reservation per day, however many copies are released.
       const alreadyTold = await Notification.count({

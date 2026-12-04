@@ -22,6 +22,7 @@ import {
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 async function mockRequest(app, { method, url, headers = {}, body = null }) {
   const reqHeaders = { ...headers };
@@ -179,7 +180,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: testCopy.copy_id,
       status: "Borrowed",
       borrow_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), // borrowed 5 days ago
-      due_date: new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // due in 9 days
+      due_date: addDays(todayInLibraryTz(), 9), // due in 9 days
       issued_by: librarianUser.user_id,
     });
   });
@@ -304,7 +305,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy2.copy_id,
       status: "Borrowed",
       borrow_date: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
-      due_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 5 days overdue
+      due_date: addDays(todayInLibraryTz(), -5), // 5 days overdue
       issued_by: librarianUser.user_id,
     });
 
@@ -399,7 +400,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy3.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -464,7 +465,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy4.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date().toISOString().slice(0, 10),
+      due_date: todayInLibraryTz(),
       issued_by: librarianUser.user_id,
     });
 
@@ -505,7 +506,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy5.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -574,7 +575,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy6.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -609,7 +610,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       });
       const loan = await BorrowedBook.create({
         request_id: request.request_id, book_id: book.book_id, copy_id: copy.copy_id, status: "Borrowed",
-        borrow_date: new Date(), due_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        borrow_date: new Date(), due_date: addDays(todayInLibraryTz(), 7),
         issued_by: librarianUser.user_id,
       });
       const res = await mockRequest(app, {

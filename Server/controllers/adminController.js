@@ -20,6 +20,7 @@ import {
 import { assignRoles } from "../services/rbacService.js";
 import withActor from "../utils/withActor.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
+import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
@@ -543,11 +544,11 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
         message: r.message,
         blocking: true,
       })),
-      overdueLoans: mappedLoans.filter((l) => l.status === "ACTIVE" && new Date(l.dueAt) < new Date()).map((l) => ({
+      overdueLoans: mappedLoans.filter((l) => l.status === "ACTIVE" && String(l.dueAt).slice(0, 10) < todayInLibraryTz()).map((l) => ({
         loanId: l.id,
         bookTitle: l.bookTitle,
         dueAt: l.dueAt,
-        daysOverdue: Math.max(0, Math.floor((Date.now() - new Date(l.dueAt).getTime()) / 86400000)),
+        daysOverdue: Math.max(0, daysBetween(l.dueAt, todayInLibraryTz())),
       })),
       unpaidFines: mappedFines.filter((f) => f.status === "UNPAID").map((f) => ({
         fineId: f.id,

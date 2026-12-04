@@ -2,6 +2,7 @@ import { Op } from "sequelize";
 import { Student, User, AcademicTerm, StudentVerification, BorrowedBook, Reservation, Penalty } from "../models/index.js";
 import { getBooksToReleaseList, getStaffDashboardData } from "../services/staffDashboardService.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
+import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 export async function getStaffDashboard(req, res, next) {
   try {
@@ -148,12 +149,12 @@ export async function getStaffStudentPenaltyCheck(req, res, next) {
         blocking: true,
       })),
       overdueLoans: openLoans
-        .filter((l) => l.due_date && new Date(l.due_date) < new Date())
+        .filter((l) => l.due_date && String(l.due_date).slice(0, 10) < todayInLibraryTz())
         .map((l) => ({
           loanId: String(l.borrow_id),
           bookTitle: l.book?.title || "Borrowed book",
           dueAt: l.due_date ? l.due_date.toISOString() : "",
-          daysOverdue: Math.max(0, Math.floor((Date.now() - new Date(l.due_date).getTime()) / 86400000)),
+          daysOverdue: Math.max(0, daysBetween(l.due_date, todayInLibraryTz())),
         })),
       unpaidFines: unpaidPenalties.map((p) => ({
         fineId: String(p.penalty_id),

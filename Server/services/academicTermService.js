@@ -2,6 +2,7 @@
 import { Op } from "sequelize";
 import { AcademicTerm, StudentVerification, User, sequelize } from "../models/index.js";
 import { withActor } from "../utils/withActor.js";
+import { libraryDate } from "../utils/libraryDate.js";
 
 /**
  * Calculates academic term details based on calendar month rules:
@@ -25,8 +26,7 @@ export function calculateTermWindow(dateInput = new Date()) {
     throw new Error("Invalid date provided for term calculation.");
   }
 
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1; // 1 to 12
+  const [year, month] = libraryDate(d).split("-").map(Number); // month 1 to 12, library-local
 
   if (month >= 8 && month <= 12) {
     // 1st Term: Aug 1 to Dec 31
@@ -67,11 +67,11 @@ export function calculateTermWindow(dateInput = new Date()) {
 }
 
 /**
- * Formats a Date object or string as YYYY-MM-DD.
+ * Formats a Date (as its library-local calendar date) or a date string as YYYY-MM-DD.
  */
 export function formatDateOnly(dateInput = new Date()) {
-  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  return d.toISOString().slice(0, 10);
+  if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return dateInput;
+  return libraryDate(dateInput);
 }
 
 /**
