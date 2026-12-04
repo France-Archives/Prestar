@@ -102,19 +102,19 @@ describe("User Listing Endpoints Test Suite", () => {
     assert.ok(Array.isArray(body.users), "users should be an array");
     assert.ok(body.data.length > 0, "should return at least one user");
 
-    // Each user should have exactly name, status, role
+    // Each user: id, email, name, status, account type and RBAC roles (used by the admin roles page)
     for (const user of body.data) {
+      assert.deepEqual(Object.keys(user).sort(), ["email", "id", "name", "role", "roles", "status"]);
       assert.ok(typeof user.name === "string" && user.name.length > 0, "name should be non-empty");
       assert.ok(typeof user.status === "string", "status should be a string");
       assert.ok(typeof user.role === "string", "role should be a string");
-      assert.equal(Object.keys(user).length, 3, "each user object should have exactly 3 fields");
+      assert.ok(Array.isArray(user.roles), "roles should be an array");
     }
   });
 
-  it("3. GET /api/users returns 200 for Librarian", async () => {
-    const { status, body } = await get("/api/users", librarianToken);
-    assert.equal(status, 200);
-    assert.ok(Array.isArray(body.data));
+  it("3. GET /api/users returns 403 for Librarian (USER_MANAGE is admin only)", async () => {
+    const { status } = await get("/api/users", librarianToken);
+    assert.equal(status, 403);
   });
 
   it("4. GET /api/users?role=Student filters by role", async () => {

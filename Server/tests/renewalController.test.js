@@ -29,6 +29,6 @@ test("student renewal history uses the authenticated user id and returns an empt
   );
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.body, []);
+  assert.deepEqual(response.body, { data: [], renewals: [] });
   assert.deepEqual(query.include[0].include[0].where, { user_id: 284 });
 });

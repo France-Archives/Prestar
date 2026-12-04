@@ -85,6 +85,18 @@ test("Library Penalty Payment Process (Cash Only — Full Payment Only) Suite", 
   const librarianToken = generateToken(librarianUser);
   const librarianHeaders = { Authorization: `Bearer ${librarianToken}` };
 
+  // Waiving a fine is admin only (FINE_WAIVE); librarians record payments (FINE_PAYMENT)
+  const adminUser = await User.create({
+    first_name: "Admin",
+    last_name: `Test_${stamp}`,
+    email: `admin_fines_${stamp}@prestar.edu`,
+    password_hash: passwordHash,
+    role: "Admin",
+    status: "Active",
+    email_verified: true,
+  });
+  const adminHeaders = { Authorization: `Bearer ${generateToken(adminUser)}` };
+
   // 2. Create Student
   const studentUser = await User.create({
     first_name: "Student",
@@ -321,14 +333,22 @@ test("Library Penalty Payment Process (Cash Only — Full Payment Only) Suite", 
     assert.match(res.json?.message, /already exists in the system/);
   });
 
-  await t.test("8. POST /api/fines/:id/waive waives an unpaid penalty with a reason and notifies student", async () => {
-    const res = await mockRequest(app, {
+  await t.test("8. POST /api/fines/:id/waive: librarian gets 403; admin waives with a reason and the student is notified", async () => {
+    const body = { reason: "Book was misplaced in library stack and recovered by librarian" };
+    const libRes = await mockRequest(app, {
       method: "POST",
       url: `/api/fines/${penalty2.penalty_id}/waive`,
       headers: librarianHeaders,
-      body: {
-        reason: "Book was misplaced in library stack and recovered by librarian",
-      },
+      body,
+    });
+    assert.equal(libRes.status, 403);
+    assert.equal((await Penalty.findByPk(penalty2.penalty_id)).status, "Unpaid");
+
+    const res = await mockRequest(app, {
+      method: "POST",
+      url: `/api/fines/${penalty2.penalty_id}/waive`,
+      headers: adminHeaders,
+      body,
     });
 
     assert.equal(res.status, 200);
@@ -338,7 +358,7 @@ test("Library Penalty Payment Process (Cash Only — Full Payment Only) Suite", 
     // Verify DB update
     const waived = await Penalty.findByPk(penalty2.penalty_id);
     assert.equal(waived.status, "Waived");
-    assert.equal(String(waived.waived_by), String(librarianUser.user_id));
+    assert.equal(String(waived.waived_by), String(adminUser.user_id));
 
     // Verify notification sent to student
     const notif = await Notification.findOne({
