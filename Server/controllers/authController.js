@@ -1,6 +1,6 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Librarian, Student, User } from "../models/index.js";
+import { Librarian, Student, User, sequelize } from "../models/index.js";
 import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
 import { getDashboardRoute } from "../utils/roleRoutes.js";
@@ -15,20 +15,40 @@ const cookieOptions = {
   path: "/",
 };
 
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_MINUTES = 15;
+// Compared against when the email is unknown so the response takes as long as a real check.
+const DUMMY_HASH = bcrypt.hashSync("prestar-login-timing-placeholder", 12);
+
+async function recordFailedLogin(userId) {
+  await sequelize.query(
+    `UPDATE users
+     SET failed_login_count = CASE WHEN failed_login_count + 1 >= $2 THEN 0 ELSE failed_login_count + 1 END,
+         locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN NOW() + make_interval(mins => $3) ELSE locked_until END
+     WHERE user_id = $1`,
+    { bind: [userId, MAX_FAILED_LOGINS, LOCKOUT_MINUTES] },
+  );
+}
+
 export async function login(req, res) {
   try {
     const user = await User.unscoped().findOne({
       where: { email: req.body.email },
-      attributes: ["user_id", "email", "password_hash", "role", "status", "first_name", "last_name"],
+      attributes: ["user_id", "email", "password_hash", "role", "status", "first_name", "last_name",
+        "token_version", "failed_login_count", "locked_until"],
     });
 
-    if (!user || user.status?.toLowerCase() !== "active") {
+    const passwordMatches = await bcrypt.compare(req.body.password, user?.password_hash ?? DUMMY_HASH);
+    const locked = user?.locked_until && new Date(user.locked_until) > new Date();
+
+    // Same answer for unknown, inactive, locked and wrong-password so none of them can be told apart.
+    if (!user || user.status?.toLowerCase() !== "active" || locked || !passwordMatches) {
+      if (user && !locked && !passwordMatches) await recordFailedLogin(user.user_id);
       return res.status(401).json({ error: "Invalid email or password." });
     }
 
-    const passwordMatches = await bcrypt.compare(req.body.password, user.password_hash);
-    if (!passwordMatches) {
-      return res.status(401).json({ error: "Invalid email or password." });
+    if (user.failed_login_count > 0 || user.locked_until) {
+      await user.update({ failed_login_count: 0, locked_until: null });
     }
 
     const token = generateToken(user);

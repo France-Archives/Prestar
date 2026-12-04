@@ -5,6 +5,20 @@ const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
 const studentNumberPattern = /^[A-Za-z0-9-]+$/;
 const studentTypes = new Set(["Regular", "Transferee", "Returnee", "Other"]);
 
+/** Password rules shared by signup and password reset. Returns the error message, or null when valid. */
+export function passwordPolicyError(password) {
+  if (typeof password !== "string" || password.length < 8) {
+    return "Password must be at least 8 characters long.";
+  }
+  if (Buffer.byteLength(password, "utf8") > 72) {
+    return "Password must not exceed 72 bytes.";
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return "Password must contain at least one letter and one number.";
+  }
+  return null;
+}
+
 function validName(value) {
   return typeof value === "string"
     && value.trim().length > 0
@@ -109,15 +123,9 @@ export function validateSignup(req, res, next) {
     return res.status(400).json({ error: "Email must be 255 characters or fewer." });
   }
 
-  // Password
-  if (typeof body.password !== "string" || body.password.length < 8) {
-    return res.status(400).json({ error: "Password must be at least 8 characters long." });
-  }
-  if (Buffer.byteLength(body.password, "utf8") > 72) {
-    return res.status(400).json({ error: "Password must not exceed 72 bytes." });
-  }
-  if (!/[A-Za-z]/.test(body.password) || !/\d/.test(body.password)) {
-    return res.status(400).json({ error: "Password must contain at least one letter and one number." });
+  const passwordError = passwordPolicyError(body.password);
+  if (passwordError) {
+    return res.status(400).json({ error: passwordError });
   }
 
   if (body.termsAccepted !== true || body.privacyPolicyAccepted !== true) {

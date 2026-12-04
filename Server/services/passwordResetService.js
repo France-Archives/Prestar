@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import { EmailOtp, User, sequelize } from "../models/index.js";
 import { sendPasswordResetEmail } from "./gmailService.js";
+import { passwordPolicyError } from "../validators/authValidator.js";
 
 const PASSWORD_COST   = 12;
 const OTP_HASH_COST   = 10;
@@ -54,38 +55,46 @@ async function restoreAfterFailure(email, newHash, previous) {
 /**
  * Step 1 — Request a password-reset OTP.
  *
- * Always returns a generic success message (even if the email is not found)
- * to prevent user enumeration.  The OTP is sent only when the account exists.
+ * Always resolves with the same generic body, whether or not the email exists, is inactive,
+ * is in cooldown or the email fails to send, so the response cannot be used to enumerate
+ * accounts. The lookup and delivery run after the response is decided (not awaited), which
+ * keeps the response time independent of the account too. Pass overrides.wait to await it (tests).
  */
 export async function requestPasswordReset(emailInput, overrides = {}) {
-  const sendEmail  = overrides.sendEmail ?? sendPasswordResetEmail;
-  const UserModel  = overrides.UserModel ?? User;
-  const EmailOtpModel = overrides.EmailOtpModel ?? EmailOtp;
-  const now = overrides.now ?? (() => new Date());
-
   const email = String(emailInput ?? "").trim().toLowerCase();
-  const currentTime = now();
-
-  const GENERIC_OK = {
+  const work = issueResetCode(email, overrides).catch((error) => {
+    console.error("[Password reset] Code not issued:", error.message);
+  });
+  if (overrides.wait) await work;
+  return {
     message: "If that email is registered, a reset code has been sent.",
     email,
     cooldown_seconds: COOLDOWN_MS / 1000,
   };
+}
+
+/** Creates (or rotates) the reset code and emails it. Throws PasswordResetError on cooldown, cap or delivery failure. */
+export async function issueResetCode(email, overrides = {}) {
+  const sendEmail  = overrides.sendEmail ?? sendPasswordResetEmail;
+  const UserModel  = overrides.UserModel ?? User;
+  const EmailOtpModel = overrides.EmailOtpModel ?? EmailOtp;
+  const now = overrides.now ?? (() => new Date());
+  const currentTime = now();
 
   // Silently succeed when user does not exist (no enumeration)
   const user = await UserModel.unscoped().findOne({
     where: { email },
     attributes: ["user_id", "email", "first_name", "status"],
   });
-  if (!user) return GENERIC_OK;
-  if (user.status !== "Active") return GENERIC_OK;
+  if (!user) return;
+  if (user.status !== "Active") return;
 
   // Check for an existing reset OTP (or a signup OTP — leave it alone)
   const existingOtp = await EmailOtpModel.findOne({ where: { email } });
 
   if (existingOtp && !isResetOtp(existingOtp)) {
     // There's a pending signup OTP; don't overwrite it
-    return GENERIC_OK;
+    return;
   }
 
   if (existingOtp) {
@@ -127,7 +136,7 @@ export async function requestPasswordReset(emailInput, overrides = {}) {
       throw new PasswordResetError(503, "Reset email could not be sent. Please try again.");
     }
 
-    return { ...GENERIC_OK, cooldown_seconds: COOLDOWN_MS / 1000 };
+    return;
   }
 
   // No existing OTP — create new
@@ -153,7 +162,7 @@ export async function requestPasswordReset(emailInput, overrides = {}) {
     throw new PasswordResetError(503, "Reset email could not be sent. Please try again.");
   }
 
-  return GENERIC_OK;
+  return;
 }
 
 /**
@@ -171,8 +180,9 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
   if (!email || !otpCode || !newPassword) {
     throw new PasswordResetError(400, "Email, OTP, and new password are required.");
   }
-  if (typeof newPassword !== "string" || newPassword.length < 8) {
-    throw new PasswordResetError(400, "Password must be at least 8 characters.");
+  const passwordError = passwordPolicyError(newPassword);
+  if (passwordError) {
+    throw new PasswordResetError(400, passwordError);
   }
 
   try {
@@ -211,7 +221,11 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
       }
 
       const newHash = await bcrypt.hash(newPassword, PASSWORD_COST);
-      await user.update({ password_hash: newHash }, { transaction: t });
+      // Bumping token_version logs out every session issued before the reset.
+      await user.update(
+        { password_hash: newHash, token_version: database.literal("token_version + 1") },
+        { transaction: t },
+      );
       await otpRecord.destroy({ transaction: t });
 
       return { result: { message: "Password has been reset successfully. You may now log in." } };

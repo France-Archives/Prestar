@@ -52,6 +52,20 @@ export default function defineUser(sequelize) {
         allowNull: false,
         defaultValue: false,
       },
+      token_version: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      failed_login_count: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      locked_until: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
       terms_accepted_at: {
         type: DataTypes.DATE,
         allowNull: true,
@@ -78,7 +92,7 @@ export default function defineUser(sequelize) {
       updatedAt: "updated_at",
       underscored: true,
       defaultScope: {
-        attributes: { exclude: ["password_hash"] },
+        attributes: { exclude: ["password_hash", "failed_login_count", "locked_until"] },
       },
     },
   );
