@@ -23,6 +23,7 @@ import { createBorrowRequest, expireStalePickups } from "../services/borrowFlowS
 import { returnBorrowedBook } from "../services/returnService.js";
 import { sendLoanNotices } from "../services/loanNoticeService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
+import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
 
 const stamp = Date.now();
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -262,6 +263,37 @@ describe("Circulation jobs", () => {
       const thirdLoan = await makeLoan(await makeStudent(), day(3), book);
       await returnBorrowedBook({ borrowId: thirdLoan.borrow_id, staffId: staff.user_id });
       assert.equal(await Notification.count({ where: { user_id: noCor.user_id, type: "RESERVATION_SKIPPED" } }), 2);
+    });
+  });
+
+  describe("Queue limits", () => {
+    // Pending requests on other titles, so the student holds `count` items besides the reservation.
+    async function holdItems(user, count) {
+      for (let i = 0; i < count; i += 1) {
+        const other = await makeBook();
+        await BorrowRequest.create({ user_id: user.user_id, book_id: other.book_id, status: "Pending", requested_days: 7 });
+      }
+    }
+
+    it("offers the copy to a student exactly at the limit but skips one over it", async () => {
+      const over = await makeStudent();
+      const atLimit = await makeStudent();
+      const book = await makeBook();
+      const loan = await makeLoan(await makeStudent(), day(3), book);
+      // The Waiting reservation itself counts: MAX-1 other items + it = exactly the limit.
+      await holdItems(atLimit, MAX_ACTIVE_BORROWS - 1);
+      await holdItems(over, MAX_ACTIVE_BORROWS); // e.g. the admin lowered the limit
+      const overRes = await waitFor(over, book);
+      const atLimitRes = await waitFor(atLimit, book);
+
+      await returnBorrowedBook({ borrowId: loan.borrow_id, staffId: staff.user_id });
+
+      await overRes.reload();
+      await atLimitRes.reload();
+      assert.equal(overRes.status, "Waiting", "over-limit student keeps their place");
+      assert.equal(atLimitRes.status, "Ready", "student at the limit is served");
+      const notice = await Notification.findOne({ where: { user_id: over.user_id, type: "RESERVATION_SKIPPED" } });
+      assert.match(notice.message, /Maximum allowed active library borrows/);
     });
   });
 

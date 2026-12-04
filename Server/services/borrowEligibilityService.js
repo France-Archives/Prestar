@@ -18,6 +18,60 @@ export function emailVerificationEligibilityReason(user) {
   };
 }
 
+// Advisory-lock namespace for per-student limit checks (any int4 constant used only here).
+const STUDENT_LIMIT_LOCK = 72011;
+
+/**
+ * Serialises limit checks for one student until the transaction ends, so two
+ * concurrent requests can't both count below the limit and both insert.
+ */
+export async function lockStudentLimits(userId, transaction) {
+  await sequelize.query("SELECT pg_advisory_xact_lock(:ns, :userId)", {
+    replacements: { ns: STUDENT_LIMIT_LOCK, userId: Number(userId) },
+    transaction,
+  });
+}
+
+/**
+ * Items a student holds toward MAX_ACTIVE_BORROWS / MAX_COPIES_PER_BOOK, each counted once:
+ * open requests (Pending/Approved; an Approved request covers its Reserved loan),
+ * picked-up loans (Borrowed) and Waiting/Ready reservations. A Ready reservation is
+ * skipped while its Approved request is open (linked by reservation_id, or a legacy
+ * unlinked request for the same title).
+ *
+ * @returns {Promise<{ total: number, forBook: number }>}
+ */
+export async function countHeldItems(userId, { bookId = null, excludeRequestId = null, transaction = null } = {}) {
+  const [row] = await sequelize.query(
+    `WITH open_requests AS (
+       SELECT request_id, book_id, reservation_id FROM public.borrow_requests
+        WHERE user_id = :userId AND status IN ('Pending', 'Approved') AND request_id <> :excludeRequestId
+     ), held AS (
+       SELECT book_id FROM open_requests
+       UNION ALL
+       SELECT bb.book_id FROM public.borrowed_books bb
+         JOIN public.borrow_requests br ON br.request_id = bb.request_id
+        WHERE br.user_id = :userId AND bb.status = 'Borrowed'
+       UNION ALL
+       SELECT r.book_id FROM public.reservations r
+        WHERE r.user_id = :userId AND r.status IN ('Waiting', 'Ready')
+          AND NOT (r.status = 'Ready' AND EXISTS (
+            SELECT 1 FROM open_requests o
+             WHERE o.book_id = r.book_id
+               AND (o.reservation_id = r.reservation_id OR o.reservation_id IS NULL)))
+     )
+     SELECT COUNT(*)::int AS total,
+            (COUNT(*) FILTER (WHERE book_id = :bookId))::int AS for_book
+       FROM held`,
+    {
+      replacements: { userId, bookId, excludeRequestId: excludeRequestId ?? 0 },
+      type: QueryTypes.SELECT,
+      transaction,
+    },
+  );
+  return { total: row.total, forBook: row.for_book };
+}
+
 /**
  * Checks borrow eligibility for a given user.
  * Single source of truth used at request creation, review/approval, and pickup.

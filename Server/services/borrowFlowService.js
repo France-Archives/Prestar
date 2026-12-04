@@ -19,7 +19,7 @@ import {
   PICKUP_WINDOW_DAYS,
 } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
-import { checkBorrowEligibility } from "./borrowEligibilityService.js";
+import { checkBorrowEligibility, countHeldItems, lockStudentLimits } from "./borrowEligibilityService.js";
 import { getActiveTerm } from "./academicTermService.js";
 import { closeReadyReservation, dispatchQueueAfterCommit, processNextInReservationQueue } from "./reservationService.js";
 import { createNotification } from "./notificationService.js";
@@ -207,71 +207,32 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
     );
   }
 
-  // 5. Additional Flag: Max copy borrowed / requested per title
-  const openRequestsForBook = await BorrowRequest.count({
-    where: {
-      user_id: userId,
-      book_id: bookId,
-      status: { [Op.in]: ["Pending", "Approved"] },
-    },
-  });
-
-  const activeLoansForBook = await BorrowedBook.count({
-    where: {
-      book_id: bookId,
-      status: "Borrowed", // a Reserved loan is already counted through its Approved request
-    },
-    include: [
-      {
-        model: BorrowRequest,
-        as: "request",
-        where: { user_id: userId },
-        required: true,
-      },
-    ],
-  });
-
-  if (openRequestsForBook + activeLoansForBook >= MAX_COPIES_PER_BOOK) {
-    throw new BorrowFlowError(
-      409,
-      "MAX_COPIES_PER_BOOK_EXCEEDED",
-      `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_COPIES_PER_BOOK} copy/copies for this title.`,
-    );
-  }
-
-  // 6. Additional Flag: Max active borrows total
-  const totalOpenRequests = await BorrowRequest.count({
-    where: {
-      user_id: userId,
-      status: { [Op.in]: ["Pending", "Approved"] },
-    },
-  });
-
-  const totalActiveLoans = await BorrowedBook.count({
-    where: {
-      status: "Borrowed", // a Reserved loan is already counted through its Approved request
-    },
-    include: [
-      {
-        model: BorrowRequest,
-        as: "request",
-        where: { user_id: userId },
-        required: true,
-      },
-    ],
-  });
-
-  if (totalOpenRequests + totalActiveLoans >= MAX_ACTIVE_BORROWS) {
-    throw new BorrowFlowError(
-      409,
-      "MAX_ACTIVE_BORROWS_EXCEEDED",
-      `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_ACTIVE_BORROWS} active book loans/requests.`,
-    );
-  }
-
-  // 7. All flags passed: System assigns available copy, auto-approves request, and creates borrowed_books row
+  // 5-6. Limits are counted under a per-student lock in the same transaction as the insert,
+  // so concurrent requests can't both pass.
   try {
     return await withActor(userId, async (transaction) => {
+      await lockStudentLimits(userId, transaction);
+      const held = await countHeldItems(userId, { bookId, transaction });
+
+      // 5. Max copies borrowed / requested per title
+      if (held.forBook >= MAX_COPIES_PER_BOOK) {
+        throw new BorrowFlowError(
+          409,
+          "MAX_COPIES_PER_BOOK_EXCEEDED",
+          `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_COPIES_PER_BOOK} copy/copies for this title.`,
+        );
+      }
+
+      // 6. Max active borrows total
+      if (held.total >= MAX_ACTIVE_BORROWS) {
+        throw new BorrowFlowError(
+          409,
+          "MAX_ACTIVE_BORROWS_EXCEEDED",
+          `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_ACTIVE_BORROWS} active book loans/requests.`,
+        );
+      }
+
+      // 7. All flags passed: System assigns available copy, auto-approves request, and creates borrowed_books row
       // Find and lock available good-condition copy
       const copy = await BookCopy.findOne({
         where: {
@@ -630,32 +591,14 @@ export async function reviewBorrowRequest({
       );
     }
 
-    // Re-verify same-book limit and max active borrows limit
-    const otherOpenRequestsForBook = await BorrowRequest.count({
-      where: {
-        user_id: request.user_id,
-        book_id: request.book_id,
-        request_id: { [Op.ne]: request.request_id },
-        status: { [Op.in]: ["Pending", "Approved"] },
-      },
+    // Re-verify same-book limit and max active borrows limit (this request counts as the +1)
+    await lockStudentLimits(request.user_id, transaction);
+    const held = await countHeldItems(request.user_id, {
+      bookId: request.book_id,
+      excludeRequestId: request.request_id,
       transaction,
     });
-    const activeLoansForBook = await BorrowedBook.count({
-      where: {
-        book_id: request.book_id,
-        status: "Borrowed",
-      },
-      include: [
-        {
-          model: BorrowRequest,
-          as: "request",
-          where: { user_id: request.user_id },
-          required: true,
-        },
-      ],
-      transaction,
-    });
-    if (otherOpenRequestsForBook + activeLoansForBook + 1 > MAX_COPIES_PER_BOOK) {
+    if (held.forBook + 1 > MAX_COPIES_PER_BOOK) {
       throw new BorrowFlowError(
         409,
         "MAX_COPIES_PER_BOOK_EXCEEDED",
@@ -663,29 +606,7 @@ export async function reviewBorrowRequest({
       );
     }
 
-    const otherOpenRequests = await BorrowRequest.count({
-      where: {
-        user_id: request.user_id,
-        request_id: { [Op.ne]: request.request_id },
-        status: { [Op.in]: ["Pending", "Approved"] },
-      },
-      transaction,
-    });
-    const totalActiveLoans = await BorrowedBook.count({
-      where: {
-        status: "Borrowed",
-      },
-      include: [
-        {
-          model: BorrowRequest,
-          as: "request",
-          where: { user_id: request.user_id },
-          required: true,
-        },
-      ],
-      transaction,
-    });
-    if (otherOpenRequests + totalActiveLoans + 1 > MAX_ACTIVE_BORROWS) {
+    if (held.total + 1 > MAX_ACTIVE_BORROWS) {
       throw new BorrowFlowError(
         409,
         "MAX_ACTIVE_BORROWS_EXCEEDED",
