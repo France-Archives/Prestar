@@ -43,7 +43,7 @@ export default function UserManagementPage() {
       <PageHero
         eyebrow="People"
         title="Users"
-        description="Students, Librarians and Admins. Suspending an account blocks new borrowing but never changes existing loans or due dates."
+        description="Students, Librarians and Admins. Suspending a student blocks borrowing, reserving and renewing but never changes existing loans or due dates."
         compact
       />
       <div className="toolbar" style={{ marginTop: 0 }}>

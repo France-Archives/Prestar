@@ -10,7 +10,9 @@ import type { AccountStatus, AdminUserRow } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 
-const OPTIONS: AccountStatus[] = ["ACTIVE", "SUSPENDED", "DISABLED"];
+// Library suspensions are managed separately (Suspend / Lift); this dialog only deactivates or reactivates.
+const OPTIONS: AccountStatus[] = ["ACTIVE", "DISABLED"];
+const label = (s: AccountStatus) => (s === "DISABLED" ? "Inactive" : statusLabel(s));
 
 interface Props {
   user: AdminUserRow;
@@ -22,7 +24,7 @@ interface Props {
 // Reversing DISABLED is TO CONFIRM; the mock allows it.
 export default function AccountStatusDialog({ user, onClose, onDone }: Props) {
   const toast = useToast();
-  const [status, setStatus] = useState<AccountStatus>(user.accountStatus === "SUSPENDED" ? "ACTIVE" : "SUSPENDED");
+  const [status, setStatus] = useState<AccountStatus>(user.accountStatus === "ACTIVE" ? "DISABLED" : "ACTIVE");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -62,10 +64,10 @@ export default function AccountStatusDialog({ user, onClose, onDone }: Props) {
         </>
       }
     >
-      <p className="subtle">Current status: {statusLabel(user.accountStatus)}. Existing loans and due dates are not changed; new borrowing, reservations and renewals are blocked while not active.</p>
+      <p className="subtle">Current status: {label(user.accountStatus)}. An inactive student cannot borrow, reserve or renew. To restrict a student temporarily, use Suspend instead.</p>
       <SelectField label="New status" value={status} onChange={(e) => setStatus(e.target.value as AccountStatus)}>
         {OPTIONS.map((s) => (
-          <option key={s} value={s}>{statusLabel(s)}</option>
+          <option key={s} value={s}>{label(s)}</option>
         ))}
       </SelectField>
       <TextareaField label="Reason (kept in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} required />
@@ -73,14 +75,14 @@ export default function AccountStatusDialog({ user, onClose, onDone }: Props) {
     </Modal>
       {confirming && (
         <ConfirmDialog
-          title={`${status === "ACTIVE" ? "Reactivate" : status === "DISABLED" ? "Disable" : "Suspend"} ${user.displayName}'s account?`}
-          message={`${user.displayName}'s status will change to ${statusLabel(status)}; new borrowing, reservations, and renewals are affected.`}
+          title={`${status === "ACTIVE" ? "Reactivate" : "Deactivate"} ${user.displayName}'s account?`}
+          message={`${user.displayName}'s status will change to ${label(status)}; new borrowing, reservations, and renewals are affected.`}
           details={[
             { label: "User", value: user.displayName },
-            { label: "New status", value: statusLabel(status) },
+            { label: "New status", value: label(status) },
           ]}
           variant={status === "ACTIVE" ? "positive" : "destructive"}
-          confirmLabel={status === "ACTIVE" ? "Reactivate account" : status === "DISABLED" ? "Disable account" : "Suspend account"}
+          confirmLabel={status === "ACTIVE" ? "Reactivate account" : "Deactivate account"}
           loading={busy}
           onClose={() => setConfirming(false)}
           onConfirm={updateStatus}
