@@ -32,9 +32,10 @@ import { getBookDetails, listBooks } from "../services/bookService.js";
 import { createRenewal } from "../services/renewalService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import { MAX_ACTIVE_BORROWS, OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const stamp = Date.now();
-const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const day = (offset) => addDays(todayInLibraryTz(), offset);
 
 describe("Borrow Flow Test Suite", () => {
   let activeTerm;

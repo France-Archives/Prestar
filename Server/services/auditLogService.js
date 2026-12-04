@@ -118,6 +118,13 @@ function interpretAction(row) {
     const amount = Number(nv.amount || ov.amount || 0).toFixed(2);
     const receipt = nv.receipt_no || nv.reference_number || "N/A";
     const method = nv.payment_method || "Cash";
+    if (nv.payment_status === "Voided") {
+      return {
+        action: "PAYMENT_VOIDED",
+        entityType: "PAYMENT",
+        summary: `Voided ${method} payment of ₱${amount} (Receipt: ${receipt})${nv.void_reason ? `: ${nv.void_reason}` : ""}.`,
+      };
+    }
     return {
       action: "PAYMENT_RECORDED",
       entityType: "PAYMENT",

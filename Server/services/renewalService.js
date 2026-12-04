@@ -19,6 +19,7 @@ import {
 } from "../config/libraryRules.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
 import withActor from "../utils/withActor.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 import { createNotification } from "./notificationService.js";
 
 export class RenewalError extends Error {
@@ -88,7 +89,7 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
   }
 
   // 1b. Overdue loans can't be renewed; they must be returned
-  if (loan.due_date && String(loan.due_date).slice(0, 10) < new Date().toISOString().slice(0, 10)) {
+  if (loan.due_date && String(loan.due_date).slice(0, 10) < todayInLibraryTz()) {
     throw new RenewalError(409, "LOAN_OVERDUE", "This loan is overdue and can't be renewed. Please return the book.");
   }
 
@@ -140,16 +141,14 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
   const now = new Date();
   const oldDueDate = loan.due_date;
   // Renewal extends the current due date, so renewing early never shortens a loan
-  const base = oldDueDate ? new Date(`${String(oldDueDate).slice(0, 10)}T00:00:00.000Z`) : now;
-  const newDueDateObj = new Date(base.getTime() + duration * 24 * 60 * 60 * 1000);
-  const newDueDateStr = newDueDateObj.toISOString().slice(0, 10);
+  const newDueDateStr = addDays(oldDueDate || todayInLibraryTz(), duration);
 
   if (queuedReservation) {
     // Record rejected renewal in DB and notify student
     const rejectedRenewal = await Renewal.create({
       borrow_id: loan.borrow_id,
       requested_at: now,
-      old_due_date: oldDueDate || now.toISOString().slice(0, 10),
+      old_due_date: oldDueDate || todayInLibraryTz(),
       requested_duration_days: duration,
       requested_due_date: newDueDateStr,
       renewal_status: "Rejected",
@@ -266,7 +265,7 @@ export async function createRenewal({ loanId, userId, requestedDurationDays = 7,
       {
         borrow_id: loan.borrow_id,
         requested_at: now,
-        old_due_date: oldDueDate || now.toISOString().slice(0, 10),
+        old_due_date: oldDueDate || todayInLibraryTz(),
         requested_duration_days: duration,
         requested_due_date: newDueDateStr,
         renewal_status: "Approved",

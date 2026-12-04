@@ -24,9 +24,10 @@ import { returnBorrowedBook } from "../services/returnService.js";
 import { sendLoanNotices } from "../services/loanNoticeService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const stamp = Date.now();
-const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const day = (offset) => addDays(todayInLibraryTz(), offset);
 
 describe("Circulation jobs", () => {
   let activeTerm;

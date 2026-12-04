@@ -22,6 +22,7 @@ import {
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 async function mockRequest(app, { method, url, headers = {}, body = null }) {
   const reqHeaders = { ...headers };
@@ -179,7 +180,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: testCopy.copy_id,
       status: "Borrowed",
       borrow_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), // borrowed 5 days ago
-      due_date: new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // due in 9 days
+      due_date: addDays(todayInLibraryTz(), 9), // due in 9 days
       issued_by: librarianUser.user_id,
     });
   });
@@ -304,7 +305,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy2.copy_id,
       status: "Borrowed",
       borrow_date: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
-      due_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 5 days overdue
+      due_date: addDays(todayInLibraryTz(), -5), // 5 days overdue
       issued_by: librarianUser.user_id,
     });
 
@@ -399,7 +400,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy3.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -464,7 +465,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy4.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date().toISOString().slice(0, 10),
+      due_date: todayInLibraryTz(),
       issued_by: librarianUser.user_id,
     });
 
@@ -505,7 +506,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy5.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -574,7 +575,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       copy_id: copy6.copy_id,
       status: "Borrowed",
       borrow_date: new Date(),
-      due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      due_date: addDays(todayInLibraryTz(), 7),
       issued_by: librarianUser.user_id,
     });
 
@@ -609,7 +610,7 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
       });
       const loan = await BorrowedBook.create({
         request_id: request.request_id, book_id: book.book_id, copy_id: copy.copy_id, status: "Borrowed",
-        borrow_date: new Date(), due_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        borrow_date: new Date(), due_date: addDays(todayInLibraryTz(), 7),
         issued_by: librarianUser.user_id,
       });
       const res = await mockRequest(app, {
@@ -648,6 +649,55 @@ describe("Book Return & Lost Loan Workflow Test Suite", () => {
     } finally {
       await updateSetting({ key: "LOST_BOOK_FINE_DEFAULT", value: 500, actorId: admin.user_id });
       await SystemSetting.destroy({ where: { key: "LOST_BOOK_FINE_DEFAULT" } });
+    }
+  });
+
+  it("11. Damage fines come from the DAMAGE_FINE_MINOR / DAMAGE_FINE_MAJOR settings", async () => {
+    const admin = await User.create({
+      email: `admin_damagefine_${Date.now()}@wmsu.edu.ph`, password_hash: "x",
+      first_name: "Admin", last_name: "Damage", role: "Admin", status: "Active", email_verified: true,
+    });
+    const returnDamaged = async (fineType) => {
+      const student = await createVerifiedStudent("student_damagefine");
+      const copy = await BookCopy.create({
+        book_id: testBook.book_id, accession_no: `ACC-DF-${Date.now()}-${Math.random()}`, condition_status: "Good", status: "Borrowed",
+      });
+      const request = await BorrowRequest.create({
+        user_id: student.user_id, book_id: testBook.book_id, requested_days: 7, status: "Fulfilled", request_date: new Date(),
+      });
+      const loan = await BorrowedBook.create({
+        request_id: request.request_id, book_id: testBook.book_id, copy_id: copy.copy_id, status: "Borrowed",
+        borrow_date: new Date(), due_date: addDays(todayInLibraryTz(), 7), issued_by: librarianUser.user_id,
+      });
+      const res = await mockRequest(app, {
+        method: "POST",
+        url: `/api/borrowed-books/${loan.borrow_id}/return`,
+        headers: { authorization: `Bearer ${librarianToken}` },
+        body: { condition: "DAMAGED", fineType },
+      });
+      assert.equal(res.status, 200, res.text);
+      const notice = await Notification.findOne({ where: { user_id: student.user_id, type: "FINE_ASSESSED" } });
+      return { amount: Number(res.json.penalty.amount), notice: notice.message };
+    };
+
+    assert.equal((await returnDamaged("DAMAGE_MINOR")).amount, 100);
+    assert.equal((await returnDamaged("DAMAGE_MAJOR")).amount, 200);
+
+    const { updateSetting } = await import("../services/settingsService.js");
+    const { SystemSetting } = await import("../models/index.js");
+    try {
+      await updateSetting({ key: "DAMAGE_FINE_MINOR", value: 150, actorId: admin.user_id });
+      await updateSetting({ key: "DAMAGE_FINE_MAJOR", value: 350, actorId: admin.user_id });
+      const minor = await returnDamaged("DAMAGE_MINOR");
+      assert.equal(minor.amount, 150);
+      assert.match(minor.notice, /₱150\.00/);
+      const major = await returnDamaged("DAMAGE_MAJOR");
+      assert.equal(major.amount, 350);
+      assert.match(major.notice, /₱350\.00/);
+    } finally {
+      await updateSetting({ key: "DAMAGE_FINE_MINOR", value: 100, actorId: admin.user_id });
+      await updateSetting({ key: "DAMAGE_FINE_MAJOR", value: 200, actorId: admin.user_id });
+      await SystemSetting.destroy({ where: { key: ["DAMAGE_FINE_MINOR", "DAMAGE_FINE_MAJOR"] } });
     }
   });
 });

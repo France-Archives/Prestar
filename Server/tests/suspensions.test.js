@@ -27,9 +27,10 @@ import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import { listSuspensions } from "../services/suspensionService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const stamp = Date.now();
-const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const day = (offset) => addDays(todayInLibraryTz(), offset);
 
 async function call(method, url, token, body) {
   const server = app.listen(0);

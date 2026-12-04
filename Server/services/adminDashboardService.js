@@ -11,17 +11,13 @@ import {
   sequelize,
 } from "../models/index.js";
 import { getTopBorrowedBooks } from "./bookService.js";
+import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const toId = (value) => String(value);
 
 function overdueDays(dueDateValue) {
   if (!dueDateValue) return 0;
-  const due = new Date(dueDateValue);
-  const now = new Date();
-  due.setHours(0, 0, 0, 0);
-  now.setHours(0, 0, 0, 0);
-  const diff = Math.floor((now - due) / (24 * 60 * 60 * 1000));
-  return diff > 0 ? diff : 0;
+  return Math.max(0, daysBetween(dueDateValue, todayInLibraryTz()));
 }
 
 function formatPopularBook(book) {
@@ -83,7 +79,7 @@ export async function getAdminDashboardData(userId) {
     BorrowedBook.count({
       where: {
         status: "Borrowed",
-        due_date: { [Op.lt]: new Date().toISOString().slice(0, 10) },
+        due_date: { [Op.lt]: todayInLibraryTz() },
       },
     }),
 
@@ -116,8 +112,8 @@ export async function getAdminDashboardData(userId) {
     sequelize.query(
       `WITH days AS (
          SELECT generate_series(
-           CURRENT_DATE - INTERVAL '6 days',
-           CURRENT_DATE,
+           CAST(:today AS date) - INTERVAL '6 days',
+           CAST(:today AS date),
            INTERVAL '1 day'
          )::date AS day
        )
@@ -133,7 +129,7 @@ export async function getAdminDashboardData(userId) {
          ), 0) AS returns
        FROM days d
        ORDER BY d.day ASC`,
-      { type: QueryTypes.SELECT },
+      { replacements: { today: todayInLibraryTz() }, type: QueryTypes.SELECT },
     ),
 
     // Popular books (top 10)

@@ -5,6 +5,7 @@
 import { QueryTypes } from "sequelize";
 import { sequelize } from "../models/index.js";
 import { OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
+import { libraryDate } from "../utils/libraryDate.js";
 
 // uq_notifications_loan_notice makes each notice once-per-loan, across runs, restarts and servers.
 function insertLoanNotices({ type, title, message, dueDateCondition, today }) {
@@ -29,7 +30,7 @@ function insertLoanNotices({ type, title, message, dueDateCondition, today }) {
  * @param {Date} [asOf]
  */
 export async function sendLoanNotices(asOf = new Date()) {
-  const today = asOf.toISOString().slice(0, 10); // same UTC "today" as the eligibility checks
+  const today = libraryDate(asOf); // same library-local "today" as the eligibility checks
   const dueSoon = await insertLoanNotices({
     type: "DUE_SOON",
     title: "Book due soon",

@@ -140,6 +140,7 @@ BorrowedBook.hasMany(Penalty, { foreignKey: "borrow_id", as: "penalties" });
 Penalty.hasMany(Payment, { foreignKey: "penalty_id", as: "payments" });
 Payment.belongsTo(Penalty, { foreignKey: "penalty_id", as: "penalty" });
 Payment.belongsTo(User, { foreignKey: "received_by", as: "receiver" });
+Payment.belongsTo(User, { foreignKey: "voided_by", as: "voider" });
 Penalty.belongsTo(User, { foreignKey: "waived_by", as: "waiver" });
 Penalty.belongsTo(User, { foreignKey: "created_by", as: "creator" });
 

@@ -9,6 +9,7 @@ import {
 } from "../models/index.js";
 import { expireOverdueVerifications, getActiveTerm } from "./academicTermService.js";
 import { OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 export function emailVerificationEligibilityReason(user) {
   if (user?.role !== "Student" || user.email_verified === true) return null;
@@ -101,7 +102,7 @@ export async function checkBorrowEligibility(userId, options = {}) {
   if (emailVerificationReason) reasons.push(emailVerificationReason);
 
   // 1b. ACTIVE_SUSPENSION: check if student has an active suspension
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayInLibraryTz();
   const activeSuspension = await Suspension.findOne({
     where: {
       user_id: userId,
@@ -169,7 +170,7 @@ export async function checkBorrowEligibility(userId, options = {}) {
         valid_until: verification.valid_until,
       });
     } else if (verification.status === "Approved") {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = todayInLibraryTz();
       const isExpired =
         (verification.valid_from && todayStr < verification.valid_from) ||
         (verification.valid_until && todayStr > verification.valid_until);
@@ -216,7 +217,7 @@ export async function checkBorrowEligibility(userId, options = {}) {
   }
 
   // 5. OVERDUE_GRACE_EXCEEDED: a loan more than OVERDUE_GRACE_DAYS past its due date blocks borrowing
-  const graceCutoff = new Date(Date.now() - OVERDUE_GRACE_DAYS * 86400000).toISOString().slice(0, 10);
+  const graceCutoff = addDays(todayInLibraryTz(), -OVERDUE_GRACE_DAYS);
   const overdueLoans = await BorrowedBook.findAll({
     where: { status: "Borrowed", due_date: { [Op.lt]: graceCutoff } },
     include: [{ model: BorrowRequest, as: "request", where: { user_id: userId }, attributes: [], required: true }],

@@ -11,6 +11,7 @@ import {
   User,
   sequelize,
 } from "../models/index.js";
+import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const toId = (value) => String(value);
 
@@ -33,13 +34,7 @@ function copyRef(copy) {
 
 function overdueDays(dueDateValue) {
   if (!dueDateValue) return 0;
-  const due = new Date(dueDateValue);
-  const now = new Date();
-  // Zero-out time to compare calendar days
-  due.setHours(0, 0, 0, 0);
-  now.setHours(0, 0, 0, 0);
-  const diff = Math.floor((now - due) / (24 * 60 * 60 * 1000));
-  return diff > 0 ? diff : 0;
+  return Math.max(0, daysBetween(dueDateValue, todayInLibraryTz()));
 }
 
 /**
@@ -241,9 +236,9 @@ export async function getStaffDashboardData(userId) {
      JOIN books b ON b.book_id = bb.book_id
      LEFT JOIN book_copies bc ON bc.copy_id = bb.copy_id
      WHERE bb.status = 'Borrowed'
-       AND bb.due_date < CURRENT_DATE
+       AND bb.due_date < CAST(:today AS date)
      ORDER BY bb.due_date ASC`,
-    { type: QueryTypes.SELECT },
+    { replacements: { today: todayInLibraryTz() }, type: QueryTypes.SELECT },
   );
 
   const formattedOverdueLoans = overdueLoans.map((row) => ({

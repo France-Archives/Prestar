@@ -45,18 +45,19 @@ The API listens on `PORT` (default 3000).
 | `OTP_DAILY_CAP` | No | Most verification emails sent per day (default 400) |
 | `NODE_ENV` | No | `production` makes the session cookie `Secure` and requires real email delivery. Outside production, a failed email send is logged instead of failing the request. `npm test` sets `test`. |
 | `PORT` | No | API port (default 3000) |
+| `LIBRARY_TZ` | No | IANA time zone of the library (default `Asia/Manila`). Every "today" decision (due dates, overdue and its grace period, renewals, suspensions, COR validity, due-soon/overdue notices, report day boundaries) uses the calendar day in this zone, and each database session is set to it, so `CURRENT_DATE` agrees. |
 | `FRONTEND_ORIGINS` | No | Comma-separated origins allowed by CORS (default `http://localhost:5173,http://127.0.0.1:5173`) |
 | `TRUST_PROXY` | No | Number of reverse proxies in front of the API (default `1`), or an Express "trust proxy" value. Set `0` when clients reach the API directly, so they cannot fake their IP with `X-Forwarded-For` and dodge the rate limits. |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | For book covers | Supabase Storage for cover images (bucket defaults to `book-covers`) |
-| `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
+| `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `DAMAGE_FINE_MINOR`, `DAMAGE_FINE_MAJOR`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
 
 ### Database migrations
 
 The SQL files in `Server/migrations/` are applied by hand, in file-name order, for example with `psql -d prestar -f migrations/<file>.sql`. Back up the database first.
 
 - **Fresh database:** apply `20261001_base_schema.sql` (the full production schema) and then every later file in order, **except** `20261007_add_signup_proof_bytea.sql` and `20261008_fix_users_student_id_default.sql`. Those two change tables that the base schema no longer has.
-- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql` and `20261212_copy_withdrawn_status.sql`.
+- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql`, `20261212_copy_withdrawn_status.sql` and `20261214_void_payments.sql`.
 
 ### First administrator
 

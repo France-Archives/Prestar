@@ -4,11 +4,12 @@
 import { Op } from "sequelize";
 import { Student, Suspension } from "../models/index.js";
 import withActor from "../utils/withActor.js";
+import { todayInLibraryTz } from "../utils/libraryDate.js";
 import { recordAuditEntry } from "./auditLogService.js";
 import { createNotification } from "./notificationService.js";
 
 // Same calendar day the eligibility check compares against.
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayInLibraryTz;
 
 function httpError(status, message) {
   const error = new Error(message);
