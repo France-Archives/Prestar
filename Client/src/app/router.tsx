@@ -4,15 +4,21 @@ import type { Capability } from "@/utils/permissions";
 import { GuestOnly, PageLoading, RequireAuth, RequireCapability, RoleDashboardRedirect } from "./guards";
 import { ROUTES } from "./routeConfig";
 import RedirectKeepQuery from "@/components/navigation/RedirectKeepQuery";
-import PublicLayout from "@/layouts/PublicLayout";
-import StudentLayout from "@/layouts/StudentLayout";
-import StaffLayout from "@/layouts/StaffLayout";
-import AdminLayout from "@/layouts/AdminLayout";
+import LoadingState from "@/components/feedback/LoadingState";
 
 // All application routes. Pages are lazy-loaded and must default-export their component.
 // Layouts live in src/layouts (Batch 6); pages in src/features/*/pages (Batch 7).
 
 const page = (loader: () => Promise<{ default: ComponentType }>) => lazy(loader);
+
+// Layouts are lazy too, so each area (public, student, staff, admin) ships in its own chunk
+// and the sign-in pages do not download the public site's animation code.
+const L = {
+  Public: page(() => import("@/layouts/PublicLayout")),
+  Student: page(() => import("@/layouts/StudentLayout")),
+  Staff: page(() => import("@/layouts/StaffLayout")),
+  Admin: page(() => import("@/layouts/AdminLayout")),
+};
 
 const P = {
   // public
@@ -83,6 +89,12 @@ const P = {
 
 const el = (Component: LazyExoticComponent<ComponentType>) => (
   <Suspense fallback={<PageLoading />}>
+    <Component />
+  </Suspense>
+);
+
+const layout = (Component: LazyExoticComponent<ComponentType>) => (
+  <Suspense fallback={<div className="page"><LoadingState /></div>}>
     <Component />
   </Suspense>
 );
@@ -163,7 +175,7 @@ const adminRoutes: RouteObject[] = [
 export const router = createBrowserRouter([
   // Public site
   {
-    element: <PublicLayout />,
+    element: layout(L.Public),
     children: [
       { path: ROUTES.home, element: el(P.Landing) },
       { path: ROUTES.contact, element: el(P.Contact) },
@@ -191,17 +203,17 @@ export const router = createBrowserRouter([
       {
         path: "/app",
         element: <RequireCapability capability="STUDENT_AREA" />,
-        children: [{ element: <StudentLayout />, children: studentRoutes }],
+        children: [{ element: layout(L.Student), children: studentRoutes }],
       },
       {
         path: "/staff",
         element: <RequireCapability capability="STAFF_AREA" />,
-        children: [{ element: <StaffLayout />, children: staffRoutes }],
+        children: [{ element: layout(L.Staff), children: staffRoutes }],
       },
       {
         path: "/admin",
         element: <RequireCapability capability="ADMIN_AREA" />,
-        children: [{ element: <AdminLayout />, children: adminRoutes }],
+        children: [{ element: layout(L.Admin), children: adminRoutes }],
       },
     ],
   },
