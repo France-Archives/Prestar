@@ -37,13 +37,13 @@ describe("auth hardening (token version, lockout, reset)", () => {
   const users = [];
   let ipCounter = 0;
 
-  async function makeUser(label, password = "Secret123") {
+  async function makeUser(label, password = "Secret123", role = "Student") {
     const user = await User.create({
       first_name: "Sec",
       last_name: `Hardening_${stamp}`,
       email: `sec_${label}_${stamp}@wmsu.edu.ph`,
       password_hash: await bcrypt.hash(password, 4),
-      role: "Student",
+      role,
       status: "Active",
       email_verified: true,
     });
@@ -200,10 +200,14 @@ describe("auth hardening (token version, lockout, reset)", () => {
     assert.equal(session.student.course, "BSIT");
     assert.equal(session.role, "Student");
 
+    const reviewer = await makeUser("reviewer", "Secret123", "Librarian");
     const term = await AcademicTerm.create({
-      term_name: `Sec Term ${stamp}`, start_date: "2020-01-01", end_date: "2020-05-31", status: "Completed",
+      term_name: `Sec Term ${stamp}`, start_date: "2020-01-01", end_date: "2020-05-31", cor_deadline: "2020-05-31", status: "Completed",
     });
-    const cor = await StudentVerification.create({ user_id: user.user_id, term_id: term.term_id, proof_file: "x.png", status: "Approved", reviewed_by: user.user_id, reviewed_at: new Date() });
+    const cor = await StudentVerification.create({
+      user_id: user.user_id, term_id: term.term_id, proof_file: "x.png", status: "Approved",
+      reviewed_by: reviewer.user_id, reviewed_at: new Date(), valid_from: "2020-01-01", valid_until: "2020-05-31",
+    });
     try {
       assert.equal((await patch({ program: "BSCS" })).status, 409);
       assert.equal((await patch({ college: "CAS" })).status, 409);
@@ -215,6 +219,26 @@ describe("auth hardening (token version, lockout, reset)", () => {
       await term.destroy();
       await Student.destroy({ where: { user_id: user.user_id } });
     }
+  });
+
+  it("a failing background lookup in forgot-password never becomes an unhandled rejection", async () => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      for (const thrown of [new Error("db down"), null]) {
+        const UserModel = { unscoped: () => ({ findOne: async () => { throw thrown; } }) };
+        const result = await requestPasswordReset("someone@wmsu.edu.ph", { UserModel });
+        assert.equal(result.message, "If that email is registered, a reset code has been sent.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      console.error = originalError;
+      process.off("unhandledRejection", onUnhandled);
+    }
+    assert.deepEqual(unhandled, []);
   });
 
   it("reset uses the signup password policy", async () => {

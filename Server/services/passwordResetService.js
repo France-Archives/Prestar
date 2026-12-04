@@ -63,7 +63,7 @@ async function restoreAfterFailure(email, newHash, previous) {
 export async function requestPasswordReset(emailInput, overrides = {}) {
   const email = String(emailInput ?? "").trim().toLowerCase();
   const work = issueResetCode(email, overrides).catch((error) => {
-    console.error("[Password reset] Code not issued:", error.message);
+    console.error("[Password reset] Code not issued:", error?.message ?? error);
   });
   if (overrides.wait) await work;
   return {
