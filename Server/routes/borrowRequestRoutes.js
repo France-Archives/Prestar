@@ -5,6 +5,7 @@ import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   approveRequest,
   cancelRequest,
+  cancelRequestAsStaff,
   confirmHandover,
   createRequest,
   getAvailableCopies,
@@ -37,6 +38,9 @@ router.post("/", studentsOnly, validateCreateBorrowRequest, createRequest);
 
 // 1b. POST /api/borrow-requests/:id/cancel [Student]
 router.post("/:id/cancel", studentsOnly, validateRequestId, cancelRequest);
+
+// 1c. POST /api/borrow-requests/:id/staff-cancel { reason } [CIRCULATION]
+router.post("/:id/staff-cancel", staffOnly, validateRequestId, cancelRequestAsStaff);
 
 // 2. GET /api/borrow-requests/mine [Student]
 router.get("/mine", studentsOnly, validateRequestListQuery, listMyRequests);

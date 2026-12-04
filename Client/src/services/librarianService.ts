@@ -379,9 +379,11 @@ export async function reviewBorrowingRequest(
   });
 }
 
-/** P9 POST /staff/borrowing-requests/:id/cancel — BLOCKED: staff cancellation not supported; use Reject Handover. */
-export async function cancelBorrowingRequestAsStaff(_requestId: UUID, _reason: string): Promise<StaffBorrowingRequest> {
-  throw new ApiError("UNSUPPORTED_OPERATION", "Staff request cancellation is not supported; use Reject Handover instead.", 501);
+/** P9 POST /borrow-requests/:id/staff-cancel. Pending or Approved (not picked up) only; reason required. */
+export async function cancelBorrowingRequestAsStaff(requestId: UUID, reason: string): Promise<void> {
+  const id = positiveIntegerId(requestId, "Request id");
+  if (!reason.trim()) fail("VALIDATION_ERROR", "A reason is required to cancel a request.", 422);
+  await apiClient.post(`/borrow-requests/${id}/staff-cancel`, { reason: reason.trim() });
 }
 
 // ---------- loans, returns, lost ----------

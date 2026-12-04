@@ -22,6 +22,7 @@ import {
 import {
   BorrowRequestError,
   cancelBorrowRequest,
+  cancelBorrowRequestAsStaff,
   createBorrowRequest,
   expireStalePickups,
 } from "../services/borrowRequestService.js";
@@ -310,6 +311,38 @@ describe("Borrow Flow Test Suite", () => {
       assert.equal(cancelled.status, "Cancelled");
       assert.equal((await BookCopy.findByPk(request.assignedCopyId)).status, "Available");
       assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Cancelled");
+    });
+
+    it("staff can cancel an approved request with a reason: copy released and student notified", async () => {
+      const student = await makeStudent();
+      const request = await createBorrowRequest(student.user_id, (await makeBook()).book_id);
+
+      await rejectsWith(cancelBorrowRequestAsStaff({ requestId: request.requestId, staffId: staff.user_id, reason: "  " }), 422, "REASON_REQUIRED");
+
+      const cancelled = await cancelBorrowRequestAsStaff({ requestId: request.requestId, staffId: staff.user_id, reason: "Copy is damaged" });
+      assert.equal(cancelled.status, "Cancelled");
+      const row = await BorrowRequest.findByPk(request.requestId);
+      assert.equal(row.status, "Cancelled");
+      assert.match(row.remarks, /Copy is damaged/);
+      assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Cancelled");
+      assert.equal((await BookCopy.findByPk(request.assignedCopyId)).status, "Available");
+      const notice = await Notification.findOne({ where: { user_id: student.user_id, type: "BORROW_REQUEST_CANCELLED" } });
+      assert.match(notice.message, /Copy is damaged/);
+
+      // Already cancelled: no longer open
+      await rejectsWith(cancelBorrowRequestAsStaff({ requestId: request.requestId, staffId: staff.user_id, reason: "again" }), 409, "INVALID_STATE");
+    });
+
+    it("staff can cancel a pending request; a fulfilled one is refused", async () => {
+      const student = await makeStudent();
+      const book = await makeBook({ copies: 0 });
+      const pending = await BorrowRequest.create({ user_id: student.user_id, book_id: book.book_id, status: "Pending", requested_days: 7 });
+      const done = await cancelBorrowRequestAsStaff({ requestId: pending.request_id, staffId: staff.user_id, reason: "Duplicate" });
+      assert.equal(done.status, "Cancelled");
+
+      const loan = await makeLoan(student, day(5));
+      await rejectsWith(cancelBorrowRequestAsStaff({ requestId: loan.request_id, staffId: staff.user_id, reason: "x" }), 409, "INVALID_STATE");
+      await rejectsWith(cancelBorrowRequestAsStaff({ requestId: 999999999, staffId: staff.user_id, reason: "x" }), 404, "REQUEST_NOT_FOUND");
     });
 
     it("an approved request not picked up by its deadline expires and frees the copy", async () => {

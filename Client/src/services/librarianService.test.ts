@@ -5,7 +5,7 @@ vi.mock("@/services/apiClient", () => ({
 }));
 
 import { apiClient } from "@/services/apiClient";
-import { reviewBorrowingRequest } from "./librarianService";
+import { cancelBorrowingRequestAsStaff, reviewBorrowingRequest } from "./librarianService";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -24,6 +24,16 @@ describe("live librarian service", () => {
     await expect(reviewBorrowingRequest("41", "reject")).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it("cancels a request as staff with a trimmed reason, and refuses a blank one", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: { status: "Cancelled" } } });
+    await cancelBorrowingRequestAsStaff("41", "  Copy damaged ");
+    expect(apiClient.post).toHaveBeenCalledWith("/borrow-requests/41/staff-cancel", { reason: "Copy damaged" });
+
+    vi.mocked(apiClient.post).mockClear();
+    await expect(cancelBorrowingRequestAsStaff("41", " ")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 });

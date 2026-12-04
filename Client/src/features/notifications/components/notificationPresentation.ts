@@ -27,6 +27,7 @@ const PRESENTATION: Record<string, NotificationPresentation> = {
   BORROW_REQUEST_REJECTED: { icon: CircleX, tone: "danger" },
   BORROW_REQUEST_ON_HOLD: { icon: Clock3, tone: "warning" },
   BORROW_REQUEST_EXPIRED: { icon: Clock3, tone: "warning" },
+  BORROW_REQUEST_CANCELLED: { icon: CircleX, tone: "danger" },
   HANDOVER_REJECTED: { icon: CircleX, tone: "danger" },
   RESERVATION_CONFIRMED: { icon: CalendarClock, tone: "info" },
   RESERVATION_OFFERED: { icon: CalendarClock, tone: "success", badge: "Ready to pick up" },
@@ -64,6 +65,7 @@ export function getNotificationLink(item: Pick<NotificationItem, "type" | "relat
     case "BORROW_REQUEST_REJECTED":
     case "BORROW_REQUEST_ON_HOLD":
     case "BORROW_REQUEST_EXPIRED":
+    case "BORROW_REQUEST_CANCELLED":
     case "HANDOVER_REJECTED":
       return `${ROUTES.student.borrowings}?tab=requests`;
     case "LOAN_ISSUED":
