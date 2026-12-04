@@ -544,6 +544,12 @@ export async function approveStudentVerification({
       throw err;
     }
 
+    if (verification.status !== "Pending") {
+      const err = new Error(`Only a Pending COR can be approved; this one is ${verification.status}.`);
+      err.status = 409;
+      throw err;
+    }
+
     const appDate = approvalDate instanceof Date ? approvalDate : new Date(approvalDate);
     const appDateStr = formatDateOnly(appDate);
 
@@ -608,6 +614,12 @@ export async function rejectStudentVerification({
     if (!verification) {
       const err = new Error("Student verification record not found.");
       err.status = 404;
+      throw err;
+    }
+
+    if (verification.status !== "Pending") {
+      const err = new Error(`Only a Pending COR can be rejected; this one is ${verification.status}.`);
+      err.status = 409;
       throw err;
     }
 

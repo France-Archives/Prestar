@@ -252,6 +252,28 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
   });
 
   await t.test("Approving COR updates status to Approved and sends COR_APPROVED notification", async () => {
+    // A Rejected COR cannot be approved directly (409); the student re-uploads, which makes it Pending again.
+    const fromRejected = await mockRequest(app, {
+      method: "POST",
+      url: `/api/staff/verifications/${submittedVerificationId}/approve`,
+      headers: { Authorization: `Bearer ${librarianToken}` },
+    });
+    assert.equal(fromRejected.status, 409);
+
+    const resubmit = await mockRequest(app, {
+      method: "POST",
+      url: "/api/me/verifications",
+      headers: { Authorization: `Bearer ${studentToken}` },
+      body: {
+        image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        originalFileName: "camera_cor_retake.png",
+      },
+    });
+    assert.equal(resubmit.status, 201);
+    assert.equal(resubmit.json.status, "Pending");
+    assert.equal(String(resubmit.json.id), String(submittedVerificationId), "resubmitting reuses the term's record");
+    storedCorFilename = resubmit.json.proofFile;
+
     const approveRes = await mockRequest(app, {
       method: "POST",
       url: `/api/staff/verifications/${submittedVerificationId}/approve`,
@@ -270,6 +292,34 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     });
     assert.ok(appNotif);
     assert.ok(appNotif.message.includes("approved"));
+  });
+
+  await t.test("An Approved COR cannot be re-reviewed or replaced for the same term", async () => {
+    for (const action of ["approve", "reject"]) {
+      const res = await mockRequest(app, {
+        method: "POST",
+        url: `/api/staff/verifications/${submittedVerificationId}/${action}`,
+        headers: { Authorization: `Bearer ${librarianToken}` },
+        body: { reason: "Second look", remarks: "Second look" },
+      });
+      assert.equal(res.status, 409, `${action} of an Approved COR`);
+    }
+
+    const reupload = await mockRequest(app, {
+      method: "POST",
+      url: "/api/me/verifications",
+      headers: { Authorization: `Bearer ${studentToken}` },
+      body: {
+        image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        originalFileName: "late_retake.png",
+      },
+    });
+    assert.equal(reupload.status, 409);
+    assert.match(reupload.json.error, /already approved/);
+
+    const row = await StudentVerification.findByPk(submittedVerificationId);
+    assert.equal(row.status, "Approved");
+    assert.equal(row.proof_file, storedCorFilename, "the approved document is kept");
   });
 
   await t.test("Notification routes: listing, unread count, mark as read", async () => {
@@ -768,7 +818,15 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     assert.ok(rejectAliasRes.json.student);
     assert.equal(rejectAliasRes.json.reviewer.role, "Admin");
 
-    // 8. Approving specific COR via /api/librarian/verifications/:id/approve
+    // 8. Approving specific COR via /api/librarian/verifications/:id/approve (after the student re-uploads)
+    const resubmitRes = await mockRequest(app, {
+      method: "POST",
+      url: "/api/me/verifications",
+      headers: { Authorization: `Bearer ${customStudentToken}` },
+      body: { image: realPngDataUrl, originalFileName: "hermione_cor_retake.png" },
+    });
+    assert.equal(resubmitRes.status, 201);
+
     const approveNotFound = await mockRequest(app, {
       method: "POST",
       url: "/api/librarian/verifications/999999/approve",

@@ -166,7 +166,8 @@ export async function submitVerification(req, res, next) {
     });
 
     if (verification) {
-      await verification.update({
+      // Conditional so a COR approved while this upload was in flight is never reset to Pending.
+      const [updated] = await StudentVerification.update({
         proof_file: storedFileName,
         status: "Pending",
         submitted_at: new Date(),
@@ -175,7 +176,14 @@ export async function submitVerification(req, res, next) {
         valid_from: null,
         valid_until: null,
         remarks: null,
-      });
+      }, { where: { verification_id: verification.verification_id, status: { [Op.ne]: "Approved" } } });
+      if (updated === 0) {
+        await fs.promises.unlink(resolveCorFilePath(storedFileName)).catch(() => {});
+        return res.status(409).json({
+          error: `Your COR for ${term.term_name || "this term"} is already approved. You can upload a new one next term.`,
+        });
+      }
+      await verification.reload();
     } else {
       verification = await StudentVerification.create({
         user_id: userId,
