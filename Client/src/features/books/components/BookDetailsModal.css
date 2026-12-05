@@ -1506,7 +1506,7 @@
   height: 42px;
   min-height: 42px;
   font-size: 0.875rem;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   background: var(--color-cream);
   color: var(--color-ink);
 }

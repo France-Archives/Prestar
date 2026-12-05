@@ -71,7 +71,7 @@ export default function NotificationsManagementPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="System" title="Notifications management" description="Review notifications and send a general in-app notice." compact />
+      <PageHero title="Notifications management" description="Review notifications and send a general in-app notice." compact />
       <div className="stack">
         <Card title="Send a notice" note="Appears in the recipients' notification bell. No email is sent.">
           <div className="stack">

@@ -78,7 +78,6 @@ export default function RolesPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="People"
         title="Roles"
         description="What each role may do. A user can hold several roles and gets everything they allow."
         compact

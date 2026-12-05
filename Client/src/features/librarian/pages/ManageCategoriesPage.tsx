@@ -87,7 +87,6 @@ export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: 
     <div className={hideHero ? "panel-content manage-categories-page" : "page manage-categories-page"} style={{ maxWidth: 820 }}>
       {!hideHero && (
         <PageHero
-          eyebrow="Catalog"
           title="Categories"
           description="Book categories shown in the catalog filters."
           compact

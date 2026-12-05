@@ -154,7 +154,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             >
               <BookCopy size={20} strokeWidth={1.8} aria-hidden="true" />
               {borrowListCount > 0 && (
-                <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber px-1 text-[10px] font-bold leading-none text-forest-deep">
+                <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-ink px-1 text-[11px] font-bold leading-none text-white">
                   {borrowListCount > 99 ? "99+" : borrowListCount}
                 </b>
               )}

@@ -1,4 +1,7 @@
 // Server/validators/borrowedBookValidator.js
+import { parseStatusList } from "./borrowRequestValidator.js";
+
+const LOAN_STATUSES = new Set(["Reserved", "Borrowed", "Returned", "Lost", "Cancelled"]);
 function parsePositiveId(value) {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const str = String(value).trim();
@@ -58,9 +61,17 @@ export function validateBorrowedBookStaffQuery(req, res, next) {
     return res.status(400).json({ error: "search query must be a string." });
   }
 
+  let statuses;
+  if (status !== undefined && status !== "") {
+    statuses = parseStatusList(status, LOAN_STATUSES);
+    if (!statuses) {
+      return res.status(400).json({ error: "status is not a valid loan status." });
+    }
+  }
+
   req.staffLoanQuery = {
-    status: status || undefined,
-    search: search ? search.trim() : undefined,
+    statuses,
+    search: search?.trim().slice(0, 100) || undefined,
     page: parsedPage,
     limit: parsedLimit,
   };

@@ -149,5 +149,7 @@ export const ERROR_CODES = [
   "RENEWAL_BLOCKED_BY_QUEUE",
   "FILE_TYPE_NOT_ALLOWED",
   "FILE_TOO_LARGE",
+  "BARCODE_MISMATCH",
+  "DESK_CODE_INVALID",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -12,7 +12,7 @@ export default function SystemSettingsPage() {
 
   return (
     <div className="page" style={{ maxWidth: 900 }}>
-      <PageHero eyebrow="System" title="System settings" description="Configured values. Every change is audited." compact />
+      <PageHero title="System settings" description="Configured values. Every change is audited." compact />
       <div className="stack">
         <Card title="Environment">
           <dl className="kv">

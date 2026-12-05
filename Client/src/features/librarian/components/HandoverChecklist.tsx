@@ -7,7 +7,8 @@ import { CheckboxField } from "@/components/forms/FormField";
 import { useToast } from "@/hooks/useToast";
 import * as librarianService from "@/services/librarianService";
 import type { BookToRelease, PenaltyCheck } from "@/types";
-import { describeError } from "@/utils/errors";
+import { describeError, toApiError } from "@/utils/errors";
+import CopyCodeField, { copyCodeMatches } from "./CopyCodeField";
 import ActionReasonDialog, { REJECT_REASONS } from "./ActionReasonDialog";
 import PenaltySummary from "./PenaltySummary";
 
@@ -22,7 +23,7 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
   const toast = useToast();
   const [check, setCheck] = useState<PenaltyCheck | null>(null);
   const [idOk, setIdOk] = useState(false);
-  const [copyOk, setCopyOk] = useState(false);
+  const [copyCode, setCopyCode] = useState("");
   const [busy, setBusy] = useState<"check" | "claim" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"reject" | null>(null);
@@ -44,10 +45,15 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
     setBusy("claim");
     setError(null);
     try {
-      await librarianService.claimHandover(item.requestId, { copyBarcode: item.copy.barcode });
+      await librarianService.claimHandover(item.requestId, { copyBarcode: copyCode.trim() });
       toast.success("Handover confirmed. The loan has started.");
       onChanged();
     } catch (e) {
+      if (toApiError(e).code === "BARCODE_MISMATCH") {
+        const message = "The code you entered is not the assigned copy. Check the book in your hand and try again.";
+        setError(message);
+        throw new Error(message); // the confirm dialog shows what is thrown; the checks above are still valid
+      }
       setError(describeError(e));
       setCheck(null); // eligibility may have changed: check again
       throw e;
@@ -56,8 +62,8 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
     }
   };
 
+  const copyOk = copyCodeMatches(copyCode, item.copy.barcode);
   const canConfirm = Boolean(check?.eligible) && idOk && copyOk;
-  const copyCode = item.copy.barcode.trim();
   const checkSteps = [
     { label: "Check penalties", state: !check ? "current" : check.eligible ? "done" : "blocked" },
     { label: "Verify student and copy", state: !check ? "pending" : !check.eligible ? "blocked" : idOk && copyOk ? "done" : "current" },
@@ -89,9 +95,12 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
           <CheckboxField label="I checked the student's school ID against the name and student number on this request." checked={idOk} onChange={(e) => setIdOk(e.target.checked)} />
         </div>
         <div className="handover-check-row">
-          <CheckboxField label={copyCode
-            ? `I checked that the assigned copy (${copyCode}) is in my hand and in usable condition.`
-            : "I checked that the assigned copy is in my hand and in usable condition."} checked={copyOk} onChange={(e) => setCopyOk(e.target.checked)} />
+          <CopyCodeField
+            expected={item.copy.barcode}
+            value={copyCode}
+            onChange={setCopyCode}
+            missingMessage="This copy has no code, so the handover can't be confirmed here. Contact an admin."
+          />
         </div>
 
         {error && <Alert kind="error">{error}</Alert>}

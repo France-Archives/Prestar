@@ -1,4 +1,4 @@
-import { AlertCircle, Barcode, CheckCircle2, Info, LockKeyhole } from "lucide-react";
+import { AlertCircle, Barcode, CheckCircle2, LockKeyhole } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Card from "@/components/ui/Card";
 import ErrorState from "@/components/feedback/ErrorState";
@@ -28,7 +28,7 @@ export default function StudentProfilePage() {
 
   return (
     <div className="page profile-page">
-      <PageHero eyebrow="Account" title="My profile" compact />
+      <PageHero title="My profile" compact />
       <div className="profile-content">
         {user && <AccountRestrictionAlert accountStatus={user.accountStatus} suspension={user.suspension} />}
         <div className="profile-overview">
@@ -86,7 +86,6 @@ export default function StudentProfilePage() {
           <Card className="profile-form-card">
             <div className="profile-form">
               <div className="profile-callout">
-                <Info size={19} aria-hidden="true" />
                 <Alert kind="info">Your personal information is managed by the library. To request a correction, please contact library staff.</Alert>
               </div>
               <div className="profile-form-grid">

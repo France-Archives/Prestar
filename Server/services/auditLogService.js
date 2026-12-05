@@ -1,39 +1,36 @@
 // Server/services/auditLogService.js
-import { Op } from "sequelize";
-import { AuditLog, User } from "../models/index.js";
+import { QueryTypes } from "sequelize";
+import { AuditLog, sequelize } from "../models/index.js";
+import { addDays, startOfLibraryDay, todayInLibraryTz } from "../utils/libraryDate.js";
 
-/**
- * Helper to parse a date string into start-of-day Date in UTC/local.
- */
+// a real calendar day, not just the shape (2031-13-45 is not one)
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const isRealDay = (s) => isDay(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+const validOrNull = (d) => (Number.isNaN(d.getTime()) ? null : d);
+
+/** First instant of the filter's start day (a YYYY-MM-DD is a library-local day). */
 function parseStartDate(dateStr) {
   if (!dateStr || typeof dateStr !== "string") return null;
   const clean = dateStr.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    return new Date(`${clean}T00:00:00.000Z`);
-  }
-  const d = new Date(clean);
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (isDay(clean)) return isRealDay(clean) ? startOfLibraryDay(clean) : null;
+  return validOrNull(new Date(clean));
 }
 
-/**
- * Helper to parse a date string into end-of-day Date (inclusive 23:59:59.999).
- */
-function parseEndDate(dateStr) {
+/** Exclusive end: the first instant after the filter's end day (so the whole last day is included). */
+function parseEndExclusive(dateStr) {
   if (!dateStr || typeof dateStr !== "string") return null;
   const clean = dateStr.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    return new Date(`${clean}T23:59:59.999Z`);
-  }
+  if (isDay(clean)) return isRealDay(clean) ? startOfLibraryDay(addDays(clean, 1)) : null;
   const d = new Date(clean);
   if (Number.isNaN(d.getTime())) return null;
-  d.setUTCHours(23, 59, 59, 999);
+  d.setUTCHours(24, 0, 0, 0);
   return d;
 }
 
 /**
  * Resolves the effective actor user ID from the audit record or its JSON values.
  */
-function extractActorUserId(row) {
+export function extractActorUserId(row) {
   if (row.actor_user_id) return Number(row.actor_user_id);
 
   const nv = row.new_values || {};
@@ -64,7 +61,7 @@ function extractActorUserId(row) {
 /**
  * Maps raw database action and table into a clean frontend action code, entityType, and summary.
  */
-function interpretAction(row) {
+export function interpretAction(row) {
   const table = (row.entity_table || "").toLowerCase();
   const rawAction = (row.action || "").toUpperCase();
   const nv = row.new_values || {};
@@ -383,163 +380,186 @@ function interpretAction(row) {
   };
 }
 
+// ---- SQL twins of interpretAction's action code and of the actor lookup, so filters run in the database. ----
+// Keep them in step with interpretAction/extractActorUserId; tests/auditLogsFlow.test.js compares them with it.
+const NV = "a.new_values";
+const OV = "a.old_values";
+const RAW_ACTION = "upper(a.action)";
+const INS = `strpos(${RAW_ACTION}, 'INSERT') > 0`;
+const UPD = `strpos(${RAW_ACTION}, 'UPDATE') > 0`;
+const nvStatus = (v) => `${NV}->>'status' = '${v}'`;
+const STATUS_CHANGED = `COALESCE(${OV}->>'status', '') <> '' AND COALESCE(${NV}->>'status', '') <> '' AND ${OV}->>'status' <> ${NV}->>'status'`;
+
+// [entity_table, condition, action], first match wins; a table row with no match falls to the raw action.
+const ACTION_RULES = [
+  ["penalties", nvStatus("Waived"), "FINE_WAIVED"],
+  ["penalties", nvStatus("Paid"), "FINE_SETTLED"],
+  ["penalties", INS, "FINE_ASSESSED"],
+  ["penalties", "TRUE", "FINE_UPDATED"],
+  ["payments", `${NV}->>'payment_status' = 'Voided'`, "PAYMENT_VOIDED"],
+  ["payments", "TRUE", "PAYMENT_RECORDED"],
+  ["borrow_requests", nvStatus("Approved"), "REQUEST_APPROVED"],
+  ["borrow_requests", nvStatus("Rejected"), "REQUEST_REJECTED"],
+  ["borrow_requests", nvStatus("Cancelled"), "REQUEST_CANCELLED"],
+  ["borrow_requests", INS, "REQUEST_CREATED"],
+  ["borrow_requests", "TRUE", "REQUEST_UPDATED"],
+  ["borrowed_books", nvStatus("Returned"), "LOAN_RETURNED"],
+  ["borrowed_books", nvStatus("Lost"), "LOAN_MARKED_LOST"],
+  ["borrowed_books", INS, "HANDOVER_CLAIMED"],
+  ["borrowed_books", "TRUE", "LOAN_UPDATED"],
+  ["returned_books", "TRUE", "LOAN_RETURNED"],
+  ["student_verifications", nvStatus("Approved"), "COR_APPROVED"],
+  ["student_verifications", nvStatus("Rejected"), "COR_REJECTED"],
+  ["student_verifications", INS, "COR_SUBMITTED"],
+  ["student_verifications", "TRUE", "COR_UPDATED"],
+  ["books", INS, "BOOK_CREATED"],
+  ["books", UPD, "BOOK_UPDATED"],
+  ["books", "TRUE", "BOOK_DELETED"],
+  ["book_copies", INS, "BOOK_COPY_ADDED"],
+  ["book_copies", UPD, "BOOK_COPY_UPDATED"],
+  ["book_copies", "TRUE", "BOOK_COPY_DELETED"],
+  ["categories", INS, "CATEGORY_CREATED"],
+  ["categories", "TRUE", "CATEGORY_UPDATED"],
+  ["authors", INS, "AUTHOR_CREATED"],
+  ["authors", "TRUE", "AUTHOR_UPDATED"],
+  ["librarians", INS, "LIBRARIAN_CREATED"],
+  ["admins", INS, "ADMIN_CREATED"],
+  ["users", `${UPD} AND ${STATUS_CHANGED}`, "USER_STATUS_CHANGED"],
+  ["users", UPD, "USER_UPDATED"],
+  ["users", INS, "USER_REGISTERED"],
+  ["academic_terms", INS, "TERM_CREATED"],
+  ["academic_terms", "TRUE", "TERM_UPDATED"],
+  ["reservations", INS, "RESERVATION_PLACED"],
+  ["reservations", "TRUE", "RESERVATION_UPDATED"],
+  ["renewals", "TRUE", "LOAN_RENEWED"],
+];
+
+const ACTION_SQL = `CASE
+  WHEN jsonb_typeof(${NV}->'summary') = 'string' AND ${NV}->>'summary' <> '' THEN upper(COALESCE(NULLIF(${NV}->>'action', ''), a.action))
+  ${ACTION_RULES.map(([t, cond, code]) => `WHEN lower(COALESCE(a.entity_table, '')) = '${t}' AND ${cond} THEN '${code}'`).join("\n  ")}
+  ELSE ${RAW_ACTION} END`;
+
+// Same order as extractActorUserId: the column, else the first positive whole number in these JSON keys.
+const ACTOR_KEYS = [
+  [NV, "received_by"], [NV, "waived_by"], [NV, "reviewed_by"], [NV, "created_by"], [NV, "issued_by"], [NV, "assigned_by"],
+  [OV, "received_by"], [OV, "waived_by"], [OV, "reviewed_by"],
+];
+const ACTOR_ID_SQL = `COALESCE(a.actor_user_id, ${ACTOR_KEYS.map(([col, k]) =>
+  `CASE WHEN ${col}->>'${k}' ~ '^[0-9]{1,18}$' THEN NULLIF((${col}->>'${k}')::bigint, 0) END`).join(", ")})`;
+const ACTOR_JOIN = `LEFT JOIN users u ON u.user_id = ${ACTOR_ID_SQL}`;
+const ROLE_SQL = `COALESCE(upper(NULLIF(u.role, '')), CASE WHEN a.entity_table IN ('penalties', 'payments') THEN 'LIBRARIAN' ELSE 'ADMIN' END)`;
+
+function formatRow(raw) {
+  const effectiveActorId = extractActorUserId(raw);
+  const actorName = raw.actor_found !== null
+    ? `${raw.actor_first_name || ""} ${raw.actor_last_name || ""}`.trim() || raw.actor_email || "Staff User"
+    : "System";
+  const interpreted = interpretAction(raw);
+
+  return {
+    id: String(raw.audit_id),
+    auditId: String(raw.audit_id),
+    actorUserId: effectiveActorId ? String(effectiveActorId) : "",
+    actorName,
+    actorRole: raw.actor_role_final, // "ADMIN" | "LIBRARIAN" | "STUDENT"
+    action: interpreted.action,
+    entityType: interpreted.entityType,
+    entityId: raw.entity_id ? String(raw.entity_id) : null,
+    summary: interpreted.summary,
+    createdAt: raw.created_at ? new Date(raw.created_at).toISOString() : new Date().toISOString(),
+  };
+}
+
+const ROW_COLUMNS = `a.audit_id, a.actor_user_id, a.action, a.entity_table, a.entity_id, a.old_values, a.new_values, a.created_at,
+  u.user_id AS actor_found, u.first_name AS actor_first_name, u.last_name AS actor_last_name, u.email AS actor_email,
+  ${ROLE_SQL} AS actor_role_final`;
+const SCAN_CHUNK = 500;
+
 /**
  * Lists audit logs with date filtering (from, to), actor role, search, and pagination.
+ * Date, actor role and action filters, ordering and paging run in SQL. Only the free-text search
+ * reads the generated summary sentence, which exists only in interpretAction, so a search scans the
+ * rows the other filters leave, SCAN_CHUNK at a time (bounded memory, still O(matching rows)).
  *
  * @param {object} params
- * @param {string} [params.from] - YYYY-MM-DD
- * @param {string} [params.to] - YYYY-MM-DD
+ * @param {string} [params.from] - YYYY-MM-DD (a library-local day)
+ * @param {string} [params.to] - YYYY-MM-DD (a library-local day, whole day included)
  * @param {string} [params.actorRole] - "ADMIN" | "LIBRARIAN" | "STUDENT"
  * @param {string} [params.action] - Action code filter
- * @param {string} [params.search] - Search text
+ * @param {string} [params.search] - Search text; with no from/to it covers the last 12 months (meta.searchFrom)
  * @param {number|string} [params.page=1]
  * @param {number|string} [params.pageSize=15]
  * @param {number|string} [params.limit=15]
  * @returns {Promise<{ data: Array<object>, meta: { page: number, pageSize: number, total: number }, auditLogs: Array<object> }>}
  */
 export async function getAuditLogs(params = {}) {
-  const {
-    from,
-    to,
-    actorRole,
-    action,
-    search,
-    page = 1,
-    pageSize,
-    limit,
-  } = params;
+  const { from, to, actorRole, action, search, page = 1, pageSize, limit } = params;
 
-  const numPage = Math.max(1, parseInt(page, 10) || 1);
+  // 1e6 pages keeps the offset far inside a bigint.
+  const numPage = Math.min(1_000_000, Math.max(1, parseInt(page, 10) || 1));
   const numPageSize = Math.max(1, Math.min(100, parseInt(pageSize || limit, 10) || 15));
-
-  const where = {};
-
-  // Date filtering based on from and to
-  const startDate = parseStartDate(from);
-  const endDate = parseEndDate(to);
-
-  if (startDate && endDate) {
-    where.created_at = { [Op.between]: [startDate, endDate] };
-  } else if (startDate) {
-    where.created_at = { [Op.gte]: startDate };
-  } else if (endDate) {
-    where.created_at = { [Op.lte]: endDate };
-  }
-
-  // Fetch candidate audit logs with eager loading of actor
-  const logs = await AuditLog.findAll({
-    where,
-    include: [
-      {
-        model: User,
-        as: "actor",
-        attributes: ["user_id", "first_name", "last_name", "role", "email"],
-        required: false,
-      },
-    ],
-    order: [
-      ["created_at", "DESC"],
-      ["audit_id", "DESC"],
-    ],
-  });
-
-  // Collect any missing actor IDs from new_values/old_values for logs where actor is null
-  const missingUserIds = new Set();
-  for (const log of logs) {
-    if (!log.actor) {
-      const effectiveId = extractActorUserId(log);
-      if (effectiveId) missingUserIds.add(effectiveId);
-    }
-  }
-
-  // Batch-fetch any unassociated users
-  const userMap = new Map();
-  if (missingUserIds.size > 0) {
-    const users = await User.findAll({
-      where: { user_id: { [Op.in]: Array.from(missingUserIds) } },
-      attributes: ["user_id", "first_name", "last_name", "role", "email"],
-    });
-    for (const u of users) {
-      userMap.set(Number(u.user_id), u);
-    }
-  }
-
-  // Format all rows into the frontend AuditLog structure
-  let formatted = logs.map((log) => {
-    const raw = typeof log.get === "function" ? log.get({ plain: true }) : log;
-    let actorUser = raw.actor || null;
-    let effectiveActorId = raw.actor_user_id ? Number(raw.actor_user_id) : null;
-
-    if (!actorUser) {
-      effectiveActorId = extractActorUserId(raw);
-      if (effectiveActorId && userMap.has(effectiveActorId)) {
-        actorUser = userMap.get(effectiveActorId);
-      }
-    }
-
-    const actorName = actorUser
-      ? `${actorUser.first_name || ""} ${actorUser.last_name || ""}`.trim() || actorUser.email || "Staff User"
-      : "System";
-
-    const actorRoleUpper = actorUser?.role
-      ? actorUser.role.toUpperCase()
-      : (raw.entity_table === "penalties" || raw.entity_table === "payments" ? "LIBRARIAN" : "ADMIN");
-
-    const interpreted = interpretAction(raw);
-
-    return {
-      id: String(raw.audit_id),
-      auditId: String(raw.audit_id),
-      actorUserId: effectiveActorId ? String(effectiveActorId) : "",
-      actorName,
-      actorRole: actorRoleUpper, // "ADMIN" | "LIBRARIAN" | "STUDENT"
-      action: interpreted.action,
-      entityType: interpreted.entityType,
-      entityId: raw.entity_id ? String(raw.entity_id) : null,
-      summary: interpreted.summary,
-      createdAt: raw.created_at ? new Date(raw.created_at).toISOString() : new Date().toISOString(),
-    };
-  });
-
-  // Apply actorRole filter if supplied
-  if (actorRole && typeof actorRole === "string" && actorRole.trim()) {
-    const targetRole = actorRole.trim().toUpperCase();
-    formatted = formatted.filter((item) => item.actorRole === targetRole);
-  }
-
-  // Apply action filter if supplied
-  if (action && typeof action === "string" && action.trim()) {
-    const targetAction = action.trim().toUpperCase();
-    formatted = formatted.filter((item) =>
-      item.action.toUpperCase() === targetAction || item.action.toUpperCase().includes(targetAction)
-    );
-  }
-
-  // Apply search query across summary, actorName, action, and entityType
-  if (search && typeof search === "string" && search.trim()) {
-    const q = search.trim().toLowerCase();
-    formatted = formatted.filter((item) => {
-      return (
-        item.summary.toLowerCase().includes(q) ||
-        item.actorName.toLowerCase().includes(q) ||
-        item.action.toLowerCase().includes(q) ||
-        item.entityType.toLowerCase().includes(q)
-      );
-    });
-  }
-
-  const total = formatted.length;
   const offset = (numPage - 1) * numPageSize;
-  const paginatedData = formatted.slice(offset, offset + numPageSize);
+
+  const conditions = [];
+  const replacements = {};
+  let startDate = parseStartDate(from);
+  const endExclusive = parseEndExclusive(to);
+  const q = typeof search === "string" ? search.trim().toLowerCase() : "";
+  // A search formats every row it scans (see above): with no date given, look at the last 12 months only.
+  let searchFrom;
+  if (q && !startDate && !endExclusive) {
+    const d = new Date(`${todayInLibraryTz()}T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 12);
+    searchFrom = d.toISOString().slice(0, 10);
+    startDate = startOfLibraryDay(searchFrom);
+  }
+  if (startDate) { conditions.push("a.created_at >= :startDate"); replacements.startDate = startDate; }
+  if (endExclusive) { conditions.push("a.created_at < :endDate"); replacements.endDate = endExclusive; }
+  if (typeof actorRole === "string" && actorRole.trim()) {
+    conditions.push(`${ROLE_SQL} = :role`);
+    replacements.role = actorRole.trim().toUpperCase();
+  }
+  if (typeof action === "string" && action.trim()) {
+    // strpos, not LIKE: the text is literal and may contain % or _
+    conditions.push(`strpos(${ACTION_SQL}, :action) > 0`);
+    replacements.action = action.trim().toUpperCase();
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const fromSql = `FROM audit_logs a ${ACTOR_JOIN} ${where}`;
+  const order = "ORDER BY a.created_at DESC, a.audit_id DESC";
+  const select = (limitN, offsetN) =>
+    sequelize.query(`SELECT ${ROW_COLUMNS} ${fromSql} ${order} LIMIT :limitN OFFSET :offsetN`, {
+      type: QueryTypes.SELECT,
+      replacements: { ...replacements, limitN, offsetN },
+    });
+
+  let rows;
+  let total;
+  if (!q) {
+    [rows, [{ total }]] = await Promise.all([
+      select(numPageSize, offset),
+      sequelize.query(`SELECT count(*)::int AS total ${fromSql}`, { type: QueryTypes.SELECT, replacements }),
+    ]);
+    rows = rows.map(formatRow);
+  } else {
+    rows = [];
+    total = 0;
+    for (let at = 0; ; at += SCAN_CHUNK) {
+      const chunk = await select(SCAN_CHUNK, at);
+      for (const item of chunk.map(formatRow)) {
+        if ([item.summary, item.actorName, item.action, item.entityType].some((v) => v.toLowerCase().includes(q))) {
+          if (total >= offset && rows.length < numPageSize) rows.push(item);
+          total += 1;
+        }
+      }
+      if (chunk.length < SCAN_CHUNK) break;
+    }
+  }
 
   return {
-    data: paginatedData,
-    auditLogs: paginatedData,
-    meta: {
-      page: numPage,
-      pageSize: numPageSize,
-      total,
-    },
+    data: rows,
+    auditLogs: rows,
+    meta: { page: numPage, pageSize: numPageSize, total, ...(searchFrom && { searchFrom }) },
   };
 }
 

@@ -347,7 +347,6 @@ export default function ReportsPage() {
   return (
     <div className="page admin-reports">
       <PageHero
-        eyebrow="Admin"
         title="Reports"
         description={titleDescription}
         compact

@@ -27,6 +27,7 @@ import {
   createBorrowRequest,
   expireStalePickups,
   pickupBook,
+  reviewBorrowRequest,
 } from "../services/borrowRequestService.js";
 import { getBookDetails, listBooks } from "../services/bookService.js";
 import { createRenewal } from "../services/renewalService.js";
@@ -294,6 +295,23 @@ describe("Borrow Flow Test Suite", () => {
       assert.ok(notice);
     });
 
+    it("re-approving with the same copy keeps the hold (the copy id is a BIGINT string from the DB)", async () => {
+      const student = await makeStudent();
+      const request = await createBorrowRequest(student.user_id, (await makeBook()).book_id);
+      const loanBefore = await BorrowedBook.findByPk(request.borrowId);
+      const deadlineBefore = (await BorrowRequest.findByPk(request.requestId)).pickup_deadline.getTime();
+      await reviewBorrowRequest({
+        requestId: request.requestId,
+        reviewerId: staff.user_id,
+        decision: "approve",
+        copyId: Number(request.assignedCopyId),
+      });
+      const loanAfter = await BorrowedBook.findByPk(request.borrowId);
+      assert.equal(loanAfter.status, "Reserved");
+      assert.equal(String(loanAfter.copy_id), String(loanBefore.copy_id));
+      assert.equal((await BorrowRequest.findByPk(request.requestId)).pickup_deadline.getTime(), deadlineBefore);
+    });
+
     it("rejects a second open request for the same title as a duplicate", async () => {
       const student = await makeStudent();
       const book = await makeBook({ copies: 2 });
@@ -378,6 +396,20 @@ describe("Borrow Flow Test Suite", () => {
       assert.equal((await BorrowRequest.findByPk(request.requestId)).status, "Expired");
       assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Cancelled");
       assert.equal((await BookCopy.findByPk(request.assignedCopyId)).status, "Available");
+    });
+
+    it("handover refuses a different copy's code and accepts the assigned one in any case", async () => {
+      const student = await makeStudent();
+      const book = await makeBook({ copies: 2 });
+      const request = await createBorrowRequest(student.user_id, book.book_id);
+      const assigned = await BookCopy.findByPk(request.assignedCopyId);
+      const other = await BookCopy.findOne({ where: { book_id: book.book_id, copy_id: { [Op.ne]: assigned.copy_id } } });
+
+      await rejectsWith(pickupBook({ requestId: request.requestId, issuerId: staff.user_id, copyBarcode: other.accession_no }), 422, "BARCODE_MISMATCH");
+      assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Reserved");
+
+      await pickupBook({ requestId: request.requestId, issuerId: staff.user_id, copyBarcode: ` ${assigned.accession_no.toLowerCase()} ` });
+      assert.equal((await BorrowedBook.findByPk(request.borrowId)).status, "Borrowed");
     });
   });
 

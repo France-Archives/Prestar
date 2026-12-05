@@ -44,23 +44,20 @@ export default function AuthLayout({ title, subtitle, children, footer, classNam
             <div className="auth-aside__inner">
               {variant === "login" && (
                 <>
-                  <span className="auth-aside__eyebrow">New here?</span>
-                  <h2>Hello, Reader!</h2>
+                  <h2>New here?</h2>
                   <p>Create a student account and start your library journey with us.</p>
                   <Link to={ROUTES.signup} className="auth-aside__cta">Create account</Link>
                 </>
               )}
               {variant === "signup" && (
                 <>
-                  <span className="auth-aside__eyebrow">Already a member?</span>
-                  <h2>Welcome back!</h2>
+                  <h2>Already a member?</h2>
                   <p>Log in to see your requests, reservations and recommendations.</p>
                   <Link to={ROUTES.login} className="auth-aside__cta">Log in</Link>
                 </>
               )}
               {variant === "plain" && (
                 <>
-                  <span className="auth-aside__eyebrow">University library</span>
                   <h2>Find it. Request it. Pick it up.</h2>
                   <p>Browse the catalog, request books, reserve what is out, and collect them at the library.</p>
                 </>

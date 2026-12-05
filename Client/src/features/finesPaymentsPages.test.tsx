@@ -146,6 +146,23 @@ describe("separated fines and payments pages", () => {
     expect(Array.from(action.options).some((option) => option.value === "PAYMENT_RECORDED")).toBe(true);
   });
 
+  it("says a dateless search covers the last 12 months, and drops the note once a date is picked", async () => {
+    const meta = { page: 1, pageSize: 15, total: 0, searchFrom: "2025-12-04" };
+    mocks.listAuditLogs.mockResolvedValue({ data: [], meta });
+    render(<MemoryRouter><AuditLogsPage /></MemoryRouter>);
+    const note = /Searching the last 12 months/;
+
+    await screen.findByLabelText("Action");
+    expect(screen.queryByText(note)).toBeNull();
+
+    fireEvent.change(screen.getByPlaceholderText(/Search summary/), { target: { value: "waived" } });
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.getByText(/since 2025-12-04/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2024-01-01" } });
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+  });
+
   it("renders the terms list with live write actions", async () => {
     mocks.listAcademicTerms.mockResolvedValue([{
       id: "2", name: "Second Semester", startDate: "2026-01-01", endDate: "2026-05-31",

@@ -16,7 +16,7 @@ import { statusLabel } from "@/utils/constants";
 import RequestStatusCard from "../components/RequestStatusCard";
 
 type Tab = "open" | "closed";
-const OPEN = ["APPROVED"];
+const OPEN = ["PENDING", "APPROVED"];
 
 export function MyRequestsPanel() {
   const toast = useToast();
@@ -73,7 +73,7 @@ export function MyRequestsPanel() {
 export default function MyRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." compact />
+      <PageHero title="My requests" description="An approved request holds a copy for pickup. It becomes a loan only after staff hand it over." compact />
       <MyRequestsPanel />
     </div>
   );

@@ -41,10 +41,12 @@ export default function AuditLogsPage() {
   const meta = list.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
   const reset = () => setPage(1);
+  // Judged from the inputs, not only meta, so the note goes as soon as a date is picked.
+  const searchWindow = deferredSearch.trim() && !from && !to ? meta?.searchFrom : undefined;
 
   return (
     <div className="page">
-      <PageHero eyebrow="Administration" title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." compact />
+      <PageHero title="Audit logs" description="Who did what and when: handovers, returns, fines, COR reviews, account and setting changes." compact />
       <Alert kind="info">Entries are read from the backend audit log. They cannot be edited or deleted here.</Alert>
       <div className="toolbar" style={{ alignItems: "flex-end" }}>
         <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder="Search summary, actor or action…" />
@@ -59,6 +61,7 @@ export default function AuditLogsPage() {
         <InputField label="From" type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} />
         <InputField label="To" type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} />
       </div>
+      {searchWindow && <Alert kind="info">Searching the last 12 months (since {searchWindow}). Pick dates to search older entries.</Alert>}
       {list.loading && !list.data ? (
         <LoadingState rows={5} />
       ) : list.error ? (

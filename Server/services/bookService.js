@@ -255,6 +255,15 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
   });
 }
 
+// books.category_id is NOT NULL, so a missing or malformed category is the user's mistake (422), not a 500.
+function requireCategoryId(value) {
+  const text = String(value ?? "").trim();
+  if (!/^[1-9]\d{0,14}$/.test(text)) {
+    throw new BorrowFlowError(422, "VALIDATION_ERROR", "Choose a category.");
+  }
+  return Number(text);
+}
+
 /**
  * Creates a new book title in the catalog.
  */
@@ -298,12 +307,9 @@ export async function createBook(payload, actorUserId) {
   }
 
   // Determine category_id
-  const targetCategoryId = categoryId || category_id || null;
-  if (targetCategoryId) {
-    const category = await Category.findByPk(targetCategoryId);
-    if (!category) {
-      throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen category does not exist.");
-    }
+  const targetCategoryId = requireCategoryId(categoryId || category_id);
+  if (!(await Category.findByPk(targetCategoryId))) {
+    throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen category does not exist.");
   }
 
   // Check unique ISBN
@@ -422,11 +428,11 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
   // Category
   const newCatId = categoryId !== undefined ? categoryId : category_id;
   if (newCatId !== undefined) {
-    if (newCatId) {
-      const cat = await Category.findByPk(newCatId);
-      if (!cat) throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen category does not exist.");
+    const catId = requireCategoryId(newCatId);
+    if (!(await Category.findByPk(catId))) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen category does not exist.");
     }
-    updates.category_id = newCatId || null;
+    updates.category_id = catId;
   }
 
   // Author

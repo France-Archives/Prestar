@@ -1,7 +1,6 @@
-import type { BorrowBatchItemRequest, BorrowBatchItemResult, BorrowingRequest, BorrowingRequestStatus, CreateBorrowingRequest, CreateBorrowingResponse, Loan, LoanStatus, UUID } from "@/types";
+import type { BorrowingRequest, BorrowingRequestStatus, CreateBorrowingRequest, CreateBorrowingResponse, Loan, LoanStatus, UUID } from "@/types";
 import { apiClient } from "@/services/apiClient";
-import { ApiError, describeError, fail } from "@/utils/errors";
-import { createReservation } from "./reservationsService";
+import { ApiError, fail } from "@/utils/errors";
 
 type BackendRow = Record<string, unknown>;
 
@@ -162,50 +161,4 @@ export async function getMyHistory(): Promise<Loan[]> {
     return Array.isArray(response.loans) ? response.loans : [];
   });
   return rows.map(mapBackendLoan);
-}
-
-/** Process each title independently through the existing single-copy request and reservation services. */
-export async function submitBorrowBatchItem(item: BorrowBatchItemRequest): Promise<BorrowBatchItemResult> {
-  const { getBook } = await import("./booksService");
-  const bookTitle = (await getBook(item.bookId)).title;
-  if (!Number.isInteger(item.requestedQuantity) || item.requestedQuantity < 1 || !Number.isInteger(item.borrowQuantity) || item.borrowQuantity < 0 || item.borrowQuantity > item.requestedQuantity) {
-    fail("VALIDATION_ERROR", "Choose a valid quantity before submitting.", 422);
-  }
-  const requests: BorrowingRequest[] = [];
-  const messages: string[] = [];
-  let reservationCreated = false;
-  for (let index = 0; index < item.borrowQuantity; index += 1) {
-    try {
-      requests.push(await createBorrowingRequest({
-        bookId: item.bookId,
-        requestedDurationDays: item.requestedDurationDays,
-      }));
-    } catch (error) {
-      messages.push(describeError(error));
-      break;
-    }
-  }
-  const remainder = item.requestedQuantity - requests.length;
-  if (remainder > 0 && item.reserveRemainder) {
-    try {
-      await createReservation({ bookId: item.bookId, requestedDurationDays: item.requestedDurationDays });
-      reservationCreated = true;
-    } catch (error) {
-      messages.push(describeError(error));
-    }
-  }
-  const unfulfilledQuantity = Math.max(0, item.requestedQuantity - requests.length - (reservationCreated ? 1 : 0));
-  if (remainder > 0 && !item.reserveRemainder) messages.push(`${remainder} requested ${remainder === 1 ? "copy was" : "copies were"} not requested or reserved.`);
-  if (reservationCreated && remainder > 1) messages.push("The Server reservation workflow queues one copy per title; additional copies in the remainder are not represented.");
-  if (item.borrowQuantity === 0 && !reservationCreated) messages.push("No borrowing request or reservation was submitted.");
-  return {
-    bookId: item.bookId,
-    bookTitle,
-    requestedQuantity: item.requestedQuantity,
-    requestedDurationDays: item.requestedDurationDays,
-    requests,
-    reservationCreated,
-    unfulfilledQuantity,
-    messages,
-  };
 }

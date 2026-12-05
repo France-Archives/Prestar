@@ -37,7 +37,6 @@ export default function StaffBooksHubPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Catalog"
         title="Books"
         description="Manage the book catalog, categories, authors, shelf locations, and maintenance copies."
         compact

@@ -78,19 +78,6 @@
   background: var(--color-mist);
 }
 
-.page-hero__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--color-amber-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  line-height: 1;
-}
-
 .page-hero__title {
   margin: 0;
   max-width: 100%;
@@ -114,6 +101,7 @@
   font-weight: 500;
   line-height: 1.45;
   white-space: normal;
+  text-wrap: pretty;
 }
 
 .page-hero__description strong {
@@ -212,7 +200,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page-hero__eyebrow,
   .page-hero__title,
   .page-hero__description,
   .page-hero__actions {

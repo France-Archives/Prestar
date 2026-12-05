@@ -18,7 +18,6 @@ export default function BookCopiesPage() {
     <div className="page">
       <Breadcrumbs items={[{ label: "Books", to: ROUTES.staff.books }, { label: book.data.title }]} />
       <PageHero
-        eyebrow="Catalog"
         title={`Copies of ${book.data.title}`}
         description="Add copies, change their status and condition, and update shelf locations."
         leading={<BackButton fallback={ROUTES.staff.books} />}

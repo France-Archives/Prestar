@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DeskCodeButton from "./DeskCodeButton";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
@@ -40,7 +41,7 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
         {loans.map((l) => {
           const left = daysUntil(l.dueAt);
           return (
-            <li key={l.id} className="card card-pad" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center", borderLeft: left < 0 ? "4px solid var(--color-brick)" : undefined }}>
+            <li key={l.id} className="card card-pad" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
               <div>
                 <strong style={{ color: "var(--color-forest)" }}>{l.bookTitle}</strong>
                 <p className="subtle">
@@ -52,9 +53,12 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
                 <StatusBadge status={l.status} />
               </div>
               {!compact && (
-                <Button variant="ghost" size="sm" onClick={() => { setTarget(l); setDuration(7); }}>
-                  Renew
-                </Button>
+                <div className="row-actions">
+                  <DeskCodeButton purpose={`return ${l.bookTitle}`} className="btn btn-ghost btn-sm" />
+                  <Button variant="ghost" size="sm" onClick={() => { setTarget(l); setDuration(7); }}>
+                    Renew
+                  </Button>
+                </div>
               )}
             </li>
           );

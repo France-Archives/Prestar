@@ -74,12 +74,10 @@
 
 .profile-eyebrow {
   display: block;
-  color: var(--color-amber-ink);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
   line-height: 1.35;
-  text-transform: uppercase;
 }
 
 .profile-close {
@@ -401,7 +399,7 @@
   padding: 5px 9px;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.045em;
   line-height: 1.2;
@@ -428,7 +426,7 @@
 .profile-drawer .profile-verification {
   width: max-content;
   max-width: 100%;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -577,11 +575,9 @@
 
 .profile-account-grid dt {
   margin-bottom: 5px;
-  color: var(--color-amber-ink);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .profile-account-grid dd {
@@ -632,8 +628,8 @@
   gap: 11px;
   margin: 22px 24px 0;
   padding: 14px 16px;
-  border-left: 4px solid var(--color-amber);
-  border-radius: 8px 14px 14px 8px;
+  border: 1px solid var(--tone-warning-border);
+  border-radius: var(--radius-md);
   background: #f3e7d0;
   color: #604719;
 }

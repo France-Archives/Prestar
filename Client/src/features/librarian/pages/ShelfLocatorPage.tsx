@@ -122,7 +122,7 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
   return (
     <div className={hideHero ? "panel-content" : "page"}>
       {!hideHero && (
-        <PageHero eyebrow="Catalog" title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." compact />
+        <PageHero title="Shelf Locator" description="Find physical copies, check their status, and update shelf locations." compact />
       )}
       {overview.error && <ErrorState message={overview.error} onRetry={() => void overview.reload()} />}
       {overview.data && <StatStrip label="Shelf overview" items={[

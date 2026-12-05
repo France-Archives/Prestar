@@ -23,7 +23,7 @@ export default function BookDetailsPage() {
   return (
     <div className="page book-details-page">
       <Breadcrumbs items={[{ label: "Book catalog", to: ROUTES.student.books }, { label: book.title }]} />
-      <PageHero eyebrow={book.category?.name ?? "Book"} title={book.title} description={`by ${authors}`} leading={<BackButton fallback={ROUTES.student.books} />} compact />
+      <PageHero title={book.title} description={`by ${authors}`} leading={<BackButton fallback={ROUTES.student.books} />} compact />
       <BookDetailsContent book={book} reload={() => void reload()} large />
     </div>
   );

@@ -1,4 +1,4 @@
-/* Login / Signup: one cream rounded card with a soft raised shadow.
+/* Login / Signup: one flat card with a hairline border.
    Markup: .auth-split > .auth-top + .auth-body > .auth-shell[data-variant] > .auth-card + .auth-aside
    Login shows [form | panel]. Signup shows [panel | form]. Small screens show the form only. */
 
@@ -48,11 +48,10 @@
   width: 100%;
   max-width: 28.5rem;
   overflow: hidden;
-  background: var(--color-canvas);
-  border-radius: 1.5rem;
-  box-shadow:
-    20px 26px 50px -18px rgba(7, 53, 44, 0.22),
-    -16px -16px 40px rgba(255, 255, 255, 0.8);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
 @media (min-width: 640px) {
   .auth-shell[data-variant="signup"] {
@@ -64,7 +63,6 @@
   min-width: 0;
   padding: 1.5rem 1.5rem 1.75rem;
   background: transparent;
-  animation: auth-card-in 480ms var(--ease-out-expo) both;
 }
 .auth-card__head {
   margin-bottom: 1rem;
@@ -103,33 +101,21 @@
   font-weight: 600;
   color: var(--color-forest-deep);
 }
-/* soft inset fields, same cream as the card */
 .auth-card .input,
 .auth-card .select {
   min-height: 2.5rem;
   font-size: 0.9375rem;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  background: var(--color-canvas);
-  box-shadow:
-    inset 3px 3px 7px rgba(7, 53, 44, 0.09),
-    inset -3px -3px 7px rgba(255, 255, 255, 0.9);
 }
 .auth-card .input:focus,
 .auth-card .select:focus {
-  background: var(--color-paper);
   border-color: var(--color-green);
   box-shadow: var(--ring);
 }
 .auth-card .btn-primary {
   height: 2.75rem;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.9375rem;
+  font-weight: 600;
   background: var(--color-forest-deep);
-  box-shadow: 0 12px 22px -12px rgba(7, 53, 44, 0.65);
 }
 .auth-card .btn-primary:hover:not(:disabled) {
   background: var(--color-forest);
@@ -167,15 +153,9 @@
   height: 3rem;
   min-height: 3rem;
   padding-inline: 0.875rem;
-  border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: #fff;
-  box-shadow: none;
   color: var(--color-ink);
   font-size: 1rem;
-}
-.auth-shell--reset .auth-card .input::placeholder {
-  color: var(--color-muted);
 }
 .auth-shell--reset .auth-card .input:focus {
   border-color: var(--color-green);
@@ -289,49 +269,18 @@
     text-align: center;
     color: var(--color-forest);
     background: var(--color-canvas);
-    animation: auth-aside-in 520ms var(--ease-out-expo) both;
+    border-left: 1px solid var(--color-line);
   }
-  /* two soft raised circles, the only decoration */
-  .auth-aside::before,
-  .auth-aside::after {
-    content: "";
-    position: absolute;
-    border-radius: 50%;
-    background: var(--color-canvas);
-    box-shadow:
-      14px 18px 36px -14px rgba(7, 53, 44, 0.2),
-      -10px -10px 26px rgba(255, 255, 255, 0.85);
-    pointer-events: none;
-  }
-  .auth-aside::before {
-    width: 14rem;
-    height: 14rem;
-    top: -7rem;
-    right: -3rem;
-    animation: auth-float 9s ease-in-out infinite;
-  }
-  .auth-aside::after {
-    width: 17rem;
-    height: 17rem;
-    bottom: -9.5rem;
-    left: -2.5rem;
-    animation: auth-float 11s ease-in-out infinite reverse;
+  .auth-shell[data-variant="signup"] .auth-aside {
+    border-left: 0;
+    border-right: 1px solid var(--color-line);
   }
   .auth-aside__inner {
-    position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.625rem;
     max-width: 17rem;
-  }
-  .auth-aside__eyebrow {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--color-amber-ink);
   }
   .auth-aside h2 {
     font-family: var(--font-serif);
@@ -344,85 +293,23 @@
     line-height: 1.5;
     color: var(--color-muted);
   }
-  /* same dark green button as the form, on both pages */
+  /* the other action, one step quieter than the form's button */
   .auth-aside__cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     height: 2.75rem;
     margin-top: 0.5rem;
-    padding: 0 1.75rem;
-    border-radius: 999px;
-    background: var(--color-forest-deep);
-    color: var(--color-cream);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    box-shadow: 0 12px 22px -12px rgba(7, 53, 44, 0.65);
-    transition: transform var(--dur) var(--ease-spring), background var(--dur-fast);
+    padding: 0 1.5rem;
+    border: 1px solid var(--color-forest-deep);
+    border-radius: var(--radius-control);
+    color: var(--color-forest-deep);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    transition: background var(--dur-fast);
   }
   .auth-aside__cta:hover {
-    background: var(--color-forest);
-    color: #fff;
+    background: var(--color-mist);
     text-decoration: none;
-    transform: translateY(-2px);
-  }
-
-  /* login: the form arrives from the right, the panel from the left. Signup is the mirror. */
-  .auth-shell[data-variant="login"] .auth-card {
-    animation: auth-card-from-right 640ms var(--ease-out-expo) both;
-  }
-  .auth-shell[data-variant="login"] .auth-aside {
-    animation: auth-aside-from-left 640ms var(--ease-out-expo) both;
-  }
-  .auth-shell[data-variant="signup"] .auth-card {
-    animation: auth-card-from-left 640ms var(--ease-out-expo) both;
-  }
-  .auth-shell[data-variant="signup"] .auth-aside {
-    animation: auth-aside-from-right 640ms var(--ease-out-expo) both;
-  }
-}
-
-/* ---------- motion ---------- */
-@keyframes auth-card-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes auth-aside-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes auth-card-from-right {
-  0%   { opacity: 0; transform: translateX(100%); }
-  45%  { opacity: 0; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes auth-card-from-left {
-  0%   { opacity: 0; transform: translateX(-100%); }
-  45%  { opacity: 0; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes auth-aside-from-left {
-  from { transform: translateX(-100%); }
-  to   { transform: none; }
-}
-@keyframes auth-aside-from-right {
-  from { transform: translateX(100%); }
-  to   { transform: none; }
-}
-@keyframes auth-float {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(10px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-card,
-  .auth-aside,
-  .auth-aside::before,
-  .auth-aside::after,
-  .auth-shell .auth-card,
-  .auth-shell .auth-aside {
-    animation: none !important;
   }
 }

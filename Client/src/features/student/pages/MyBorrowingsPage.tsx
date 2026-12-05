@@ -40,7 +40,7 @@ export function MyBorrowingsPanel() {
 export default function MyBorrowingsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="My loans" description="Returns are confirmed by library staff at the desk. Bring the book to the library." compact actions={<Link to={`${ROUTES.student.borrowings}?tab=history`} className="link-btn">Borrowing history</Link>} />
+      <PageHero title="My loans" description="Returns are confirmed by library staff at the desk. Bring the book to the library." compact actions={<Link to={`${ROUTES.student.borrowings}?tab=history`} className="link-btn">Borrowing history</Link>} />
       <MyBorrowingsPanel />
     </div>
   );
