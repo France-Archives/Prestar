@@ -46,6 +46,10 @@ const allowedOrigins = new Set(
 );
 
 app.use(helmet());
+// A student's live library code is a credential for 5-10 minutes: keep it out of the access log.
+// Express routes are case-insensitive, hence the i flag.
+export const redactUrl = (url) => String(url).replace(/^(\/api\/staff\/desk-code\/)[^/?#]+/i, "$1[redacted]");
+morgan.token("url", (req) => redactUrl(req.originalUrl || req.url));
 app.use(morgan("common"));
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));

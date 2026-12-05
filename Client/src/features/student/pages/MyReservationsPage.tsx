@@ -84,7 +84,7 @@ export function MyReservationsPanel() {
 export default function MyReservationsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="Reservations" description="Reservations are first-in, first-out and exist only when no copy is available. An offered copy is held for 3 days." compact />
+      <PageHero title="Reservations" description="Reservations are first-in, first-out and exist only when no copy is available. An offered copy is held for 3 days." compact />
       <MyReservationsPanel />
     </div>
   );

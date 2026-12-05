@@ -850,3 +850,15 @@ export async function deleteAuthor(id: UUID): Promise<void> {
     throw toApiError(error);
   }
 }
+
+/** A real cover for the public landing page. No sign-in needed. */
+export interface PublicCover {
+  id: string;
+  title: string;
+  author: string | null;
+  coverUrl: string;
+}
+
+export function listPublicCovers(): Promise<PublicCover[]> {
+  return apiGet<PublicCover[]>("/books/covers");
+}

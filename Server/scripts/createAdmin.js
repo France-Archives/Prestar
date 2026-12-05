@@ -15,7 +15,11 @@ const BCRYPT_SALT_ROUNDS = 10;
 async function createAdmin() {
   const args = stripRoleFlag(process.argv.slice(2));
   const email = (args[0] || "admin@prestar.edu").trim().toLowerCase();
-  const password = args[1] || "admin123";
+  const password = args[1];
+  if (!password || password.length < 8) {
+    console.error("Give a password of at least 8 characters: node scripts/createAdmin.js <email> <password> ...");
+    process.exit(1);
+  }
   const firstName = (args[2] || "System").trim();
   const lastName = (args[3] || "Administrator").trim();
   const requestedEmployeeNumber = args[4]?.trim();
@@ -48,6 +52,10 @@ async function createAdmin() {
         }
       }
 
+      if (user && user.role === "Student") {
+        // A student account must never be silently turned into staff.
+        throw new Error(`"${email}" belongs to a student account. Use a different email for the staff account.`);
+      }
       if (user) {
         console.log(`User with email "${email}" already exists. Updating credentials to Admin...`);
         await user.update(

@@ -600,7 +600,7 @@ export async function reviewBorrowRequest({
       lock: transaction.LOCK.UPDATE,
     });
 
-    if (request.status === "Approved" && existingLoan && (!copyId || existingLoan.copy_id === copyId)) {
+    if (request.status === "Approved" && existingLoan && (!copyId || String(existingLoan.copy_id) === String(copyId))) {
       await BorrowRequest.update(
         {
           reviewed_by: reviewerId,
@@ -891,9 +891,10 @@ async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
 
     // Optional barcode verification (e.g. from scanner)
     if (copyBarcode && typeof copyBarcode === "string" && copyBarcode.trim()) {
-      const scanned = copyBarcode.trim();
-      const matchesBarcode = copy.barcode && copy.barcode.trim() === scanned;
-      const matchesAccession = copy.accession_no && copy.accession_no.trim() === scanned;
+      // Case-insensitive like the desk UI: librarians type codes in either case.
+      const scanned = copyBarcode.trim().toUpperCase();
+      const matchesBarcode = copy.barcode && copy.barcode.trim().toUpperCase() === scanned;
+      const matchesAccession = copy.accession_no && copy.accession_no.trim().toUpperCase() === scanned;
       if (!matchesBarcode && !matchesAccession) {
         throw new BorrowFlowError(
           422,
@@ -1318,19 +1319,56 @@ export async function listMyBorrowRequests(userId, { page = 1, limit = 10 }) {
   };
 }
 
+// iLike pattern for a user-typed term: %, _ and \ must match literally.
+function likePattern(term) {
+  return `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+// Student name search over the joined `user` row; `alias` is Sequelize's alias for that join.
+function fullNameLike(alias, pattern) {
+  return sequelize.where(
+    sequelize.fn(
+      "concat_ws",
+      " ",
+      sequelize.literal(`"${alias}"."first_name"`),
+      sequelize.literal(`"${alias}"."last_name"`),
+    ),
+    { [Op.iLike]: pattern },
+  );
+}
+
 /**
- * Endpoint 3: Queue of requests for staff review, oldest first.
+ * Endpoint 3: Staff view of borrow requests, newest first (id breaks ties so paging never repeats
+ * or skips a row). `statuses` defaults to Pending; `search` matches student name or number, book
+ * title and the reserved copy's accession number; `id` narrows to one request.
  */
 export async function listBorrowRequestsQueue({
-  status = "Pending",
+  statuses,
+  search,
+  id,
   page = 1,
   limit = 10,
 }) {
   await expireStalePickups();
   const offset = (page - 1) * limit;
 
-  const where = {};
-  if (status) where.status = status;
+  const where = { status: { [Op.in]: statuses?.length ? statuses : ["Pending"] } };
+  if (id) where.request_id = id;
+  if (search) {
+    const pattern = likePattern(search);
+    where[Op.and] = [
+      {
+        [Op.or]: [
+          { "$student.student_number$": { [Op.iLike]: pattern } },
+          { "$book.title$": { [Op.iLike]: pattern } },
+          { "$borrowedBook.copy.accession_no$": { [Op.iLike]: pattern } },
+          { "$student.user.first_name$": { [Op.iLike]: pattern } },
+          { "$student.user.last_name$": { [Op.iLike]: pattern } },
+          fullNameLike("student->user", pattern),
+        ],
+      },
+    ];
+  }
 
   const { count, rows } = await BorrowRequest.findAndCountAll({
     where,
@@ -1338,11 +1376,13 @@ export async function listBorrowRequestsQueue({
       {
         model: Book,
         as: "book",
+        required: true,
         attributes: ["book_id", "title", "isbn"],
       },
       {
         model: Student,
         as: "student",
+        required: true,
         attributes: [
           "user_id",
           "student_number",
@@ -1354,14 +1394,30 @@ export async function listBorrowRequestsQueue({
           {
             model: User,
             as: "user",
+            required: true,
             attributes: ["user_id", "first_name", "last_name", "email"],
+          },
+        ],
+      },
+      {
+        // A cancelled loan no longer holds its copy.
+        model: BorrowedBook,
+        as: "borrowedBook",
+        required: false,
+        where: { status: { [Op.ne]: "Cancelled" } },
+        attributes: ["borrow_id", "copy_id"],
+        include: [
+          {
+            model: BookCopy,
+            as: "copy",
+            attributes: ["copy_id", "accession_no"],
           },
         ],
       },
     ],
     order: [
-      ["request_date", "ASC"],
-      ["request_id", "ASC"],
+      ["request_date", "DESC"],
+      ["request_id", "DESC"],
     ],
     limit,
     offset,
@@ -1382,6 +1438,13 @@ export async function listBorrowRequestsQueue({
         pickupDeadline: row.pickup_deadline,
         decisionReason: row.remarks,
         remarks: row.remarks,
+        borrowId: row.borrowedBook?.borrow_id ?? null,
+        copy: row.borrowedBook?.copy
+          ? {
+              id: row.borrowedBook.copy.copy_id,
+              accessionNo: row.borrowedBook.copy.accession_no,
+            }
+          : null,
         book: row.book
           ? {
               id: row.book.book_id,
@@ -1545,7 +1608,7 @@ export async function listMyBorrowedBooks(userId, { status }) {
  * Endpoint 7: Staff lists loans (Reserved, Borrowed). Searchable.
  */
 export async function listBorrowedBooksStaff({
-  status,
+  statuses,
   search,
   page = 1,
   limit = 10,
@@ -1553,41 +1616,26 @@ export async function listBorrowedBooksStaff({
   await expireStalePickups();
   const offset = (page - 1) * limit;
 
-  const loanWhere = {};
-  if (status) {
-    if (status.includes(",")) {
-      loanWhere.status = { [Op.in]: status.split(",").map((s) => s.trim()) };
-    } else {
-      loanWhere.status = status;
-    }
-  }
-
-  const searchFilter = search ? search.trim() : "";
-  const whereConditions = [];
-
-  if (searchFilter) {
-    whereConditions.push({
-      [Op.or]: [
-        {
-          "$request.student.student_number$": { [Op.iLike]: `%${searchFilter}%` },
-        },
-        {
-          "$request.student.user.first_name$": { [Op.iLike]: `%${searchFilter}%` },
-        },
-        {
-          "$request.student.user.last_name$": { [Op.iLike]: `%${searchFilter}%` },
-        },
-        { "$copy.accession_no$": { [Op.iLike]: `%${searchFilter}%` } },
-        { "$book.title$": { [Op.iLike]: `%${searchFilter}%` } },
-      ],
-    });
+  const where = {};
+  if (statuses?.length) where.status = { [Op.in]: statuses };
+  if (search) {
+    const pattern = likePattern(search);
+    where[Op.and] = [
+      {
+        [Op.or]: [
+          { "$request.student.student_number$": { [Op.iLike]: pattern } },
+          { "$request.student.user.first_name$": { [Op.iLike]: pattern } },
+          { "$request.student.user.last_name$": { [Op.iLike]: pattern } },
+          fullNameLike("request->student->user", pattern),
+          { "$copy.accession_no$": { [Op.iLike]: pattern } },
+          { "$book.title$": { [Op.iLike]: pattern } },
+        ],
+      },
+    ];
   }
 
   const { count, rows } = await BorrowedBook.findAndCountAll({
-    where: {
-      ...loanWhere,
-      ...(whereConditions.length > 0 ? { [Op.and]: whereConditions } : {}),
-    },
+    where,
     include: [
       {
         model: BorrowRequest,

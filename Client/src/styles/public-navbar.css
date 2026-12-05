@@ -1,3 +1,25 @@
+/* Public pages (landing, contact, legal, login, signup): the livelier "Fresh forest" palette. The app keeps its own. */
+.public-site,
+.auth-split {
+  /* "Fresh forest": the brand green and gold, richer and warmer than the app's. */
+  --color-forest: #0f5641;
+  --color-forest-deep: #0a3f30;
+  --color-green: #1f7a57;
+  --color-amber: #e3a23b;
+  --color-amber-hi: #ecb352;
+  --color-amber-press: #d6942c;
+  --color-amber-ink: #9a6514;
+  --color-canvas: #fbf7ec;
+  --color-cream: #fbf7ec;
+  --color-paper: #fffdf7;
+  --color-line: #e8e0cb;
+  --color-muted: #566a5f;
+  --color-ink: #17271f;
+  --color-heading: #0a3f30;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
 /* Public Navbar — always solid cream, above everything */
 .pub-navbar {
   position: fixed;
@@ -101,6 +123,27 @@
   height: 2.25rem;
   padding: 0 14px;
   font-size: 0.875rem;
+}
+
+/* Log in (navbar and mobile menu): green, lighter on hover, darker when pressed. */
+.public-site .btn-primary {
+  background: var(--color-forest);
+  color: #fff;
+  box-shadow: none;
+  transition: background-color 200ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.public-site .btn-primary:hover:not(:disabled) {
+  background: var(--color-forest);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .public-site .btn-primary:hover:not(:disabled) {
+    background: var(--color-green);
+  }
+}
+.public-site .btn-primary:active:not(:disabled) {
+  background: var(--color-forest-deep);
+  transform: scale(0.97);
 }
 
 .pub-navbar__cta {

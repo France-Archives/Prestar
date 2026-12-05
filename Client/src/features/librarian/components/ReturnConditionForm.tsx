@@ -9,6 +9,7 @@ import { statusLabel } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
 import { formatDate } from "@/utils/formatDate";
 import * as librarianService from "@/services/librarianService";
+import CopyCodeField, { copyCodeMatches } from "./CopyCodeField";
 
 interface ReturnConditionFormProps {
   loan: StaffLoan;
@@ -26,10 +27,13 @@ export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnCon
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copyCode, setCopyCode] = useState("");
+  // The librarian types or scans the code on the book in hand, so a wrong copy can't be returned on this loan.
+  const copyMatches = copyCodeMatches(copyCode, loan.copyBarcode);
   const damageTypes = FINE_TYPES.filter((type): type is DamageType => type !== "LOST_BOOK");
   // shortcut: no damage photo is kept (the server has no evidence storage); add one if the library needs proof.
   const damaged = condition === "DAMAGED" || condition === "UNUSABLE";
-  const canSubmit = !busy && (!damaged || damageType !== "");
+  const canSubmit = !busy && copyMatches && (!damaged || damageType !== "");
 
   const submit = async () => {
     if (!canSubmit) throw new Error("This return cannot be submitted.");
@@ -73,6 +77,12 @@ export default function ReturnConditionForm({ loan, onClose, onDone }: ReturnCon
           Copy {loan.copyBarcode} · {loan.student.firstName} {loan.student.lastName} ({loan.student.studentNumber}) · due {formatDate(loan.dueAt)}
         </p>
       </div>
+      <CopyCodeField
+        expected={loan.copyBarcode}
+        value={copyCode}
+        onChange={setCopyCode}
+        missingMessage="This loan has no copy code; it can't be returned here. Contact an admin."
+      />
       <SelectField label="Condition of the returned copy" value={condition} onChange={(e) => setCondition(e.target.value as CopyCondition)}>
         {COPY_CONDITIONS.map((c) => (
           <option key={c} value={c}>

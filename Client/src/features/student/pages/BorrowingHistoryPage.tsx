@@ -40,7 +40,7 @@ export function BorrowingHistoryPanel() {
 export default function BorrowingHistoryPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="Borrowing history" description="Returned and lost loans. History stays available even when your COR has expired or your account is suspended." compact />
+      <PageHero title="Borrowing history" description="Returned and lost loans. History stays available even when your COR has expired or your account is suspended." compact />
       <BorrowingHistoryPanel />
     </div>
   );

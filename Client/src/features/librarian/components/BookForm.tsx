@@ -45,6 +45,7 @@ export function validateBookForm(
   if (!values.title.trim()) errors.title = "Title is required.";
   else if (values.title.trim().length > 300) errors.title = "Title must be 300 characters or fewer.";
   if (values.isbn.trim().length > 20) errors.isbn = "ISBN must be 20 characters or fewer.";
+  if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (liveMode ? !authorId : authorIds.length === 0) errors.author = "Choose an author.";
   if (values.publicationYear) {
     const year = Number(values.publicationYear);
@@ -293,11 +294,15 @@ export default function BookForm({
         <div className="book-category-row">
           <SelectField
             label="Category"
+            required
             value={v.categoryId}
             error={errors.categoryId}
-            onChange={(event) => setV((current) => ({ ...current, categoryId: event.target.value }))}
+            onChange={(event) => {
+              setV((current) => ({ ...current, categoryId: event.target.value }));
+              setErrors((current) => ({ ...current, categoryId: "" }));
+            }}
           >
-            <option value="">No category</option>
+            <option value="">Choose a category</option>
             {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </SelectField>
           {canManageCategories && (
@@ -368,6 +373,7 @@ export default function BookForm({
             const selection = addCreatedCategory(categoryOptions, category);
             setCategoryOptions(selection.categories);
             setV((current) => ({ ...current, categoryId: selection.selectedCategoryId }));
+            setErrors((current) => ({ ...current, categoryId: "" }));
           }}
         />
       )}

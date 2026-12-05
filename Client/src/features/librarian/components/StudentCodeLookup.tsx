@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Button from "@/components/common/Button";
+import { InputField } from "@/components/forms/FormField";
+import * as librarianService from "@/services/librarianService";
+import { describeError } from "@/utils/errors";
+
+export type FoundStudent = Awaited<ReturnType<typeof librarianService.lookupDeskCode>>;
+
+interface StudentCodeLookupProps {
+  student: FoundStudent | null;
+  onFound: (student: FoundStudent) => void;
+  onClear: () => void;
+}
+
+// A USB scanner types the code and Enter into the focused input, so Enter is just a form submit.
+export default function StudentCodeLookup({ student, onFound, onClear }: StudentCodeLookupProps) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const seq = useRef(0);
+  const inflight = useRef<string | null>(null);
+  // Bumping seq on unmount makes any late response a no-op.
+  useEffect(() => () => { seq.current += 1; }, []);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const code = text.trim();
+    if (!code || inflight.current === code) return; // double Enter/click on the same code
+    const id = ++seq.current; // the newest lookup wins, whatever order responses arrive in
+    inflight.current = code;
+    setError(null);
+    try {
+      const found = await librarianService.lookupDeskCode(code);
+      if (id !== seq.current) return;
+      onFound(found);
+      input.current?.select();
+    } catch (e) {
+      if (id !== seq.current) return;
+      onClear(); // don't leave the previous student's list under a failed scan
+      setError(describeError(e));
+      input.current?.focus();
+      input.current?.select(); // the next scan replaces the text
+    } finally {
+      if (id === seq.current) inflight.current = null;
+    }
+  };
+
+  const clear = () => {
+    seq.current += 1;
+    inflight.current = null;
+    setText("");
+    setError(null);
+    onClear();
+  };
+
+  return (
+    <div className="stack">
+      <form onSubmit={(e) => void submit(e)} style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+        <div style={{ flex: 1 }}>
+          <InputField
+            ref={input}
+            label="Scan or type the student's code"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            error={error}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+        <Button type="submit" disabled={!text.trim()} style={{ marginTop: "1.5rem" }}>Find</Button>
+      </form>
+      {student && (
+        <p className="subtle">
+          Showing <strong>{student.firstName} {student.lastName}</strong> ({student.studentNumber}) ·{" "}
+          <button type="button" className="link-btn" onClick={clear}>Clear</button>
+        </p>
+      )}
+    </div>
+  );
+}

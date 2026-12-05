@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
+import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
@@ -15,7 +16,9 @@ import StatusBadge from "@/components/data-display/StatusBadge";
 import { formatDate } from "@/utils/formatDate";
 import { formatPeso } from "@/utils/formatCurrency";
 import ReturnConditionForm from "../components/ReturnConditionForm";
+import StudentCodeLookup, { type FoundStudent } from "../components/StudentCodeLookup";
 
+const PAGE_SIZE = 15;
 type Tab = "active" | "overdue" | "closed";
 type Dialog = { kind: "return" | "lost"; loan: StaffLoan } | null;
 
@@ -25,23 +28,52 @@ export function ReturnsPanel() {
   const [tab, setTab] = useState<Tab>("active");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [expandedStudent, setExpandedStudent] = useState<string | null>(null);
-  const list = useAsync(() => librarianService.listStaffLoans(), []);
+  const [found, setFound] = useState<FoundStudent | null>(null);
+  // Active and overdue loans are bounded by what is out right now, so they load whole and are grouped here.
+  const activeList = useAsync(() => librarianService.listActiveLoans(), []);
+  // Closed loans only ever grow, so the Server pages and searches them (the search box already debounces). A scanned student is searched by number.
+  const closedSearch = found ? found.studentNumber : search.trim();
+  // The page belongs to the search it was chosen under, so a new search is back to page 1 with no extra request.
+  const [paged, setPaged] = useState({ key: closedSearch, page: 1 });
+  const page = paged.key === closedSearch ? paged.page : 1;
+  const setPage = (next: number) => setPaged({ key: closedSearch, page: next });
+  const closedList = useAsync(
+    () => librarianService.listClosedLoansPage({ search: closedSearch || undefined, page, pageSize: PAGE_SIZE }),
+    [closedSearch, page],
+  );
+  const closedMeta = closedList.data?.meta;
+  const closedPages = closedMeta ? Math.max(1, Math.ceil(closedMeta.total / closedMeta.pageSize)) : 1;
+  // Recording a return can empty the last page, so step back instead of showing nothing.
+  useEffect(() => {
+    if (!closedList.loading && closedList.data && closedList.data.data.length === 0 && page > closedPages) setPage(closedPages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closedList.loading, closedList.data, page, closedPages]);
+  const reloadAll = async () => { await Promise.all([activeList.reload(), closedList.reload()]); };
+  const list = tab === "closed" ? closedList : activeList;
 
-  const all = list.data ?? [];
+  const all = activeList.data ?? [];
   const needle = search.trim().toLocaleLowerCase();
-  const matching = all.filter((loan) => (
+  const sameStudent = (loan: StaffLoan) => loan.student.studentNumber.toLocaleLowerCase() === found?.studentNumber.toLocaleLowerCase();
+  const active = found ? all.filter(sameStudent) : all.filter((loan) => (
     `${loan.student.firstName} ${loan.student.lastName}`.toLocaleLowerCase().includes(needle)
     || loan.student.studentNumber.toLocaleLowerCase().includes(needle)
+    || loan.copyBarcode.toLocaleLowerCase().includes(needle)
+    || loan.bookTitle.toLocaleLowerCase().includes(needle)
   ));
-  const active = matching.filter((l) => l.status === "ACTIVE");
   const overdue = active.filter((l) => l.overdueDays > 0);
-  const closed = matching.filter((l) => l.status !== "ACTIVE");
+  const closed = (closedList.data?.data ?? []).filter((l) => !found || sameStudent(l));
   const rows = tab === "active" ? active : tab === "overdue" ? overdue : closed;
   const groups = new Map<string, StaffLoan[]>();
   for (const loan of rows) {
     const key = loan.student.id || loan.student.studentNumber;
     groups.set(key, [...(groups.get(key) ?? []), loan]);
   }
+  const onFound = (student: FoundStudent) => {
+    const first = all.find((l) => l.student.studentNumber.toLocaleLowerCase() === student.studentNumber.toLocaleLowerCase());
+    setFound(student);
+    setTab("active");
+    setExpandedStudent(first ? first.student.id || first.student.studentNumber : null);
+  };
   const onReturned = (r: ReturnResult) => {
     const where =
       r.offeredToReservationId !== null
@@ -52,32 +84,33 @@ export function ReturnsPanel() {
             ? "The copy was sent to maintenance."
             : "The copy was withdrawn.";
     toast.success(`Return recorded. ${where}`);
-    void list.reload();
+    void reloadAll();
   };
 
   return (
     <div className="panel-content">
+      <StudentCodeLookup student={found} onFound={onFound} onClear={() => setFound(null)} />
       <div className="toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search student number or name…" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, copy code or book title…" />
       </div>
       <Tabs<Tab>
         tabs={[
           { key: "active", label: "Active loans", count: active.length },
           { key: "overdue", label: "Overdue", count: overdue.length },
-          { key: "closed", label: "Closed", count: closed.length },
+          { key: "closed", label: "Closed", count: closedMeta?.total },
         ]}
         active={tab}
         onChange={setTab}
         ariaLabel="Loan return status tabs"
         idPrefix="returns-sub"
       />
-      {list.loading ? (
+      {list.loading && !list.data ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : (
         <div className="stack">
-          {groups.size === 0 ? <p className="card card-pad subtle">No loans here.</p> : [...groups.entries()].map(([studentKey, loans]) => {
+          {groups.size === 0 ? <p className="card card-pad subtle">{found ? `No ${tab} loans for ${found.firstName} ${found.lastName}.` : "No loans here."}</p> : [...groups.entries()].map(([studentKey, loans]) => {
             const student = loans[0].student;
             const expanded = expandedStudent === studentKey;
             return (
@@ -123,6 +156,15 @@ export function ReturnsPanel() {
               </section>
             );
           })}
+          {tab === "closed" && closedMeta && <Pagination
+            page={page}
+            totalPages={closedPages}
+            from={closedMeta.total === 0 ? 0 : (page - 1) * closedMeta.pageSize + 1}
+            to={Math.min(closedMeta.total, page * closedMeta.pageSize)}
+            total={closedMeta.total}
+            onPrev={() => setPage(Math.max(1, page - 1))}
+            onNext={() => setPage(Math.min(closedPages, page + 1))}
+          />}
         </div>
       )}
       {dialog?.kind === "return" && <ReturnConditionForm loan={dialog.loan} onClose={() => setDialog(null)} onDone={onReturned} />}
@@ -143,7 +185,7 @@ export function ReturnsPanel() {
           onConfirm={async (notes) => {
             const fine = await librarianService.markLoanLost(dialog.loan.id, { notes });
             toast.success(`Loan marked lost. A ${formatPeso(fine.amount)} lost-book fine was recorded.`);
-            await list.reload();
+            await reloadAll();
           }}
         />
       )}
@@ -154,7 +196,7 @@ export function ReturnsPanel() {
 export default function ReturnsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." compact />
+      <PageHero title="Returns and loans" description="Confirm returns and record the copy condition. Returns are never blocked by overdue, fines or suspension. Overdue never becomes lost by itself." compact />
       <ReturnsPanel />
     </div>
   );

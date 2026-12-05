@@ -28,7 +28,6 @@ export default function StudentPenaltiesPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Student"
         title="Fines"
         description="Penalties are settled in cash at the library counter."
         compact

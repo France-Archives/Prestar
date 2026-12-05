@@ -177,7 +177,7 @@
   font-size: 0.875rem;
   color: var(--color-ink);
   background: var(--color-paper);
-  border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+  border: 1px solid var(--color-line-strong);
   border-radius: 12px;
   box-shadow: 0 4px 14px -10px rgba(7, 53, 44, 0.25);
   transition:
@@ -186,7 +186,7 @@
     background var(--dur-fast);
 }
 .app-search input::placeholder {
-  color: var(--color-muted);
+  color: var(--color-placeholder);
 }
 .app-search input:hover {
   border-color: var(--color-sage);

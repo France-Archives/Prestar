@@ -43,7 +43,7 @@ export function RenewalRequestsPanel() {
 export default function RenewalRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Student" title="Renewal history" description="Renewals are approved automatically when you are eligible and nobody is waiting for the title. The new due date counts from the approval date." compact actions={<Link to={`${ROUTES.student.borrowings}?tab=loans`} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Renew a loan</Link>} />
+      <PageHero title="Renewal history" description="Renewals are approved automatically when you are eligible and nobody is waiting for the title. The new due date counts from the approval date." compact actions={<Link to={`${ROUTES.student.borrowings}?tab=loans`} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Renew a loan</Link>} />
       <RenewalRequestsPanel />
     </div>
   );

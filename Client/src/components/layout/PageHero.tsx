@@ -3,7 +3,6 @@ import BackButton from "@/components/navigation/BackButton";
 import "./PageHero.css";
 
 interface PageHeroProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   subtitle?: string;
@@ -16,7 +15,6 @@ interface PageHeroProps {
 }
 
 export default function PageHero({
-  eyebrow = "Student",
   title,
   description,
   subtitle,
@@ -35,7 +33,6 @@ export default function PageHero({
       <div className="page-hero__copy">
         <div className="page-hero__meta">
           {back}
-          <span className="page-hero__eyebrow">{eyebrow}</span>
         </div>
         <h1 className="page-hero__title">{title}</h1>
         {descriptionParts && (

@@ -39,7 +39,7 @@ export default function StudentBooksHubPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Student"
+       
         title="My books"
         description="Returns are confirmed by library staff at the desk. Bring the book to the library."
         compact

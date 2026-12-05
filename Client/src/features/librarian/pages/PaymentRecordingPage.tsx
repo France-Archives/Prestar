@@ -210,7 +210,6 @@ export default function PaymentRecordingPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Payments"
         title="Payment recording"
         description="Record full cash payments received at the library and review the receipt history."
         compact

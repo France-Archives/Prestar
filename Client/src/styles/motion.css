@@ -25,7 +25,7 @@
     animation-delay: calc(var(--i, 0) * var(--stagger));
   }
   .motion-pop {
-    animation: motion-pop var(--dur) var(--ease-spring) both; /* modals, popovers, drawers */
+    animation: motion-pop var(--dur) var(--ease-out-expo) both; /* modals, popovers, drawers */
   }
 
   /* Card hover: rises and gains a deeper shadow. Only on devices that really hover, so touch screens never stick. */

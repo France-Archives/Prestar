@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -10,7 +10,6 @@ import { formatDate } from "@/utils/formatDate";
 import { formatPeso } from "@/utils/formatCurrency";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useInView } from "@/hooks/useInView";
-import { Sparkline } from "@/components/charts/Sparkline";
 import "./dashboard.css";
 
 type Tone = "forest" | "green" | "amber" | "teal" | "brick";
@@ -67,25 +66,10 @@ const AdminCount = ({ value, currency = false }: { value: number; currency?: boo
   <DashboardNumber value={value} currency={currency} />
 );
 
-export function DashboardLiveStatus() {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setSeconds((current) => current + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <span className="dashboard-live-status" aria-label={`Live dashboard data, updated ${seconds} seconds ago`}>
-      <i aria-hidden="true" />
-      <span>Live · updated {seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`} ago</span>
-    </span>
-  );
-}
-
 export function AdminKpiStrip({ data }: { data: AdminDashboardData }) {
   const active = Math.max(0, data.activeLoans);
   const overdue = Math.max(0, data.overdueLoans);
   const ratio = active > 0 ? Math.min(1, overdue / active) : 0;
-  const sparkCircumference = 2 * Math.PI * 16;
   const totalUsers = Math.max(1, data.totalStudents + data.totalLibrarians);
   const studentRatio = data.totalStudents / totalUsers;
   const librarianRatio = data.totalLibrarians / totalUsers;
@@ -93,52 +77,27 @@ export function AdminKpiStrip({ data }: { data: AdminDashboardData }) {
   return (
     <div className="admin-dashboard__kpis" role="group" aria-label="Library key performance indicators">
       <Link className="admin-kpi admin-kpi--active" to={ROUTES.staff.returns}>
-        <span className="admin-kpi__label"><i />Active loans</span>
+        <span className="admin-kpi__label">Active loans</span>
         <strong className="admin-kpi__number"><AdminCount value={data.activeLoans} /></strong>
         <span className="admin-kpi__caption">active circulation</span>
-        <div className="admin-kpi__spark" style={{ alignSelf: "center", justifySelf: "end" }}>
-          {data.activityLast7Days && data.activityLast7Days.length > 1 ? (
-            <Sparkline
-              data={data.activityLast7Days.map((d) => d.loansIssued)}
-              width={64}
-              height={26}
-              color="var(--color-reading-forest, #0b3d32)"
-            />
-          ) : (
-            <span className="admin-kpi__spark-empty">No series</span>
-          )}
-        </div>
       </Link>
       <Link className="admin-kpi admin-kpi--overdue" to={`${ROUTES.staff.returns}?tab=returns`}>
-        <span className="admin-kpi__label"><i />Overdue loans</span>
+        <span className="admin-kpi__label">Overdue loans</span>
         <strong className="admin-kpi__number"><AdminCount value={data.overdueLoans} /></strong>
-        <svg className={`admin-kpi__mini-ring${overdue === 0 ? " is-clear" : ""}`} viewBox="0 0 40 40" role="img" aria-label={overdue === 0 ? "All clear: no overdue loans" : `${Math.round(ratio * 100)} percent of active loans are overdue`}>
-          <circle cx="20" cy="20" r="16" />
-          <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - (overdue === 0 ? 1 : ratio)) }} />
-        </svg>
         <span className="admin-kpi__caption">{overdue === 0 ? "All clear" : `${Math.round(ratio * 100)}% of active`}</span>
       </Link>
       <Link className="admin-kpi admin-kpi--students" to={ROUTES.admin.users}>
-        <span className="admin-kpi__label"><i />Students</span>
+        <span className="admin-kpi__label">Students</span>
         <strong className="admin-kpi__number"><AdminCount value={data.totalStudents} /></strong>
-        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-label={`${Math.round(studentRatio * 100)}% of registered readers`}>
-          <circle cx="20" cy="20" r="16" />
-          <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - studentRatio) }} />
-        </svg>
         <span className="admin-kpi__caption">{Math.round(studentRatio * 100)}% of users</span>
       </Link>
       <Link className="admin-kpi admin-kpi--librarians" to={ROUTES.admin.librarians}>
-        <span className="admin-kpi__label"><i />Librarians</span>
+        <span className="admin-kpi__label">Librarians</span>
         <strong className="admin-kpi__number"><AdminCount value={data.totalLibrarians} /></strong>
-        <svg className="admin-kpi__mini-ring admin-kpi__mini-ring--quiet" viewBox="0 0 40 40" aria-label={`${Math.round(librarianRatio * 100)}% of library staff`}>
-          <circle cx="20" cy="20" r="16" />
-          <circle cx="20" cy="20" r="16" style={{ strokeDasharray: sparkCircumference, strokeDashoffset: sparkCircumference * (1 - librarianRatio) }} />
-        </svg>
         <span className="admin-kpi__caption">{Math.round(librarianRatio * 100)}% staff share</span>
       </Link>
       <div className="admin-kpi admin-kpi--cor">
-        <span className="admin-kpi__cor-dot" aria-hidden="true" />
-        <span className="admin-kpi__label"><i />Pending COR</span>
+        <span className="admin-kpi__label">Pending COR</span>
         <strong className="admin-kpi__number"><AdminCount value={data.pendingCorReviews} /></strong>
         <Link to={ROUTES.staff.corReview}>Review now <span aria-hidden="true">→</span></Link>
       </div>

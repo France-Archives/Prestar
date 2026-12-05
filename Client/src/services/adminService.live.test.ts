@@ -62,6 +62,11 @@ describe("adminService live read-only endpoints", () => {
     expect(result.meta).toEqual({ page: 2, pageSize: 15, total: 21 });
   });
 
+  it("passes through meta.searchFrom when the Server limited a search to 12 months", async () => {
+    get.mockResolvedValue({ data: { data: [], meta: { page: 1, pageSize: 15, total: 0, searchFrom: "2025-12-04" } } });
+    await expect(service.listAuditLogs({ search: "x" })).resolves.toMatchObject({ meta: { searchFrom: "2025-12-04" } });
+  });
+
   it("creates and updates terms through the admin endpoints", async () => {
     const term = {
       id: "35", name: "First Semester", startDate: "2027-08-01",

@@ -8,12 +8,15 @@ import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import { TIME_ZONE } from "@/utils/constants";
+import { daysUntil, formatDate } from "@/utils/formatDate";
 import * as booksService from "@/services/booksService";
+import * as borrowingService from "@/services/borrowingService";
 import * as reportsService from "@/services/reportsService";
 import BookGrid from "@/features/books/components/BookGrid";
 import PageHero from "@/components/layout/PageHero";
 import AccountRestrictionAlert from "../components/AccountRestrictionAlert";
 import DueDateAlert from "../components/DueDateAlert";
+import DeskCodeButton from "../components/DeskCodeButton";
 import RecommendedBooks from "../components/RecommendedBooks";
 
 const S = ROUTES.student;
@@ -23,12 +26,11 @@ function greeting(): string {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-function Section({ eyebrow, title, note, action, children }: { eyebrow: string; title: string; note?: string; action?: ReactNode; children: ReactNode }) {
+function Section({ title, note, action, children }: { title: string; note?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="dash-section">
       <header className="dash-head">
         <div>
-          <span className="eyebrow">{eyebrow}</span>
           <h2>{title}</h2>
           {note && <p className="subtle">{note}</p>}
         </div>
@@ -42,6 +44,8 @@ function Section({ eyebrow, title, note, action, children }: { eyebrow: string; 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const dash = useAsync(() => reportsService.getStudentDashboard(), []);
+  // Titles and pickup deadlines for books held at the desk (the dashboard summary only has ids).
+  const requests = useAsync(() => borrowingService.listMyBorrowingRequests({ status: "APPROVED" }), []);
   const catalog = useAsync(
     () => booksService.listBooks({ pageSize: 6 }),
     [],
@@ -64,30 +68,25 @@ export default function StudentDashboardPage() {
     const book = p.book ?? byId.get(p.bookId);
     return book ? [{ book, loans: p.loanCount }] : [];
   });
-  const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} loans</span>]));
+  const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} {loans === 1 ? "loan" : "loans"}</span>]));
+  const pickups = requests.data ?? [];
+  const loans = [...d.activeLoans].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+  const atDesk = pickups.length + loans.length;
+
   return (
     <div className="page">
       <PageHero
-        eyebrow="Student library"
         title={`${greeting()}, ${firstName}.`}
         description="Find your next book to borrow."
+        actions={<Link to={S.books} className="btn btn-primary">Browse the catalog</Link>}
       />
-
-      <div className="student-dashboard__actions">
-        <Link to={S.books} className="btn btn-primary">Browse the catalog</Link>
-      </div>
 
       <div className="dash-notices">
         <AccountRestrictionAlert accountStatus={d.accountStatus} suspension={d.suspension} />
-        {d.accountStatus === "PENDING_VERIFICATION" && <Alert kind="warn">Verify your email to activate borrowing. Check the verification link we sent you.</Alert>}
+        {d.accountStatus === "PENDING_VERIFICATION" && <Alert kind="warn">Verify your email to activate borrowing. Enter the verification code we sent to your email.</Alert>}
         {needsCor && (
           <Alert kind="warn">
             Submit your COR for this term to start borrowing. <Link to={S.uploadCor}>Submit COR</Link>
-          </Alert>
-        )}
-        {d.pickupWaiting.length > 0 && (
-          <Alert kind="info">
-            {d.pickupWaiting.length === 1 ? "A book is" : `${d.pickupWaiting.length} books are`} waiting for pickup at the library. <Link to={S.requests}>View requests</Link>
           </Alert>
         )}
         {offered > 0 && (
@@ -98,10 +97,44 @@ export default function StudentDashboardPage() {
         <DueDateAlert loans={d.activeLoans} />
       </div>
 
+      <Section
+        title="Your books"
+        note={atDesk > 0 ? "Show your library code at the desk to pick up or return a book." : undefined}
+        action={atDesk > 0 ? <DeskCodeButton /> : undefined}
+      >
+        {atDesk === 0 ? (
+          <p className="subtle your-books__empty">
+            {requests.loading ? "Loading your books…" : <>Nothing to pick up or return. <Link to={S.books}>Find a book to borrow</Link></>}
+          </p>
+        ) : (
+          <ul className="your-books">
+            {pickups.map((r) => (
+              <li key={`r${r.id}`} className="your-books__row">
+                <span className="your-books__title">{r.bookTitle}</span>
+                <span className="your-books__state your-books__state--ready">Ready for pickup</span>
+                <span className="your-books__when">{r.pickupDeadline ? `Pick up by ${formatDate(r.pickupDeadline)}` : "Waiting at the desk"}</span>
+              </li>
+            ))}
+            {loans.map((l) => {
+              const left = daysUntil(l.dueAt);
+              return (
+                <li key={`l${l.id}`} className="your-books__row">
+                  <span className="your-books__title">{l.bookTitle}</span>
+                  <span className={`your-books__state${left < 0 ? " your-books__state--late" : ""}`}>
+                    {left < 0 ? `${-left} day${left === -1 ? "" : "s"} overdue` : left === 0 ? "Due today" : `${left} day${left === 1 ? "" : "s"} left`}
+                  </span>
+                  <span className="your-books__when">Due {formatDate(l.dueAt)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {atDesk > 0 && <Link to={S.borrowings} className="link-btn your-books__all">All my books</Link>}
+      </Section>
+
       {d.mostBorrowed.length > 0 && (
         <Section
-          eyebrow="Reader activity"
-          title="Most Borrowed This Week"
+          title="Most borrowed this week"
           note="What other students are reading right now."
           action={<Link to={ROUTES.student.books} className="link-btn">View all</Link>}
         >
@@ -109,14 +142,17 @@ export default function StudentDashboardPage() {
         </Section>
       )}
 
-      <Section eyebrow="Chosen for you" title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
-        <RecommendedBooks books={d.recommended} />
+      <Section title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
+        {d.recommended?.length === 0 ? (
+          <p className="subtle your-books__empty">No books match your interests yet. Try adding more topics.</p>
+        ) : (
+          <RecommendedBooks books={d.recommended?.slice(0, 6) ?? null} />
+        )}
       </Section>
 
       <Section
-        eyebrow="Explore the collection"
-        title="Browse Books"
-        action={<Link to={S.books} className="btn btn-ghost btn-sm">View All</Link>}
+        title="Browse books"
+        action={<Link to={S.books} className="link-btn">View all</Link>}
       >
         {catalog.loading ? (
           <LoadingState rows={2} />

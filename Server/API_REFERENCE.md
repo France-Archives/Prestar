@@ -127,7 +127,7 @@ A request that passes every check is approved at once, a copy is reserved, and t
 | POST | /api/borrow-requests | STUDENT_SELF | | Request a book (`bookId`, `requestedDays`) |
 | GET | /api/borrow-requests/mine | STUDENT_SELF | | Own requests |
 | POST | /api/borrow-requests/:id/cancel | STUDENT_SELF | | Cancel own request |
-| GET | /api/borrow-requests | CIRCULATION | | Request queue (`status`, `page`, `limit`) |
+| GET | /api/borrow-requests | CIRCULATION | | Staff request list, newest first. `status` is a comma list (default `Pending`; unknown value = 400), `search` (student name or number, book title, copy code), `id`, `page`, `limit` (max 50). Returns `{ requests, pagination: { total, page, limit, totalPages } }`; `total` counts the filtered rows. Each request carries `copy` and `borrowId` when a loan holds a copy |
 | POST | /api/borrow-requests/:id/staff-cancel | CIRCULATION | | Cancel a Pending or Approved request with a `reason`; the student is notified |
 | GET | /api/borrow-requests/:id/available-copies | CIRCULATION | | Copies that could fill the request |
 | POST | /api/borrow-requests/:id/review | CIRCULATION | | Approve or reject a pending request |
@@ -145,7 +145,7 @@ Mounted at both `/api/borrowed-books` and `/api/staff/loans`.
 |---|---|---|---|---|
 | GET | /api/borrowed-books/mine | STUDENT_SELF | | Own loans |
 | POST | /api/borrowed-books/:id/renew | STUDENT_SELF | /api/renewals/loan/:loanId | Renew own loan (extends from the current due date; refused when overdue or past `RENEWAL_LIMIT`) |
-| GET | /api/borrowed-books | CIRCULATION | | Loans (`status`, `search`) |
+| GET | /api/borrowed-books | CIRCULATION | | Loans, newest first. `status` is a comma list (`Reserved,Borrowed,Returned,Lost,Cancelled`; unknown value = 400), `search` (student name or number, book title, copy code), `page`, `limit` (max 50). Returns `{ loans, pagination: { total, page, limit, totalPages } }` |
 | GET | /api/borrowed-books/:id | CIRCULATION | | Loan details |
 | GET | /api/borrowed-books/:id/pickup-check | CIRCULATION | | Eligibility and copy details before handover |
 | POST | /api/borrowed-books/:id/pickup | CIRCULATION | | Hand over a reserved loan (same rules as confirm-handover) |
@@ -213,9 +213,11 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/me/dashboard | STUDENT_SELF | /api/student-dashboard | Student dashboard. Includes `accountStatus` (`ACTIVE`, `SUSPENDED` or `DISABLED`) and `suspension` (`{ reason, startDate, endDate }` or null), as in `/api/auth/me` |
+| GET | /api/me/desk-code | STUDENT_SELF | | The student's desk code (also shown as a QR). Returns `{ data: { code, refreshAt } }`; the code looks like `3F-K7P4QX`, is signed, valid 5-10 minutes, and `refreshAt` (ISO) is when to fetch a new one. Suspended and deactivated students get one too |
 | GET | /api/staff/dashboard | CIRCULATION | | Desk dashboard |
 | GET | /api/staff/books-to-release | CIRCULATION | | Approved requests waiting for pickup |
 | GET | /api/staff/students | CIRCULATION | | Student lookup |
+| GET | /api/staff/desk-code/:code | CIRCULATION | | Resolves a student's desk code (typed or scanned; case, spaces, dash and O/0 I/L/1 mix-ups are forgiven) to `{ data: { id, studentNumber, firstName, lastName, program, email, accountStatus } }`. 404 `{ error, code: "DESK_CODE_INVALID" }` if the code is invalid, expired or not a student's |
 | GET | /api/staff/students/:studentId/penalty-check | CIRCULATION | | A student's fines and borrowing eligibility |
 
 ### Notifications
@@ -263,7 +265,6 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | GET | /api/admin/reports/fines | REPORTS_VIEW | | Fines report |
 | GET | /api/admin/reports/popular-books | REPORTS_VIEW | | Most borrowed books (`from`, `to`, `limit` 1–50) |
 | GET | /api/admin/audit-logs | AUDIT_VIEW | /api/audit-logs | Audit log |
-| POST | /api/admin/audit-logs | AUDIT_VIEW | | Record an audit entry sent by the client (`action`, `entityTable`, `entityId`, `summary`, `details`) |
 
 **Settings.** Saved values live in `system_settings` (`migrations/20261206_system_settings.sql`); a missing row means the default below, which an environment variable of the name in brackets can override. A change applies at once in the process that saved it and within 15 minutes in other server processes. Every change is audited.
 

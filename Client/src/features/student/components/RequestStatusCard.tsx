@@ -1,9 +1,10 @@
 import StatusBadge from "@/components/data-display/StatusBadge";
+import DeskCodeButton from "./DeskCodeButton";
 import type { BorrowingRequest } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 
 const NOTE: Record<string, string> = {
-  APPROVED: "A copy is held for you. Please bring your school ID and pick it up at the library before the deadline. This is not a loan yet.",
+  APPROVED: "A copy is held for you. Pick it up at the library desk before the deadline and show your library code there. This is not a loan yet.",
   RELEASE_REJECTED: "The library could not release this copy. You may request the book again.",
   CLAIMED: "Handed over. See it under My loans.",
   EXPIRED: "The pickup deadline passed and the copy was released.",
@@ -29,11 +30,14 @@ export default function RequestStatusCard({ request: r, onCancel }: Props) {
       </p>
       <p>{NOTE[r.status]}</p>
       {r.decisionReason && <p className="subtle">Note: {r.decisionReason}</p>}
-      {cancellable && onCancel && (
-        <div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCancel(r)}>
-            Cancel request
-          </button>
+      {cancellable && (
+        <div className="row-actions">
+          <DeskCodeButton purpose={`pick up ${r.bookTitle}`} />
+          {onCancel && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCancel(r)}>
+              Cancel request
+            </button>
+          )}
         </div>
       )}
     </article>

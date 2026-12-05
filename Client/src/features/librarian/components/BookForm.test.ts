@@ -10,7 +10,7 @@ const validValues: BookFormValues = {
   title: "A thoughtful book",
   isbn: "",
   description: "",
-  categoryId: "",
+  categoryId: "2",
   publisher: "",
   publicationYear: "2020",
   language: "",
@@ -25,6 +25,13 @@ describe("book form validation", () => {
       title: "Title is required.",
       author: "Choose an author.",
     });
+  });
+
+  it("requires a category and maps the Server's matching 422 to the field", () => {
+    expect(validateBookForm({ ...validValues, categoryId: "" }, "7", [], null, true))
+      .toEqual({ categoryId: "Choose a category." });
+    expect(bookFormErrorFields({ isAxiosError: true, response: { status: 422, data: { error: "Choose a category." } } }))
+      .toEqual({ fields: { categoryId: "Choose a category." }, message: null });
   });
 
   it.each(["999", "3001", "20x0"])("rejects publication year %s outside the Server range", (year) => {

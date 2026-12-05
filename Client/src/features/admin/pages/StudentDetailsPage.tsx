@@ -64,7 +64,7 @@ export default function StudentDetailsPage() {
   return (
     <div className="page">
       <Breadcrumbs items={[{ label: "Users", to: ROUTES.admin.users }, { label: `${p.firstName} ${p.lastName}` }]} />
-      <PageHero eyebrow="People" title={`${p.firstName} ${p.lastName}`} description={`${p.studentNumber} · ${d.user.email}`} leading={<BackButton fallback={ROUTES.admin.users} />} compact />
+      <PageHero title={`${p.firstName} ${p.lastName}`} description={`${p.studentNumber} · ${d.user.email}`} leading={<BackButton fallback={ROUTES.admin.users} />} compact />
       <div className="stack">
         <Card title="Profile">
           <dl className="kv">

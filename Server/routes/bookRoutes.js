@@ -8,6 +8,7 @@ import {
   getBook,
   getBooks,
   getCategoriesHandler,
+  getPublicCovers,
   getTopBooks,
   updateBookHandler,
 } from "../controllers/bookController.js";
@@ -33,6 +34,9 @@ import { addCopiesHandler, getArchivedBooks, updateCopyStatusHandler } from "../
 const router = Router();
 const shelfManage = requirePermission("SHELF_MANAGE");
 const catalogManage = requirePermission("CATALOG_MANAGE");
+
+// The landing page shows a few real covers before anyone signs in.
+router.get("/covers", getPublicCovers);
 
 router.use(authMiddleware);
 

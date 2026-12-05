@@ -81,7 +81,7 @@ export default function UploadCORPage() {
 
   return (
     <div className="page" style={{ maxWidth: 760 }}>
-      <PageHero eyebrow="Account" title="Submit COR" description="Take a realtime photo of your Certificate of Registration using your camera. Only genuine captured images (JPG, PNG, WebP) are accepted for verification." leading={<BackButton fallback={ROUTES.student.cor} />} compact />
+      <PageHero title="Submit COR" description="Take a realtime photo of your Certificate of Registration using your camera. Only genuine captured images (JPG, PNG, WebP) are accepted for verification." leading={<BackButton fallback={ROUTES.student.cor} />} compact />
       <Card>
         <form className="stack" onSubmit={submit} noValidate>
           <Alert kind="info">Your captured COR photo will be securely uploaded and stored in private storage for library staff review.</Alert>

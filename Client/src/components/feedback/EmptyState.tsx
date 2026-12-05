@@ -13,7 +13,7 @@ export default function EmptyState({ title, text, action, icon }: EmptyStateProp
     <div className="empty">
       <span className="empty__icon" aria-hidden="true">{icon ?? <BookOpen />}</span>
       <div className="empty__content">
-        <h3>{title}</h3>
+        <h2>{title}</h2>
         {text && <p className="subtle">{text}</p>}
         {action}
       </div>

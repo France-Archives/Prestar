@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, useState, type InputHTMLAttributes, type Ref, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 interface FieldShellProps {
@@ -39,7 +39,7 @@ function Shell({ label, error, hint, required, render }: FieldShellProps & { ren
   );
 }
 
-export function InputField({ label, error, hint, required, type, ...rest }: FieldShellProps & InputHTMLAttributes<HTMLInputElement>) {
+export function InputField({ label, error, hint, required, type, ...rest }: FieldShellProps & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const [show, setShow] = useState(false);
   const isPassword = type === "password";
   return (

@@ -165,6 +165,8 @@ export async function submitVerification(req, res, next) {
       },
     });
 
+    // A re-upload of a COR that is still Pending is already in the review queue: staff were told once.
+    let alreadyQueued = false;
     if (verification) {
       // Row lock: a COR approved while this upload was in flight is never reset to Pending, and
       // the file replaced is exactly the one this update overwrote (even with concurrent uploads).
@@ -173,6 +175,7 @@ export async function submitVerification(req, res, next) {
         const locked = await StudentVerification.findByPk(verification.verification_id, { transaction, lock: transaction.LOCK.UPDATE });
         if (locked.status === "Approved") return null;
         replacedFile = locked.proof_file;
+        alreadyQueued = locked.status === "Pending";
         return locked.update({
           proof_file: storedFileName,
           status: "Pending",
@@ -222,8 +225,8 @@ export async function submitVerification(req, res, next) {
       console.warn("[Notification] Error creating COR_SUBMITTED notification for student:", notifErr.message);
     }
 
-    // Create notifications for staff reviewers (Librarians and Admins)
-    try {
+    // Create notifications for staff reviewers (Librarians and Admins) when the COR enters the queue
+    if (!alreadyQueued) try {
       const reviewers = await User.findAll({
         where: {
           role: { [Op.in]: ["Admin", "Librarian"] },
@@ -551,6 +554,8 @@ export async function streamVerificationDocument(req, res, next) {
     res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate");
 
     const fileStream = fs.createReadStream(filePath);
+    // Without this, a file that vanishes or can't be read emits an unhandled 'error' and crashes the server.
+    fileStream.on("error", (error) => (res.headersSent ? res.destroy(error) : next(error)));
     fileStream.pipe(res);
   } catch (error) {
     return next(error);

@@ -1,3 +1,4 @@
+import { issueDeskCode } from "../utils/deskCode.js";
 import { getStudentDashboardData } from "../services/studentDashboardService.js";
 
 export async function getStudentDashboard(req, res, next) {
@@ -7,4 +8,8 @@ export async function getStudentDashboard(req, res, next) {
   } catch (error) {
     return next(error);
   }
+}
+
+export function getDeskCode(req, res) {
+  return res.status(200).json({ data: issueDeskCode(req.user.id) });
 }

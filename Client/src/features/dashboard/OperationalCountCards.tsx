@@ -97,7 +97,7 @@ export default function OperationalCountCards() {
                     <b>{segment.value === null ? "Unavailable" : segment.value.toLocaleString()}</b>
                   </div>
                   <span className="librarian-dashboard__queue-track" aria-hidden="true">
-                    <i style={{ "--queue-progress": segment.value === null ? 0 : segment.value / maxCount } as CSSProperties} />
+                    <i style={{ "--bar-progress": segment.value === null ? 0 : segment.value / maxCount } as CSSProperties} />
                   </span>
                 </li>
               ))}
