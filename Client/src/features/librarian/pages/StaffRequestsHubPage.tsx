@@ -25,7 +25,6 @@ export default function StaffRequestsHubPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Circulation"
         title="Requests"
         description="Manage borrowing requests and prepare approved copies for pickup."
         compact

@@ -29,7 +29,6 @@ import {
 } from "../controllers/verificationController.js";
 import {
   getAuditLogsHandler,
-  recordAuditLogHandler,
 } from "../controllers/auditLogController.js";
 import {
   createAcademicTermHandler,
@@ -92,7 +91,6 @@ router.get("/verifications/:id/document", can("COR_REVIEW"), streamVerificationD
 
 // Audit logs
 router.get("/audit-logs", can("AUDIT_VIEW"), getAuditLogsHandler);
-router.post("/audit-logs", can("AUDIT_VIEW"), recordAuditLogHandler);
 
 // Academic terms
 router.get("/academic-terms", can("TERM_MANAGE"), getAcademicTermsHandler);

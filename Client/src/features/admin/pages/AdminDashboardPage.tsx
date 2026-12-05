@@ -20,7 +20,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { useCountUp } from "@/hooks/useCountUp";
 import { formatPeso } from "@/utils/formatCurrency";
 import * as reportsService from "@/services/reportsService";
-import { AdminKpiStrip, DashboardLiveStatus } from "@/features/dashboard/DashboardVisuals";
+import { AdminKpiStrip } from "@/features/dashboard/DashboardVisuals";
 import {
   AreaLineChart,
   ChartCard,
@@ -36,7 +36,7 @@ const QUICK = [
   { label: "Ready for pickup", to: `${ROUTES.staff.requests}?tab=release`, icon: PackageCheck },
   { label: "Returns and loans", to: ROUTES.staff.returns, icon: Undo2 },
   { label: "COR review", to: ROUTES.staff.corReview, icon: FileCheck },
-  { label: "Invite a Librarian", to: ROUTES.admin.librarians, icon: UserCog },
+  { label: "Add a librarian", to: ROUTES.admin.librarians, icon: UserCog },
   { label: "Audit logs", to: ROUTES.admin.auditLogs, icon: ScrollText },
 ];
 
@@ -111,7 +111,6 @@ export default function AdminDashboardPage() {
   return (
     <div className="page admin-dashboard">
       <PageHero
-        eyebrow="Admin"
         title="Dashboard"
         description="Live circulation counts and administration shortcuts."
       />
@@ -124,9 +123,6 @@ export default function AdminDashboardPage() {
               <span>{label}</span>
             </Link>
           ))}
-        </div>
-        <div className="dashboard-action-row__live">
-          <DashboardLiveStatus />
         </div>
       </div>
 

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
+import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
@@ -16,6 +17,7 @@ import type { BorrowingRequestStatus, StaffBorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 
+const PAGE_SIZE = 15;
 const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "RELEASE_REJECTED", "CLAIMED", "EXPIRED", "CANCELLED"];
 type Action = { kind: "approve" | "reject" | "cancel"; row: StaffBorrowingRequest };
 
@@ -26,7 +28,22 @@ export function BorrowingRequestsPanel() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | BorrowingRequestStatus>("");
   const [action, setAction] = useState<Action | null>(null);
-  const list = useAsync(() => librarianService.listStaffBorrowingRequests({ status: status || undefined, search: search || undefined }), [status, search]);
+  // The page belongs to the filters it was chosen under, so changing a filter is back to page 1 with no extra request.
+  const filterKey = `${status}|${search}`;
+  const [paged, setPaged] = useState({ key: filterKey, page: 1 });
+  const page = paged.key === filterKey ? paged.page : 1;
+  const setPage = (next: number) => setPaged({ key: filterKey, page: next });
+  const list = useAsync(
+    () => librarianService.listStaffBorrowingRequests({ status: status || undefined, search: search || undefined, page, pageSize: PAGE_SIZE }),
+    [status, search, page],
+  );
+  const meta = list.data?.meta;
+  const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
+  // Acting on the last row of the last page leaves that page empty, so step back instead of showing nothing.
+  useEffect(() => {
+    if (!list.loading && list.data && list.data.data.length === 0 && page > totalPages) setPage(totalPages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.loading, list.data, page, totalPages]);
 
   const columns: Column<StaffBorrowingRequest>[] = [
     { key: "student", header: "Student", render: (r) => `${r.student.firstName} ${r.student.lastName} (${r.student.studentNumber})` },
@@ -82,13 +99,22 @@ export function BorrowingRequestsPanel() {
           ))}
         </select>
       </div>
-      {list.loading ? (
+      {list.loading && !list.data ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : (
         <div className="card">
-          <DataTable columns={columns} rows={list.data ?? []} rowKey={(r) => r.id} empty="No requests match." />
+          <DataTable columns={columns} rows={list.data?.data ?? []} rowKey={(r) => r.id} empty="No requests match." pageSize={PAGE_SIZE} />
+          {meta && <Pagination
+            page={page}
+            totalPages={totalPages}
+            from={meta.total === 0 ? 0 : (page - 1) * meta.pageSize + 1}
+            to={Math.min(meta.total, page * meta.pageSize)}
+            total={meta.total}
+            onPrev={() => setPage(Math.max(1, page - 1))}
+            onNext={() => setPage(Math.min(totalPages, page + 1))}
+          />}
         </div>
       )}
       {(action?.kind === "approve" || action?.kind === "reject") && (
@@ -137,7 +163,7 @@ export function BorrowingRequestsPanel() {
 export default function BorrowingRequestsPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
+      <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
       <BorrowingRequestsPanel />
     </div>
   );

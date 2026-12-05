@@ -123,7 +123,6 @@ export default function FinesManagementPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Fines"
         title="Fines"
         description="Review assessed fines and waive eligible unpaid balances."
         compact

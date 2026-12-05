@@ -118,6 +118,11 @@ export async function getStudentDashboard(): Promise<StudentDashboardData> {
   return mapStudentDashboard(await apiGet<StudentDashboardData>("/me/dashboard"));
 }
 
+/** GET /me/desk-code: the student's rotating library code; valid until about 5 minutes after refreshAt. */
+export async function getDeskCode(): Promise<{ code: string; refreshAt: string }> {
+  return apiGet("/me/desk-code");
+}
+
 /** P13 GET /staff/dashboard (proposed), composed from H1, P4, P5, V1. Admin sees it too. */
 export async function getStaffDashboard(): Promise<StaffDashboardData> {
   return apiGet<StaffDashboardData>("/staff/dashboard");

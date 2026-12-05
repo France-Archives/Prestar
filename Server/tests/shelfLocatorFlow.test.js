@@ -324,6 +324,16 @@ test("Shelf Locator, Pickup Release Response, and Return Shelf Update Suite", as
     // Verify DB
     const refreshed = await BookCopy.findByPk(copyB.copy_id);
     assert.equal(refreshed.shelf_location, "Shelf-UPDATED-303");
+
+    // A body without the field is refused and leaves the shelf as it was
+    const missingRes = await mockRequest(app, {
+      method: "PATCH",
+      url: `/api/shelf-locator/copies/${copyB.copy_id}`,
+      headers: { authorization: `Bearer ${libToken}` },
+      body: {},
+    });
+    assert.equal(missingRes.status, 400);
+    assert.equal((await BookCopy.findByPk(copyB.copy_id)).shelf_location, "Shelf-UPDATED-303");
   });
 
   await t.test("10. PATCH /api/shelf-locator/bulk updates multiple copies", async () => {

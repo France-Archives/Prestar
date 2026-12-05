@@ -221,7 +221,7 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
           onConfirm={act}
         />
       )}
-      {mode === "request" && !modal && <p className="subtle">Add titles to your borrow list, review each quantity and duration, then submit. Approved copies are held for pickup; loans start at handover.</p>}
+      {mode === "request" && !modal && <p className="subtle">Add titles to your borrow list, review each title and duration, then submit. Approved copies are held for pickup; loans start at handover.</p>}
     </section>
   );
 
@@ -369,7 +369,7 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
         </dl>
         {isStudent && (
           <section className="bk-action" aria-label={mode === "reserve" ? "Reserve this book" : "Borrow this book"}>
-            {mode === "request" && <p className="subtle">Add titles to your borrow list, review each quantity and duration, then submit. Approved copies are held for pickup; loans start at handover.</p>}
+            {mode === "request" && <p className="subtle">Add titles to your borrow list, review each title and duration, then submit. Approved copies are held for pickup; loans start at handover.</p>}
             {mode === "reserve" && <p className="subtle">No copies are available. Join the reservation queue to be notified when one is offered.</p>}
             {problem && (
               <Alert kind="error">

@@ -81,8 +81,8 @@ export default function NotificationsPage() {
   return (
     <div className="page" style={{ maxWidth: 860 }}>
       {user.role === "STUDENT"
-        ? <PageHero eyebrow="Library" title="Notifications" compact actions={actions} />
-        : <PageHero eyebrow={user.role === "ADMIN" ? "Admin · notifications" : "Librarian"} title="Notifications" compact actions={actions} />}
+        ? <PageHero title="Notifications" compact actions={actions} />
+        : <PageHero title="Notifications" compact actions={actions} />}
       <p className="subtle notification-unread-count">{unreadCount} unread</p>
       {list.loading ? (
         <LoadingState rows={4} />

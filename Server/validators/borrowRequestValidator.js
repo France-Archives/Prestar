@@ -76,13 +76,24 @@ export function validateRequestId(req, res, next) {
   return next();
 }
 
-export function validateRequestListQuery(req, res, next) {
-  const { status, page, limit } = req.query;
+// "Pending,Approved" -> ["Pending", "Approved"]. Returns null when any entry is not in `allowed`.
+export function parseStatusList(raw, allowed) {
+  if (typeof raw !== "string") return null;
+  const list = [...new Set(raw.split(",").map((s) => s.trim()))];
+  return list.every((s) => allowed.has(s)) ? list : null;
+}
 
-  if (status !== undefined && status !== "" && !allowedStatuses.has(status)) {
-    return res
-      .status(400)
-      .json({ error: "status is not a valid borrow request status." });
+export function validateRequestListQuery(req, res, next) {
+  const { status, page, limit, search, id } = req.query;
+
+  let statuses;
+  if (status !== undefined && status !== "") {
+    statuses = parseStatusList(status, allowedStatuses);
+    if (!statuses) {
+      return res
+        .status(400)
+        .json({ error: "status is not a valid borrow request status." });
+    }
   }
 
   let parsedPage = 1;
@@ -103,8 +114,22 @@ export function validateRequestListQuery(req, res, next) {
     }
   }
 
+  if (search !== undefined && typeof search !== "string") {
+    return res.status(400).json({ error: "search query must be a string." });
+  }
+
+  let requestId;
+  if (id !== undefined && id !== "") {
+    requestId = parsePositiveId(id);
+    if (requestId === null) {
+      return res.status(400).json({ error: "id must be a positive integer." });
+    }
+  }
+
   req.pagination = {
-    status: status || undefined,
+    statuses,
+    search: search?.trim().slice(0, 100) || undefined,
+    id: requestId,
     page: parsedPage,
     limit: parsedLimit,
   };

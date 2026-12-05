@@ -33,9 +33,10 @@ vi.mock("@/hooks/useToast", () => ({
 
 // Mock services to return empty data quickly
 vi.mock("@/services/librarianService", () => ({
-  listStaffBorrowingRequests: vi.fn().mockResolvedValue([]),
+  listStaffBorrowingRequests: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } }),
   listBooksToRelease: vi.fn().mockResolvedValue([]),
-  listStaffLoans: vi.fn().mockResolvedValue([]),
+  listActiveLoans: vi.fn().mockResolvedValue([]),
+  listClosedLoansPage: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } }),
   reviewBorrowingRequest: vi.fn().mockResolvedValue({}),
   markLoanLost: vi.fn().mockResolvedValue({}),
 }));
@@ -146,7 +147,7 @@ describe("StaffCirculationHubPage", () => {
     );
 
     expect(screen.getByRole("tab", { name: /Returns and loans/i, selected: true })).toBeTruthy();
-    expect(await screen.findByPlaceholderText("Search student number or name…")).toBeTruthy();
+    expect(await screen.findByPlaceholderText("Search student, number, copy code or book title…")).toBeTruthy();
   });
 
   it("opens 'Extensions' tab and displays automatic approval note", async () => {

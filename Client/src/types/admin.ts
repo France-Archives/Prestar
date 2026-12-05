@@ -1,4 +1,4 @@
-import type { ISODateTime, PageParams, UUID } from "./api";
+import type { ISODateTime, PageMeta, PageParams, Paginated, UUID } from "./api";
 import type { AccountStatus, LibrarianPermission, Permission, SettingValueType, UserRole } from "./enums";
 import type { RoleRef } from "./user";
 
@@ -145,6 +145,11 @@ export interface AuditLog {
   summary: string;
   createdAt: ISODateTime;
   auditId?: UUID;
+}
+
+/** `meta.searchFrom` (YYYY-MM-DD) is set when a search with no dates was limited to the last 12 months. */
+export interface AuditLogPage extends Paginated<AuditLog> {
+  meta: PageMeta & { searchFrom?: string };
 }
 
 export interface AuditLogParams extends PageParams {

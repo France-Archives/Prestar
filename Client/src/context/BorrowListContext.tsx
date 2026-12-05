@@ -1,34 +1,75 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import type { AllowedDurationDays, BookSummary, UUID } from "@/types";
+import { ALLOWED_DURATION_DAYS, type AllowedDurationDays, type BookSummary, type UUID } from "@/types";
 
 export interface BorrowListItem {
   book: BookSummary;
-  quantity: number;
   requestedDurationDays: AllowedDurationDays;
 }
 
 interface BorrowListContextValue {
   items: BorrowListItem[];
   addBook: (book: BookSummary) => boolean;
-  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "quantity" | "requestedDurationDays">>) => void;
+  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "requestedDurationDays">>) => void;
   removeItem: (bookId: UUID) => void;
   clear: () => void;
 }
 
 const BorrowListContext = createContext<BorrowListContextValue | null>(null);
 
+// sessionStorage, not localStorage: the list survives a refresh but dies with the tab, so it is never left on a shared PC.
+const storageKey = (userId: UUID) => `prestar.borrowList.${userId}`;
+
+function forget(userId: UUID | undefined) {
+  if (!userId) return;
+  try { sessionStorage.removeItem(storageKey(userId)); } catch { /* storage unavailable: the list stays in memory only */ }
+}
+
+// Storage is untrusted (old format, hand-edited): keep only well-formed items and rebuild them without stray fields.
+function read(userId: UUID | undefined): BorrowListItem[] {
+  if (!userId) return [];
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? "null");
+    if (!Array.isArray(stored)) return [];
+    const seen = new Set<string>();
+    return stored.flatMap((entry: { book?: BookSummary; requestedDurationDays?: unknown } | null) => {
+      const book = entry?.book;
+      if (!book || typeof book.id !== "string" || !book.id || typeof book.title !== "string" || !Array.isArray(book.authors) || seen.has(book.id)) return [];
+      seen.add(book.id);
+      const days = ALLOWED_DURATION_DAYS.find((allowed) => allowed === entry.requestedDurationDays);
+      return [{ book, requestedDurationDays: days ?? 7 }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function write(userId: UUID | undefined, items: BorrowListItem[]) {
+  if (!userId) return;
+  if (items.length === 0) return forget(userId);
+  try { sessionStorage.setItem(storageKey(userId), JSON.stringify(items)); } catch { /* quota or private mode: keep working in memory */ }
+}
+
 export function BorrowListProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [items, setItems] = useState<BorrowListItem[]>([]);
+  const userId = user?.id;
+  const [list, setList] = useState(() => ({ owner: userId, items: read(userId) }));
 
-  useEffect(() => {
-    setItems([]);
-  }, [user?.id]);
+  // Logout or another user on the same tab: drop the previous user's list in the same render so it is never shown to the next one.
+  if (list.owner !== userId) {
+    forget(list.owner);
+    setList({ owner: userId, items: read(userId) });
+  }
+
+  useEffect(() => write(list.owner, list.items), [list]);
+
+  const { items } = list;
+  const setItems = (change: (current: BorrowListItem[]) => BorrowListItem[]) =>
+    setList((current) => ({ ...current, items: change(current.items) }));
 
   const addBook = (book: BookSummary) => {
     if (items.some((item) => item.book.id === book.id)) return false;
-    setItems((current) => [...current, { book, quantity: 1, requestedDurationDays: 7 }]);
+    setItems((current) => [...current, { book, requestedDurationDays: 7 }]);
     return true;
   };
 
@@ -37,7 +78,7 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
   };
 
   const removeItem = (bookId: UUID) => setItems((current) => current.filter((item) => item.book.id !== bookId));
-  const clear = () => setItems([]);
+  const clear = () => setItems(() => []);
 
   return <BorrowListContext.Provider value={{ items, addBook, updateItem, removeItem, clear }}>{children}</BorrowListContext.Provider>;
 }

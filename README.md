@@ -67,7 +67,7 @@ npm run create-admin -- <email> <password> <firstName> <lastName> <employeeNumbe
 npm run create-librarian -- <email> <password> <firstName> <lastName> <employeeNumber>
 ```
 
-All arguments are optional, but without them the script uses `admin@prestar.edu` and the password `admin123`, so always pass your own. Running it again for an existing email updates that account.
+The password (at least 8 characters) is required; the other arguments are optional (the email defaults to `admin@prestar.edu`). Running it again for an existing staff email updates that account; a student's email is refused.
 
 ## Client setup
 

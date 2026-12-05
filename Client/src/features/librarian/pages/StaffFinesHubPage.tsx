@@ -33,7 +33,6 @@ export default function StaffFinesHubPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Fines"
         title="Fines and payments"
         description="Track outstanding penalties and record cash payments at the library desk."
         compact

@@ -25,7 +25,7 @@ export default function NotificationBell() {
         <path d="M13.7 21a2 2 0 0 1-3.4 0" />
       </svg>
       {unreadCount !== null && unreadCount > 0 && (
-        <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber px-1 text-[10px] font-bold leading-none text-forest-deep">
+        <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-ink px-1 text-[11px] font-bold leading-none text-white">
           {unreadCount > 99 ? "99+" : unreadCount}
         </b>
       )}

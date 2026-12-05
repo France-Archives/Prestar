@@ -105,7 +105,7 @@ export default function BookCatalogPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Library" title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." compact />
+      <PageHero title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." compact />
       <BookFilters values={{ search, ...filters }} categories={categories.data ?? []} onChange={change} />
       <div ref={catalogRef} style={{ marginTop: 14 }}>
         {books.loading ? (
@@ -114,6 +114,7 @@ export default function BookCatalogPage() {
           <ErrorState message={books.error} onRetry={() => void books.reload()} />
         ) : (
           <>
+            <h2 className="sr-only">Results</h2>
             <p className="subtle" style={{ marginBottom: 10 }}>
               {meta?.total ?? 0} {meta?.total === 1 ? "book" : "books"}
             </p>

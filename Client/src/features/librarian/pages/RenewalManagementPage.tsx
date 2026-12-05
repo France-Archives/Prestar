@@ -48,7 +48,7 @@ export function RenewalManagementPanel() {
 export default function RenewalManagementPage() {
   return (
     <div className="page">
-      <PageHero eyebrow="Circulation" title="Renewals" description="History of renewal decisions. The new due date counts from the approval date." compact />
+      <PageHero title="Renewals" description="History of renewal decisions. The new due date counts from the approval date." compact />
       <RenewalManagementPanel />
     </div>
   );

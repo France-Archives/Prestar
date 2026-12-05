@@ -5,7 +5,6 @@ export * from "./ChartLegend";
 export * from "./ChartEmpty";
 export * from "./ChartSkeleton";
 export * from "./ChartError";
-export * from "./Sparkline";
 export * from "./RadialGauge";
 export * from "./DonutChart";
 export * from "./HBarList";

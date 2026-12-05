@@ -41,7 +41,6 @@ export default function UserManagementPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="People"
         title="Users"
         description="Students, Librarians and Admins. Suspending a student blocks borrowing, reserving and renewing but never changes existing loans or due dates."
         compact

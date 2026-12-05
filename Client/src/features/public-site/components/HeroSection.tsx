@@ -1,256 +1,119 @@
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ChevronDown, Clock, ShieldCheck } from "lucide-react";
-import { motion, useMotionValue, useTransform, useReducedMotion } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { ROUTES } from "@/app/routeConfig";
-import { useScreenEnter } from "@/hooks/useScreenEnter";
-import { staggerIn, fadeIn } from "@/lib/motion";
+import { listPublicCovers, type PublicCover } from "@/services/booksService";
 import "../styles/landing.css";
 
-const HERO_BOOKS = [
-  { id: "b1", title: "The Design of Everyday Things", callNo: "NK 1510", tone: "#1a5c48", posClass: "hero-book-pos-1", bobDelay: 0,   bobDuration: 4.8 },
-  { id: "b2", title: "Clean Architecture",            callNo: "QA 76.76", tone: "#0b3d32", posClass: "hero-book-pos-2", bobDelay: 0.6, bobDuration: 5.2 },
-  { id: "b3", title: "Structure and Interpretation",  callNo: "QA 76.6",  tone: "#335c67", posClass: "hero-book-pos-3", bobDelay: 1.2, bobDuration: 4.4 },
-  { id: "b4", title: "Design Patterns",               callNo: "QA 76.73", tone: "#9e2a2b", posClass: "hero-book-pos-4", bobDelay: 1.8, bobDuration: 5.6 },
-  { id: "b5", title: "Introduction to Algorithms",    callNo: "QA 76.9",  tone: "#8c6430", posClass: "hero-book-pos-5", bobDelay: 2.2, bobDuration: 4.6 },
+// Used only when the catalog's covers can't be loaded.
+const FALLBACK_BOOKS = [
+  { id: "b1", title: "Clean Architecture",            tone: "#0b3d32" },
+  { id: "b2", title: "The Design of Everyday Things", tone: "#1a5c48" },
+  { id: "b3", title: "Structure and Interpretation",  tone: "#335c67" },
 ];
 
-const CHIPS = [
-  { text: "Live shelf availability", icon: CheckCircle2, posClass: "hero-chip-pos-1", bobDelay: 0.3, bobDuration: 4.2 },
-  { text: "3-day pickup window",    icon: Clock,        posClass: "hero-chip-pos-2", bobDelay: 1.0, bobDuration: 4.9 },
-  { text: "Automated FIFO waitlist", icon: ShieldCheck, posClass: "hero-chip-pos-3", bobDelay: 1.6, bobDuration: 5.4 },
-];
+const FAN_SIZE = 5;
+
+/** Five real covers fanned out, the middle one in front. */
+function CoverFan({ covers }: { covers: PublicCover[] }) {
+  const mid = (covers.length - 1) / 2;
+  return (
+    <ul className="hero-fan" aria-label="Books in the library">
+      {covers.map((c, i) => {
+        const offset = i - mid;
+        const depth = Math.abs(offset);
+        return (
+          <li
+            key={c.id}
+            className="hero-fan__item"
+            style={{ "--x": offset, "--depth": depth, "--order": i, zIndex: 10 - depth } as CSSProperties}
+          >
+            <Link to={ROUTES.login} className="hero-fan__cover" aria-label={`${c.title}: log in to request it`}>
+              <img src={c.coverUrl} alt="" loading="eager" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function FallbackBooks() {
+  return (
+    <div className="hero-books-stage" aria-hidden="true">
+      {FALLBACK_BOOKS.map((b) => (
+        <div key={b.id} className="book3d-wrapper" style={{ "--book-tone": b.tone } as CSSProperties}>
+          <div className="book3d">
+            <div className="book3d__face book3d__front">
+              <div className="book3d__front-rule" />
+              <div className="book3d__front-title">{b.title}</div>
+            </div>
+            <div className="book3d__face book3d__back" />
+            <div className="book3d__spine">
+              <span className="book3d__spine-text">{b.title}</span>
+            </div>
+            <div className="book3d__pages" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function HeroSection() {
-  const reducedMotion = useReducedMotion() ?? false;
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [covers, setCovers] = useState<PublicCover[] | null>(null);
+  const [broken, setBroken] = useState<string[]>([]);
 
   useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
+    let live = true;
+    listPublicCovers()
+      .then((c) => live && setCovers(c))
+      .catch(() => live && setCovers([]));
+    return () => {
+      live = false;
+    };
   }, []);
 
-  // Cursor parallax
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateY = useTransform(mouseX, [-0.5, 0.5], [-12, 12]);
-  const rotateX = useTransform(mouseY, [-0.5, 0.5], [10, -10]);
+  // Drop covers whose image fails to load (checked before they join the fan, so the fan never has a hole).
+  useEffect(() => {
+    covers?.forEach((c) => {
+      const img = new Image();
+      img.onerror = () => setBroken((b) => (b.includes(c.id) ? b : [...b, c.id]));
+      img.src = c.coverUrl;
+    });
+  }, [covers]);
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (reducedMotion || !isDesktop) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
-      mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
-    },
-    [reducedMotion, isDesktop, mouseX, mouseY]
-  );
-
-  const handleMouseLeave = useCallback(() => {
-    mouseX.set(0);
-    mouseY.set(0);
-  }, [mouseX, mouseY]);
-
-  const scrollToNext = () => {
-    document.getElementById("snap-how")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  // Screen-enter animation — replays each visit
-  const sectionRef = useScreenEnter(
-    useCallback(async (el: HTMLElement, reduced: boolean) => {
-      // Query elements inside this section
-      const lines  = el.querySelectorAll<HTMLElement>(".hero-headline__line");
-      const svg    = el.querySelector<SVGPathElement>(".hero-headline__underline path");
-      const books  = el.querySelectorAll<HTMLElement>(".book3d-wrapper");
-      const chips  = el.querySelectorAll<HTMLElement>(".glass-chip");
-
-      if (reduced) {
-        // Reduced motion: simple fades only
-        [lines, books, chips].forEach(group => {
-          Array.from(group).forEach((e, i) => {
-            (e as HTMLElement).style.opacity = "0";
-            (e as HTMLElement).style.transform = "none";
-            fadeIn(e, i * 0.06);
-          });
-        });
-        return;
-      }
-
-      // --- Full animation sequence ---
-
-      // 1. Reset everything hidden
-      Array.from(lines).forEach(l => { l.style.opacity = "0"; l.style.transform = "translateY(28px)"; });
-      if (svg) { svg.style.strokeDasharray = "260"; svg.style.strokeDashoffset = "260"; svg.style.transition = "none"; }
-      Array.from(books).forEach(b => { b.style.opacity = "0"; b.style.transform = "translateY(50px) scale(0.88)"; });
-      Array.from(chips).forEach(c => { c.style.opacity = "0"; c.style.transform = "scale(0.7)"; });
-
-      // 2. Headline lines slide up, staggered
-      await Promise.all(staggerIn(Array.from(lines), "translateY(28px)", { stagger: 0.1, duration: 0.6, baseDelay: 0.05 }));
-
-      // 3. Gold underline draws
-      if (svg) {
-        await new Promise<void>(resolve => {
-          requestAnimationFrame(() => {
-            svg.style.transition = "stroke-dashoffset 0.55s cubic-bezier(0.16,1,0.3,1)";
-            svg.style.strokeDashoffset = "0";
-            setTimeout(resolve, 580);
-          });
-        });
-      }
-
-      // 4. Books rise one by one
-      await Promise.all(
-        staggerIn(Array.from(books), "translateY(50px) scale(0.88)", {
-          stagger: 0.1, duration: 0.6, baseDelay: 0, bounce: true,
-        })
-      );
-
-      // 5. Chips pop in
-      await Promise.all(
-        staggerIn(Array.from(chips), "scale(0.7)", { stagger: 0.09, duration: 0.45 })
-      );
-    }, []),
-    0.55
-  );
+  const fan = (covers ?? []).filter((c) => !broken.includes(c.id)).slice(0, FAN_SIZE);
 
   return (
-    <section
-      className="hero-wrap land-grain"
-      aria-label="Hero"
-      ref={el => { (sectionRef as React.MutableRefObject<HTMLElement | null>).current = el; }}
-    >
+    <section className="hero-wrap" aria-label="Hero">
       <div className="land-container">
         <div className="hero-grid">
-          {/* Left: Headlines & CTAs */}
           <div className="hero-content">
-            <motion.div
-              className="hero-badge"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <span className="hero-badge__dot" aria-hidden="true" />
-              <span>University Library Borrowing System</span>
-            </motion.div>
-
-            <h1 className="hero-headline" style={{ willChange: "opacity, transform" }}>
-              <span className="hero-headline__line" style={{ opacity: 0, transform: "translateY(28px)" }}>Find it.</span>
-              <span className="hero-headline__line" style={{ opacity: 0, transform: "translateY(28px)" }}>Request it.</span>
-              <span className="hero-headline__line hero-headline__accent-wrap" style={{ opacity: 0, transform: "translateY(28px)" }}>
-                <em>Pick it up.</em>
-                <svg
-                  className="hero-headline__underline"
-                  viewBox="0 0 240 10"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M3 7C70 2 170 2 237 7"
-                    stroke="#b98a4a"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    style={{ strokeDasharray: 260, strokeDashoffset: 260 }}
-                  />
-                </svg>
-              </span>
+            <h1 className="hero-headline">
+              <span className="hero-headline__line">Find it.</span>
+              <span className="hero-headline__line">Request it.</span>
+              <span className="hero-headline__line">Pick it up.</span>
             </h1>
 
-            <motion.p
-              className="hero-lead"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            >
+            <p className="hero-lead">
               The unified library borrowing portal for enrolled students.
               Check live catalog holdings, request high-demand textbooks, and enjoy
               streamlined counter pickups within 3 days.
-            </motion.p>
+            </p>
 
-            <motion.div
-              className="hero-actions"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            >
+            <div className="hero-actions">
               <Link to={ROUTES.signup} className="hero-btn-primary" aria-label="Create a student account">
                 <span>Create a student account</span>
                 <ArrowRight size={18} className="hero-btn-primary__arrow" aria-hidden="true" />
               </Link>
               <a href="#snap-how" className="hero-btn-secondary" aria-label="See how it works">See how it works</a>
-            </motion.div>
+            </div>
           </div>
 
-          {/* Right: 3D Books Cluster */}
-          <div
-            className="hero-visual"
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            aria-hidden="true"
-          >
-            <div className="hero-blob hero-blob--1" />
-            <div className="hero-blob hero-blob--2" />
-
-            <motion.div
-              className="hero-books-stage"
-              style={!reducedMotion && isDesktop ? { rotateX, rotateY } : undefined}
-            >
-              {HERO_BOOKS.map((b) => (
-                <div
-                  key={b.id}
-                  className={`book3d-wrapper ${b.posClass}`}
-                  style={{ "--book-tone": b.tone, opacity: 0, transform: "translateY(50px) scale(0.88)" } as CSSProperties}
-                >
-                  <motion.div
-                    className="book3d"
-                    animate={!reducedMotion ? { y: [0, -8, 0] } : undefined}
-                    transition={{ duration: b.bobDuration, repeat: Infinity, repeatType: "reverse", ease: "easeInOut", delay: b.bobDelay }}
-                  >
-                    <div className="book3d__face book3d__front">
-                      <div className="book3d__front-rule" />
-                      <div className="book3d__front-title">{b.title}</div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", fontSize: "0.5625rem", letterSpacing: "0.08em", opacity: 0.85 }}>
-                        <span>{b.callNo}</span>
-                        <span className="book3d__front-logo">PRESTAR</span>
-                      </div>
-                    </div>
-                    <div className="book3d__face book3d__back" />
-                    <div className="book3d__spine">
-                      <span className="book3d__spine-text">{b.title}</span>
-                      <span style={{ fontSize: "0.5rem", color: "#b98a4a", marginTop: "auto", fontWeight: 700 }}>{b.callNo}</span>
-                    </div>
-                    <div className="book3d__pages" />
-                  </motion.div>
-                </div>
-              ))}
-
-              {CHIPS.map((chip) => {
-                const Icon = chip.icon;
-                return (
-                  <motion.div
-                    key={chip.text}
-                    className={`glass-chip ${chip.posClass}`}
-                    style={{ opacity: 0, transform: "scale(0.7)" }}
-                    animate={!reducedMotion ? { y: [0, -6, 0] } : undefined}
-                    transition={{ duration: chip.bobDuration, repeat: Infinity, repeatType: "reverse", ease: "easeInOut", delay: chip.bobDelay }}
-                  >
-                    <span className="glass-chip__icon"><Icon size={14} /></span>
-                    <span>{chip.text}</span>
-                  </motion.div>
-                );
-              })}
-            </motion.div>
+          <div className="hero-visual">
+            {covers === null ? null : fan.length >= 3 ? <CoverFan covers={fan} /> : <FallbackBooks />}
           </div>
-        </div>
-
-        {/* Scroll cue */}
-        <div style={{ textAlign: "center", marginTop: "clamp(0.5rem, 1.5vh, 1.25rem)" }}>
-          <button type="button" className="hero-scroll-cue" onClick={scrollToNext} aria-label="Scroll to how it works">
-            <span>See how it works</span>
-            <ChevronDown size={18} className="hero-scroll-cue__chevron" aria-hidden="true" />
-          </button>
         </div>
       </div>
     </section>

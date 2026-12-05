@@ -31,7 +31,6 @@ export default function StaffCirculationHubPage() {
   return (
     <div className="page">
       <PageHero
-        eyebrow="Circulation"
         title="Loans and returns"
         description="Confirm returns, record copy condition, review renewals and manage the waitlist."
         compact

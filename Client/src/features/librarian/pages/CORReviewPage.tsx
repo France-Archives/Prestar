@@ -45,7 +45,7 @@ export default function CORReviewPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="Verification" title="Registration review (COR)" description="Approve or reject each student's Certificate of Registration. A rejection needs a reason, and the student may resubmit." compact />
+      <PageHero title="Registration review (COR)" description="Approve or reject each student's Certificate of Registration. A rejection needs a reason, and the student may resubmit." compact />
       <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, term or file…" />
       </div>

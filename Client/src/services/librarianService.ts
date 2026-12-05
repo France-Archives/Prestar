@@ -15,6 +15,7 @@ import type {
   StaffFine,
   StaffLoan,
   BorrowingRequestStatus,
+  Paginated,
   UUID,
 } from "@/types";
 import { COPY_CONDITIONS } from "@/types";
@@ -69,6 +70,22 @@ async function fetchPaginatedRows(url: string, params: Record<string, unknown>, 
   return rows.map(backendRow);
 }
 
+// One page of a server list. Both staff lists answer { [property]: rows, pagination: { total, page, limit } }.
+async function fetchPage<T>(
+  url: string,
+  params: { page: number; limit: number } & Record<string, unknown>,
+  property: string,
+  map: (row: unknown) => T,
+): Promise<Paginated<T>> {
+  const body = backendRow((await apiClient.get<unknown>(url, { params })).data);
+  const pagination = body.pagination && typeof body.pagination === "object" ? body.pagination as BackendRow : {};
+  const rows = Array.isArray(body[property]) ? body[property] as unknown[] : [];
+  return {
+    data: rows.map(map),
+    meta: { page: params.page, pageSize: params.limit, total: Number(pagination.total ?? rows.length) },
+  };
+}
+
 function mapStaffLoan(value: unknown): StaffLoan {
   const row = backendRow(value);
   const student = row.student && typeof row.student === "object" ? row.student as BackendRow : {};
@@ -104,18 +121,18 @@ function mapStaffLoan(value: unknown): StaffLoan {
   };
 }
 
-function mapStaffRequest(value: unknown, loan?: BackendRow): StaffBorrowingRequest {
+function mapStaffRequest(value: unknown): StaffBorrowingRequest {
   const row = backendRow(value);
   const student = row.student && typeof row.student === "object" ? row.student as BackendRow : {};
   const book = row.book && typeof row.book === "object" ? row.book as BackendRow : {};
-  const copy = loan?.copy && typeof loan.copy === "object" ? loan.copy as BackendRow : {};
+  const copy = row.copy && typeof row.copy === "object" ? row.copy as BackendRow : null;
   const name = String(student.name ?? "").trim().split(/\s+/);
   const status = requestStatus(row.status);
   return {
     id: String(row.id ?? row.requestId ?? row.request_id),
     bookId: String(row.bookId ?? row.book_id ?? book.id ?? ""),
     bookTitle: String(row.bookTitle ?? book.title ?? "Unknown title"),
-    assignedCopyId: loan ? String(loan.copyId ?? loan.copy_id ?? copy.id ?? copy.copy_id ?? "") : null,
+    assignedCopyId: copy ? String(copy.id ?? "") : null,
     requestedDurationDays: Number(row.requestedDurationDays ?? row.requested_days ?? 0),
     status,
     requestedAt: String(row.requestedAt ?? row.request_date ?? ""),
@@ -133,11 +150,8 @@ function mapStaffRequest(value: unknown, loan?: BackendRow): StaffBorrowingReque
       firstName: String(student.firstName ?? name[0] ?? ""),
       lastName: String(student.lastName ?? name.slice(1).join(" ")),
     },
-    copy: loan
-      ? {
-          id: String(loan.copyId ?? loan.copy_id ?? copy.id ?? copy.copy_id ?? ""),
-          barcode: String(copy.accessionNo ?? copy.accession_no ?? copy.barcode ?? ""),
-        }
+    copy: copy
+      ? { id: String(copy.id ?? ""), barcode: String(copy.accessionNo ?? "") }
       : null,
   };
 }
@@ -208,12 +222,6 @@ function mapPickupCheck(value: unknown, studentId: UUID): PenaltyCheck {
   };
 }
 
-function matches(search: string | undefined, ...fields: (string | null | undefined)[]): boolean {
-  if (!search?.trim()) return true;
-  const q = search.trim().toLowerCase();
-  return fields.some((f) => f?.toLowerCase().includes(q));
-}
-
 // ---------- Books to Release and handover ----------
 
 /** H1 GET /staff/books-to-release: APPROVED requests, earliest pickup deadline first. */
@@ -255,7 +263,7 @@ export async function getHandoverDetails(requestId: UUID): Promise<HandoverDetai
       attemptsAvailable: false,
     };
   }
-  const request = (await listStaffBorrowingRequests()).find((r) => r.id === requestId);
+  const request = (await listStaffBorrowingRequests({ id: requestId, pageSize: 1 })).data[0];
   if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
   const awaiting = request.status === "APPROVED";
   return {
@@ -273,8 +281,7 @@ export async function checkHandoverEligibility(requestId: UUID): Promise<Penalty
     const check = (await apiClient.get<unknown>(`/borrow-requests/${id}/pickup-check`)).data;
     return mapPickupCheck(check, String(id));
   } catch {
-    const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-      .find((item) => item.id === String(id));
+    const request = await findApprovedRequest(id);
     if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
     const loans = await reservedStaffLoans();
     const reserved = loans.find((loan) => String(loan.requestId ?? loan.request_id) === String(id));
@@ -288,8 +295,7 @@ export async function checkHandoverEligibility(requestId: UUID): Promise<Penalty
 /** H4 POST /staff/borrowing-requests/:id/reject-handover. The release cannot proceed. Reason required. */
 export async function rejectHandover(requestId: UUID, req: RejectHandoverRequest): Promise<StaffBorrowingRequest> {
   const id = positiveIntegerId(requestId, "Request id");
-  const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-    .find((item) => item.id === String(id));
+  const request = await findApprovedRequest(id);
   if (!request) fail("NOT_FOUND", "We could not find an approved request awaiting handover.");
   const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/reject-handover`, {
     reason_code: req.reasonCode,
@@ -305,8 +311,7 @@ export async function rejectHandover(requestId: UUID, req: RejectHandoverRequest
 /** H5 POST /staff/borrowing-requests/:id/claim ("Confirm Handover"). The ONLY place a loan is created from a request. */
 export async function claimHandover(requestId: UUID, req: ClaimRequest): Promise<Loan> {
   const id = positiveIntegerId(requestId, "Request id");
-  const request = (await listStaffBorrowingRequests({ status: "APPROVED" }))
-    .find((item) => item.id === String(id));
+  const request = await findApprovedRequest(id);
   if (!request?.copy) fail("NOT_FOUND", "The approved request or its assigned copy was not found.");
   const response = backendRow((await apiClient.post<unknown>(`/borrow-requests/${id}/confirm-handover`, {
     copy_barcode: req.copyBarcode,
@@ -327,9 +332,11 @@ export async function claimHandover(requestId: UUID, req: ClaimRequest): Promise
 
 // ---------- all requests, cancel, expire ----------
 
-/** P8 GET /staff/borrowing-requests: all requests including non-APPROVED. */
-export async function listStaffBorrowingRequests(params: { status?: BorrowingRequestStatus; search?: string } = {}): Promise<StaffBorrowingRequest[]> {
-  const statusMap: Partial<Record<BorrowingRequestStatus, string>> = {
+/** P8 GET /borrow-requests: one page of staff requests. No status means every status, still one call. */
+export async function listStaffBorrowingRequests(
+  params: { status?: BorrowingRequestStatus; search?: string; id?: UUID; page?: number; pageSize?: number } = {},
+): Promise<Paginated<StaffBorrowingRequest>> {
+  const statusMap: Record<BorrowingRequestStatus, string> = {
     PENDING: "Pending",
     APPROVED: "Approved",
     RELEASE_REJECTED: "Rejected",
@@ -337,29 +344,18 @@ export async function listStaffBorrowingRequests(params: { status?: BorrowingReq
     CANCELLED: "Cancelled",
     EXPIRED: "Expired",
   };
-  const statuses = params.status && statusMap[params.status]
-    ? [statusMap[params.status]!]
-    : ["Pending", "Approved", "Rejected", "Cancelled", "Fulfilled", "Expired"];
-  const rowGroups = await Promise.all(statuses.map((status) =>
-    fetchPaginatedRows("/borrow-requests", { status }, "requests"),
-  ));
-  const rows = rowGroups.flat();
-  const reserved = statuses.includes("Approved") ? await reservedStaffLoans() : [];
-  const loansByRequest = new Map(reserved.map((loan) => [
-    String(loan.requestId ?? loan.request_id),
-    loan,
-  ]));
-  return rows
-    .map((row) => mapStaffRequest(row, loansByRequest.get(String(row.id ?? row.request_id))))
-    .filter((request) => !params.search || matches(
-      params.search,
-      request.bookTitle,
-      request.student.firstName,
-      request.student.lastName,
-      request.student.studentNumber,
-      request.copy?.barcode,
-    ))
-    .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  return fetchPage("/borrow-requests", {
+    status: params.status ? statusMap[params.status] : Object.values(statusMap).join(","),
+    search: params.search?.trim() || undefined,
+    id: params.id,
+    page: params.page ?? 1,
+    limit: params.pageSize ?? 15,
+  }, "requests", mapStaffRequest);
+}
+
+// Looks the request up by id, so it is found whichever page of the list it would be on.
+async function findApprovedRequest(id: number): Promise<StaffBorrowingRequest | undefined> {
+  return (await listStaffBorrowingRequests({ status: "APPROVED", id: String(id), pageSize: 1 })).data[0];
 }
 
 /** POST /borrow-requests/:id/review. The Server accepts review decisions for pending requests. */
@@ -387,22 +383,20 @@ export async function cancelBorrowingRequestAsStaff(requestId: UUID, reason: str
 
 // ---------- loans, returns, lost ----------
 
-/** P4 GET /staff/loans */
-export async function listStaffLoans(params: { status?: LoanStatus; overdueOnly?: boolean; search?: string } = {}): Promise<StaffLoan[]> {
-  const statuses = params.status === "ACTIVE" ? "Borrowed"
-    : params.status === "RETURNED" ? "Returned"
-      : params.status === "LOST" ? "Lost"
-        : "Borrowed,Returned,Lost";
-  const rows = await fetchPaginatedRows("/borrowed-books", {
-    status: statuses,
+/** P4 GET /staff/loans: every loan that is out right now (bounded by what is currently borrowed). */
+export async function listActiveLoans(): Promise<StaffLoan[]> {
+  const rows = await fetchPaginatedRows("/borrowed-books", { status: "Borrowed" }, "loans");
+  return rows.map(mapStaffLoan).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+}
+
+/** Returned and lost loans, newest first, one server page at a time. `search` is matched by the Server. */
+export async function listClosedLoansPage(params: { search?: string; page?: number; pageSize?: number } = {}): Promise<Paginated<StaffLoan>> {
+  return fetchPage("/borrowed-books", {
+    status: "Returned,Lost",
     search: params.search?.trim() || undefined,
-  }, "loans");
-  return rows
-    .map(mapStaffLoan)
-    .filter((l) => !params.status || l.status === params.status)
-    .filter((l) => !params.overdueOnly || l.overdueDays > 0)
-    .filter((l) => matches(params.search, l.bookTitle, l.copyBarcode, l.student.firstName, l.student.lastName, l.student.studentNumber))
-    .sort((a, b) => (a.status === "ACTIVE" ? 0 : 1) - (b.status === "ACTIVE" ? 0 : 1) || a.dueAt.localeCompare(b.dueAt));
+    page: params.page ?? 1,
+    limit: params.pageSize ?? 15,
+  }, "loans", mapStaffLoan);
 }
 
 /** H6 POST /staff/loans/:loanId/return (wired to POST /borrowed-books/:id/return) */
@@ -493,4 +487,9 @@ export interface StaffStudentRow {
 export async function listStudents(params: { search?: string } = {}): Promise<StaffStudentRow[]> {
   const rows = await apiGet<StaffStudentRow[]>("/staff/students", { search: params.search });
   return rows;
+}
+
+/** GET /staff/desk-code/:code: the student who owns a library code shown on their phone (or typed by a scanner). */
+export async function lookupDeskCode(code: string): Promise<StaffStudentRow> {
+  return apiGet<StaffStudentRow>(`/staff/desk-code/${encodeURIComponent(code.trim())}`);
 }

@@ -104,6 +104,14 @@ export function validateShelfSearchQuery(req, res, next) {
 
 export function validateUpdateShelfLocation(req, res, next) {
   const rawShelf = req.body?.shelfLocation ?? req.body?.shelf_location;
+  // A missing field must not clear the shelf; clearing needs an explicit null or "".
+  if (rawShelf === undefined) {
+    return res.status(400).json({
+      code: "VALIDATION_ERROR",
+      error: "shelfLocation is required (send null to clear it).",
+      message: "shelfLocation is required (send null to clear it).",
+    });
+  }
 
   if (rawShelf !== undefined && rawShelf !== null) {
     if (typeof rawShelf !== "string") {

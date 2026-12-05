@@ -11,7 +11,7 @@ export default function LibrarianManagementPage() {
 
   return (
     <div className="page">
-      <PageHero eyebrow="People" title="Librarians" description="Create a Librarian account." compact />
+      <PageHero title="Librarians" description="Create a Librarian account." compact />
       <Card>
         <StaffAccountForm
           role="Librarian"

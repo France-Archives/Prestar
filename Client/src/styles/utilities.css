@@ -1,5 +1,5 @@
-/* Reusable PRESTAR component classes. One system: cream canvas, paper surfaces, thin dividers, Playfair headings,
-   Roboto UI text. Cards are kept for items and tables; section blocks are flat and use headings and dividers. */
+/* Reusable PRESTAR component classes. One system: cream canvas, paper surfaces, thin dividers, Literata headings,
+   Figtree UI text. Cards are kept for items and tables; section blocks are flat and use headings and dividers. */
 
 /* ---------- Layout ---------- */
 .page {
@@ -21,18 +21,10 @@
   margin-top: 6px;
   line-height: 1.5;
 }
-.eyebrow {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-amber-ink);
-}
 .subtle {
   font-size: 0.875rem;
   color: var(--color-muted);
+  text-wrap: pretty;
 }
 .stack {
   display: flex;
@@ -173,7 +165,7 @@ div.card:has(> .table-wrap) {
   gap: 4px;
   padding: 16px 18px;
   text-align: left;
-  border-left: 3px solid var(--color-sage);
+  border: 1px solid var(--color-line-soft);
   border-radius: var(--radius-md);
   box-shadow: none;
 }
@@ -218,7 +210,7 @@ div.card:has(> .table-wrap) {
     background var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease),
     box-shadow var(--dur) var(--ease),
-    transform var(--dur) var(--ease-spring);
+    transform var(--dur) var(--ease-out-expo);
 }
 .btn:hover {
   text-decoration: none;
@@ -348,7 +340,7 @@ div.card:has(> .table-wrap) {
   width: 100%;
   min-height: var(--control-h);
   padding: 0 14px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-control);
   background: #fff;
   font-size: 0.9375rem;
@@ -368,7 +360,7 @@ div.card:has(> .table-wrap) {
 }
 .input::placeholder,
 .textarea::placeholder {
-  color: #97a29b;
+  color: var(--color-placeholder);
 }
 .input:hover,
 .select:hover,
@@ -1096,7 +1088,7 @@ div.card:has(> .table-wrap) {
   border: 1px dashed var(--color-line);
   border-radius: var(--radius-lg);
 }
-.empty h3 {
+.empty h2 {
   font-size: 1.1rem;
 }
 .empty::before {
@@ -1126,7 +1118,6 @@ div.card:has(> .table-wrap) {
   max-width: min(440px, calc(100vw - 32px));
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  border-left: 4px solid var(--color-amber);
   background: var(--color-forest-deep);
   color: #fff;
   font-size: 0.875rem;

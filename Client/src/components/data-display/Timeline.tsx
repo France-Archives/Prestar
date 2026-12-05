@@ -15,7 +15,7 @@ export default function Timeline({ items, empty = "No history yet." }: { items: 
         <li
           key={i.id}
           style={{
-            borderLeft: "4px solid var(--color-green)",
+            border: "1px solid var(--color-line-soft)",
             background: "var(--color-cream)",
             borderRadius: "var(--radius-sm)",
             padding: "8px 12px",

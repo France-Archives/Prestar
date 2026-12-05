@@ -6,6 +6,7 @@ import {
   getBooksToRelease,
   getStaffDashboard,
   getStaffStudentPenaltyCheck,
+  getStudentByDeskCode,
   listStaffStudents,
 } from "../controllers/staffDashboardController.js";
 
@@ -20,6 +21,7 @@ router.get("/staff/books-to-release", authMiddleware, staffOnly, getBooksToRelea
 
 // Staff circulation student lookup and penalty check
 router.get("/staff/students", authMiddleware, staffOnly, listStaffStudents);
+router.get("/staff/desk-code/:code", authMiddleware, staffOnly, getStudentByDeskCode);
 router.get("/staff/students/:studentId/penalty-check", authMiddleware, staffOnly, getStaffStudentPenaltyCheck);
 
 export default router;

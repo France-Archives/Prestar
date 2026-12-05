@@ -10,6 +10,7 @@ import type {
   RoleRef,
   RoleRequest,
   AuditLog,
+  AuditLogPage,
   AuditLogParams,
   CorSummary,
   CorVerification,
@@ -350,7 +351,7 @@ export const setUserRoles = (userId: UUID, roles: string[]): Promise<{ roles: Ro
 // ---------- audit logs ----------
 
 /** GET /admin/audit-logs with server-side filters and pagination. */
-export async function listAuditLogs(params: AuditLogParams = {}): Promise<Paginated<AuditLog>> {
+export async function listAuditLogs(params: AuditLogParams = {}): Promise<AuditLogPage> {
   try {
     const response = (await apiClient.get<unknown>("/admin/audit-logs", {
       params: {
@@ -406,7 +407,10 @@ export async function listAuditLogs(params: AuditLogParams = {}): Promise<Pagina
     });
     return {
       data,
-      meta: { page: meta.page, pageSize: meta.pageSize, total: meta.total },
+      meta: {
+        page: meta.page, pageSize: meta.pageSize, total: meta.total,
+        ...(typeof meta.searchFrom === "string" && { searchFrom: meta.searchFrom }),
+      },
     };
   } catch (error) {
     throw toApiError(error);

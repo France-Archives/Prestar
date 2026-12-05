@@ -10,7 +10,6 @@ export default function CreateAdminPage() {
   return (
     <div className="page" style={{ maxWidth: 820 }}>
       <PageHero
-        eyebrow="Administration"
         title="Create admin"
         description="Create an account with full administrative access."
         compact

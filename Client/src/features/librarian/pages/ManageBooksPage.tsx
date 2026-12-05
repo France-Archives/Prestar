@@ -146,7 +146,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
     <div className={hideHero ? "panel-content manage-books-page" : "page manage-books-page"}>
       {!hideHero && (
         <PageHero
-          eyebrow="Catalog"
           title="Books"
           description="Search and browse the catalog. Titles with active loans, requests, or reservations cannot be archived."
           compact
