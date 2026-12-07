@@ -1,13 +1,12 @@
+import { useState, type KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { getOverdueSeverity } from "./tokens";
-import { ChartEmpty } from "./ChartEmpty";
+import { CHART_COLORS, getOverdueSeverity } from "./tokens";
 import "./charts.css";
 
 export interface RadialGaugeProps {
-  value: number; // e.g. overdue loans count
-  total: number; // e.g. active loans count
-  label?: string; // e.g. "overdue"
-  unit?: string;
+  value: number;
+  total: number;
+  label?: string;
   size?: number;
   className?: string;
 }
@@ -16,140 +15,134 @@ export function RadialGauge({
   value,
   total,
   label = "overdue",
-  size = 200,
+  size = 168,
   className = "",
 }: RadialGaugeProps) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(useReducedMotion());
+  const [focusedDetail, setFocusedDetail] = useState(false);
 
-  if (total <= 0) {
-    return <ChartEmpty message="No active loans to calculate overdue share." />;
-  }
-
-  const ratio = Math.max(0, Math.min(1, value / total));
+  const safeValue = Math.max(0, value);
+  const safeTotal = Math.max(0, total);
+  const ratio = safeTotal > 0 ? Math.max(0, Math.min(1, safeValue / safeTotal)) : 0;
   const percent = Math.round(ratio * 100);
-  const severity = getOverdueSeverity(ratio);
+  const severity = safeValue === 0
+    ? { color: CHART_COLORS.green, tone: "green" as const, label: "All clear" }
+    : getOverdueSeverity(ratio);
 
-  // 180-degree semicircular gauge from left to right
-  const radius = 68;
+  const radius = 64;
   const strokeWidth = 12;
-  const arcLength = Math.PI * radius; // length of half circle
+  const arcLength = Math.PI * radius;
   const dashOffset = arcLength * (1 - ratio);
 
-  // Knob indicator position
   const angle = Math.PI - ratio * Math.PI;
   const knobX = 100 + radius * Math.cos(angle);
-  const knobY = 92 - radius * Math.sin(angle);
+  const knobY = 90 - radius * Math.sin(angle);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && focusedDetail) {
+      e.preventDefault();
+      setFocusedDetail(false);
+    }
+  };
+
+  const detailText =
+    safeTotal === 0
+      ? "No active loans right now."
+      : safeValue === 0
+        ? `0 of ${safeTotal.toLocaleString()} active loans are past due.`
+        : `${safeValue.toLocaleString()} of ${safeTotal.toLocaleString()} active loans are past due (${percent}%).`;
 
   return (
-    <div
-      className={`chart-gauge ${className}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        width: "100%",
-        padding: "8px 0 14px",
-      }}
-    >
-      <svg
-        viewBox="0 0 200 115"
-        style={{ width: "100%", maxWidth: `${size}px`, overflow: "visible" }}
-        role="img"
-        aria-label={`${percent}% ${label}: ${value} of ${total} active loans. Status: ${severity.label}.`}
+    <div className={`chart-gauge ${className}`} onKeyDown={handleKeyDown}>
+      <button
+        type="button"
+        className={`chart-gauge__trigger${focusedDetail ? " is-active" : ""}`}
+        onClick={() => setFocusedDetail((prev) => !prev)}
+        aria-pressed={focusedDetail}
+        aria-label={`${percent}% ${label}: ${detailText} Status: ${severity.label}.`}
       >
-        {/* Background track */}
-        <path
-          d="M 32 92 A 68 68 0 0 1 168 92"
-          fill="none"
-          stroke="var(--color-line-soft, #e7e5d8)"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-        />
-
-        {/* Value arc */}
-        <motion.path
-          d="M 32 92 A 68 68 0 0 1 168 92"
-          fill="none"
-          stroke={severity.color}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={`${arcLength} ${arcLength}`}
-          initial={reducedMotion ? false : { strokeDashoffset: arcLength }}
-          animate={{ strokeDashoffset: dashOffset }}
-          transition={{ duration: reducedMotion ? 0 : 0.8, ease: "easeOut" }}
-        />
-
-        {/* Knob */}
-        {ratio > 0 && (
-          <circle
-            cx={knobX}
-            cy={knobY}
-            r="7"
-            fill={severity.color}
-            stroke="#ffffff"
-            strokeWidth="2"
-            style={{ filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.18))" }}
-          />
-        )}
-
-        {/* Centered percentage */}
-        <text
-          x="100"
-          y="74"
-          textAnchor="middle"
-          fill="var(--color-forest-deep, #07352c)"
-          style={{
-            fontFamily: "var(--font-serif, serif)",
-            fontSize: "2rem",
-            fontWeight: 700,
-          }}
-        >
-          {percent}%
-        </text>
-
-        {/* Sub-label */}
-        <text
-          x="100"
-          y="93"
-          textAnchor="middle"
-          fill="var(--color-muted, #5e6c64)"
-          style={{
-            fontSize: "0.75rem",
-            fontWeight: 600,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-          }}
-        >
-          {label}
-        </text>
-      </svg>
-
-      {/* Real numbers description: e.g. "4 of 8 active loans" */}
-      <div
-        style={{
-          marginTop: "4px",
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          fontSize: "0.8125rem",
-          fontWeight: 600,
-          color: "var(--color-heading, #07352c)",
-        }}
-      >
-        <span
-          style={{
-            width: "8px",
-            height: "8px",
-            borderRadius: "50%",
-            backgroundColor: severity.color,
-          }}
+        <svg
+          viewBox="0 0 200 108"
+          style={{ width: "100%", maxWidth: `${size}px`, overflow: "visible" }}
           aria-hidden="true"
-        />
-        <span>
-          <b>{value}</b> of <b>{total}</b> active loans
+        >
+          <path
+            d="M 36 90 A 64 64 0 0 1 164 90"
+            fill="none"
+            stroke="var(--color-line-soft, #e7e5d8)"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+          />
+
+          <motion.path
+            d="M 36 90 A 64 64 0 0 1 164 90"
+            fill="none"
+            stroke={severity.color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={`${arcLength} ${arcLength}`}
+            initial={reducedMotion ? false : { strokeDashoffset: arcLength }}
+            animate={{ strokeDashoffset: dashOffset }}
+            transition={{ duration: reducedMotion ? 0 : 0.7, ease: [0.16, 1, 0.3, 1] }}
+          />
+
+          {ratio > 0 && (
+            <circle
+              cx={knobX}
+              cy={knobY}
+              r="6.5"
+              fill={severity.color}
+              stroke="var(--color-paper, #fbfaf5)"
+              strokeWidth="2"
+            />
+          )}
+
+          <text
+            x="100"
+            y="72"
+            textAnchor="middle"
+            fill={safeValue === 0 ? "var(--color-forest-deep, #07352c)" : severity.color}
+            style={{
+              fontFamily: "var(--font-serif, serif)",
+              fontSize: "1.85rem",
+              fontWeight: 700,
+            }}
+          >
+            {percent}%
+          </text>
+
+          <text
+            x="100"
+            y="90"
+            textAnchor="middle"
+            fill="var(--color-muted, #5e6c64)"
+            style={{
+              fontSize: "0.7rem",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.08em",
+            }}
+          >
+            {severity.label}
+          </text>
+        </svg>
+
+        {/* Always-reserved detail line: tapping toggles emphasis without changing card height */}
+        <span
+          className={`chart-gauge__reserved-copy${focusedDetail ? " is-highlighted" : ""}`}
+          role="status"
+        >
+          <span>
+            {focusedDetail ? (
+              detailText
+            ) : (
+              <>
+                <b>{safeValue.toLocaleString()}</b>{" "}of{" "}<b>{safeTotal.toLocaleString()}</b>{" "}active loans
+              </>
+            )}
+          </span>
         </span>
-      </div>
+      </button>
     </div>
   );
 }

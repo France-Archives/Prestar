@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { STATUS_COLORS } from "./tokens";
-import { ChartLegend, type LegendItem } from "./ChartLegend";
 import { ChartEmpty } from "./ChartEmpty";
 import "./charts.css";
 
@@ -23,31 +23,30 @@ const STATUS_TARGET_ROUTES: Record<string, string> = {
   WITHDRAWN: "/staff/books?tab=maintenance",
 };
 
+const CANONICAL_ORDER = [
+  "AVAILABLE",
+  "BORROWED",
+  "RESERVED",
+  "MAINTENANCE",
+  "LOST",
+  "DAMAGED",
+  "WITHDRAWN",
+];
+
 export function DonutChart({
   counts,
   caption = "total copies",
   className = "",
 }: DonutChartProps) {
-  const navigate = useNavigate();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(useReducedMotion());
 
   if (!counts || Object.keys(counts).length === 0) {
     return <ChartEmpty message="No copy status records found." />;
   }
 
-  // Define canonical status order
-  const canonicalOrder = [
-    "AVAILABLE",
-    "BORROWED",
-    "RESERVED",
-    "MAINTENANCE",
-    "LOST",
-    "DAMAGED",
-    "WITHDRAWN",
-  ];
-
-  const allItems = canonicalOrder.map((key) => {
+  const allItems = CANONICAL_ORDER.map((key) => {
     const info = STATUS_COLORS[key] ?? {
       color: "var(--color-muted, #5e6c64)",
       label: key.toLowerCase(),
@@ -70,14 +69,16 @@ export function DonutChart({
   }
 
   const positiveItems = allItems.filter((item) => item.count > 0);
+  const activeKey = selectedKey ?? hoveredKey;
+  const activeItem = activeKey ? allItems.find((item) => item.key === activeKey) ?? null : null;
+  const activePct = activeItem ? Math.round((activeItem.count / total) * 100) : 100;
 
   // SVG Donut geometry
-  const size = 160;
-  const radius = 60;
+  const size = 176;
+  const radius = 66;
   const strokeWidth = 20;
   const circumference = 2 * Math.PI * radius;
 
-  // Compute stroke segments
   let cumulativeOffset = 0;
   const segments = positiveItems.map((item) => {
     const ratio = item.count / total;
@@ -93,156 +94,181 @@ export function DonutChart({
     };
   });
 
-  const handleSelectStatus = (key: string) => {
-    const target = STATUS_TARGET_ROUTES[key];
-    if (target) {
-      navigate(target);
-    }
+  const toggleSelect = (key: string) => {
+    setSelectedKey((prev) => (prev === key ? null : key));
   };
 
-  const legendItems: LegendItem[] = allItems.map((item) => ({
-    key: item.key,
-    label: item.label,
-    color: item.color,
-    count: item.count,
-    dimmed: item.count === 0 || (hoveredKey !== null && hoveredKey !== item.key),
-    active: hoveredKey === item.key,
-  }));
+  const resetSelection = () => {
+    setSelectedKey(null);
+    setHoveredKey(null);
+  };
+
+  const handleContainerKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && (selectedKey !== null || hoveredKey !== null)) {
+      e.preventDefault();
+      resetSelection();
+    }
+  };
 
   return (
     <div
       className={`chart-donut ${className}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        width: "100%",
+      onKeyDown={handleContainerKeyDown}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && selectedKey !== null) {
+          resetSelection();
+        }
       }}
     >
-      <div
-        style={{
-          position: "relative",
-          width: `${size}px`,
-          height: `${size}px`,
-          margin: "4px auto 8px",
-        }}
-      >
+      <div className="chart-donut__stage">
         <svg
-          viewBox="0 0 160 160"
+          viewBox="0 0 176 176"
           width={size}
           height={size}
-          style={{ transform: "rotate(-90deg)", overflow: "visible" }}
+          className="chart-donut__svg"
           role="img"
           aria-label={`Copies by status: ${positiveItems
             .map((item) => `${item.label} ${item.count}`)
             .join(", ")}. Total: ${total}.`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && selectedKey !== null) {
+              resetSelection();
+            }
+          }}
         >
-          {/* Base track */}
           <circle
-            cx="80"
-            cy="80"
+            cx="88"
+            cy="88"
             r={radius}
             fill="none"
             stroke="var(--color-line-soft, #e7e5d8)"
             strokeWidth={strokeWidth}
           />
 
-          {/* Slices */}
           {segments.map((seg, idx) => {
-            const isHovered = hoveredKey === seg.key;
-            const isAnyHovered = hoveredKey !== null;
+            const isHighlighted = activeKey === seg.key;
+            const isDimmed = activeKey !== null && activeKey !== seg.key;
             return (
               <motion.circle
                 key={seg.key}
-                cx="80"
-                cy="80"
+                cx="88"
+                cy="88"
                 r={radius}
                 fill="none"
                 stroke={seg.color}
-                strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
+                strokeWidth={isHighlighted ? strokeWidth + 4 : strokeWidth}
                 strokeDasharray={seg.dashArray}
                 strokeDashoffset={seg.dashOffset}
-                opacity={isAnyHovered && !isHovered ? 0.35 : 1}
+                opacity={isDimmed ? 0.3 : 1}
                 cursor="pointer"
                 tabIndex={0}
                 role="button"
-                aria-label={`${seg.label}: ${seg.count} copies. Click to inspect.`}
-                onMouseEnter={() => setHoveredKey(seg.key)}
-                onMouseLeave={() => setHoveredKey(null)}
+                aria-pressed={selectedKey === seg.key}
+                aria-label={`${seg.label}: ${seg.count} copies (${Math.round((seg.count / total) * 100)}%). Press Enter to highlight.`}
+                onPointerEnter={() => setHoveredKey(seg.key)}
+                onPointerLeave={() => setHoveredKey(null)}
                 onFocus={() => setHoveredKey(seg.key)}
                 onBlur={() => setHoveredKey(null)}
-                onClick={() => handleSelectStatus(seg.key)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleSelect(seg.key);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    handleSelectStatus(seg.key);
+                    toggleSelect(seg.key);
                   }
                 }}
-                initial={
-                  reducedMotion
-                    ? false
-                    : { strokeDashoffset: -circumference * 1.5 }
-                }
+                initial={reducedMotion ? false : { strokeDashoffset: -circumference * 1.25 }}
                 animate={{ strokeDashoffset: seg.dashOffset }}
                 transition={{
-                  duration: reducedMotion ? 0 : 0.7,
-                  delay: reducedMotion ? 0 : idx * 0.05,
-                  ease: "easeOut",
+                  duration: reducedMotion ? 0 : 0.65,
+                  delay: reducedMotion ? 0 : idx * 0.04,
+                  ease: [0.16, 1, 0.3, 1],
                 }}
                 style={{
-                  transition: "stroke-width 180ms ease, opacity 180ms ease",
+                  transition: reducedMotion ? "none" : "stroke-width 180ms ease, opacity 180ms ease",
                 }}
               />
             );
           })}
         </svg>
 
-        {/* Center label */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            pointerEvents: "none",
-            textAlign: "center",
-          }}
+        {/* Interactive center readout — click/tap resets selection */}
+        <button
+          type="button"
+          className="chart-donut__center"
+          onClick={resetSelection}
+          aria-label={
+            activeItem
+              ? `${activeItem.label}: ${activeItem.count} copies, ${activePct}%. Activate to show all copies.`
+              : `${total} ${caption}`
+          }
+          title={selectedKey ? "Reset selection" : undefined}
         >
-          <strong
-            style={{
-              fontFamily: "var(--font-serif, serif)",
-              fontSize: "1.65rem",
-              fontWeight: 700,
-              color: "var(--color-forest-deep, #07352c)",
-              lineHeight: 1,
-            }}
-          >
-            {total.toLocaleString()}
+          <strong className="chart-donut__center-val">
+            {activeItem ? activeItem.count.toLocaleString() : total.toLocaleString()}
           </strong>
-          <span
-            style={{
-              fontSize: "0.6875rem",
-              fontWeight: 600,
-              color: "var(--color-muted, #5e6c64)",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              marginTop: "3px",
-            }}
-          >
-            {caption}
+          <span className="chart-donut__center-label">
+            {activeItem ? `${activePct}% ${activeItem.label}` : caption}
           </span>
-        </div>
+        </button>
       </div>
 
-      {/* Interactive Legend with click navigation */}
-      <ChartLegend
-        items={legendItems}
-        onHover={setHoveredKey}
-        onClick={handleSelectStatus}
-        className="chart-donut__legend"
-      />
+      {/* Always-reserved selection bar so tapping a slice never changes card height */}
+      <div className="chart-donut__selection-bar" role="status">
+        {selectedKey && activeItem ? (
+          <>
+            <Link to={activeItem.route} className="chart-donut__inspect-link">
+              <span>View {activeItem.label.toLowerCase()} copies</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              className="chart-donut__reset-btn"
+              onClick={resetSelection}
+            >
+              Reset
+            </button>
+          </>
+        ) : (
+          <span className="chart-donut__hint">Tap a slice or status to inspect its share.</span>
+        )}
+      </div>
+
+      {/* Interactive Legend (44px touch targets) */}
+      <ul className="chart-donut__legend-grid" aria-label="Copy status breakdown">
+        {allItems.map((item) => {
+          const isSelected = selectedKey === item.key;
+          const isDimmed = item.count === 0 || (activeKey !== null && activeKey !== item.key);
+          const pct = Math.round((item.count / total) * 100);
+          return (
+            <li key={item.key}>
+              <button
+                type="button"
+                className={`chart-donut__legend-btn${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}`}
+                onClick={() => toggleSelect(item.key)}
+                onPointerEnter={() => setHoveredKey(item.key)}
+                onPointerLeave={() => setHoveredKey(null)}
+                onFocus={() => setHoveredKey(item.key)}
+                onBlur={() => setHoveredKey(null)}
+                aria-pressed={isSelected}
+              >
+                <span
+                  className="chart-legend__dot"
+                  style={{ backgroundColor: item.color }}
+                  aria-hidden="true"
+                />
+                <span className="chart-donut__legend-name">{item.label}</span>
+                <span className="chart-donut__legend-count">
+                  {item.count.toLocaleString()}
+                  <span className="chart-donut__legend-pct"> ({pct}%)</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

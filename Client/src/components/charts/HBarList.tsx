@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { ArrowRight, BookOpen, ChevronDown } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChartEmpty } from "./ChartEmpty";
 import "./charts.css";
 
@@ -25,8 +25,9 @@ export function HBarList({
   maxItems = 5,
   className = "",
 }: HBarListProps) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(useReducedMotion());
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (!items || items.length === 0) {
     return <ChartEmpty message="No borrowing records found for this period." />;
@@ -39,154 +40,117 @@ export function HBarList({
     setBrokenImages((prev) => ({ ...prev, [id]: true }));
   };
 
+  const toggleExpand = (id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && expandedId !== null) {
+      e.preventDefault();
+      setExpandedId(null);
+    }
+  };
+
   return (
     <div
       className={`chart-hbar-list ${className}`}
       role="list"
+      onKeyDown={handleKeyDown}
       aria-label={`Ranked books: ${displayed
         .map((b, i) => `#${i + 1} ${b.title}: ${b.count} loans`)
         .join("; ")}`}
-      style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}
     >
       {displayed.map((item, index) => {
         const ratio = item.count / maxCount;
         const percentOfTop = Math.round(ratio * 100);
-        // Direct link to the book copies or catalog
         const linkTo = `/staff/books?q=${encodeURIComponent(item.title)}`;
         const isImageBroken = brokenImages[item.id] || !item.coverImageUrl;
+        const isExpanded = expandedId === item.id;
 
         return (
-          <Link
+          <div
             key={item.id}
-            to={linkTo}
-            className="chart-hbar-row"
+            className={`chart-hbar-item${isExpanded ? " is-expanded" : ""}`}
             role="listitem"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "24px 38px minmax(0, 1fr) 56px",
-              alignItems: "center",
-              gap: "10px",
-              padding: "6px 8px",
-              borderRadius: "12px",
-              textDecoration: "none",
-              color: "inherit",
-              transition: "background-color 150ms ease, transform 150ms ease",
-            }}
           >
-            {/* Rank badge */}
-            <span
-              style={{
-                fontFamily: "var(--font-serif, serif)",
-                fontSize: "0.875rem",
-                fontWeight: 700,
-                color:
-                  index === 0
-                    ? "var(--color-amber-ink, #8c6430)"
-                    : "var(--color-muted, #5e6c64)",
-                textAlign: "center",
-              }}
+            <button
+              type="button"
+              className="chart-hbar-row"
+              onClick={() => toggleExpand(item.id)}
+              aria-expanded={isExpanded}
+              aria-label={`Rank ${index + 1}: ${item.title}, ${item.count} loans. Press Enter to ${isExpanded ? "collapse" : "expand"} details.`}
             >
-              {String(index + 1).padStart(2, "0")}
-            </span>
-
-            {/* Thumbnail with clean error fallback */}
-            <div
-              style={{
-                width: "36px",
-                height: "46px",
-                borderRadius: "6px",
-                overflow: "hidden",
-                flexShrink: 0,
-                backgroundColor: "var(--color-forest, #0b3d32)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 2px 6px rgba(7, 53, 44, 0.15)",
-              }}
-            >
-              {!isImageBroken && item.coverImageUrl ? (
-                <img
-                  src={item.coverImageUrl}
-                  alt=""
-                  loading="lazy"
-                  onError={() => handleImageError(item.id)}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-              ) : (
-                <BookOpen size={16} color="var(--color-paper, #fbfaf5)" aria-hidden="true" />
-              )}
-            </div>
-
-            {/* Title & relative bar */}
-            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "4px" }}>
-              <span
-                style={{
-                  fontSize: "0.8125rem",
-                  fontWeight: 600,
-                  color: "var(--color-forest-deep, #07352c)",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-                title={item.title}
-              >
-                {item.title}
+              <span className={`chart-hbar-row__rank${index === 0 ? " is-top" : ""}`}>
+                {String(index + 1).padStart(2, "0")}
               </span>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  height: "6px",
-                  borderRadius: "999px",
-                  backgroundColor: "var(--color-line-soft, #e7e5d8)",
-                  overflow: "hidden",
-                }}
-                aria-hidden="true"
-              >
-                <motion.div
-                  style={{
-                    height: "100%",
-                    borderRadius: "999px",
-                    backgroundColor:
-                      index === 0
-                        ? "var(--color-amber, #b98a4a)"
-                        : "var(--color-forest, #0b3d32)",
-                  }}
-                  initial={reducedMotion ? false : { width: 0 }}
-                  animate={{ width: `${Math.max(4, percentOfTop)}%` }}
-                  transition={{
-                    duration: reducedMotion ? 0 : 0.6,
-                    delay: reducedMotion ? 0 : index * 0.05,
-                    ease: "easeOut",
-                  }}
-                />
-              </div>
-            </div>
 
-            {/* Loan count */}
-            <div style={{ textAlign: "right" }}>
-              <strong
-                style={{
-                  fontSize: "0.875rem",
-                  fontWeight: 700,
-                  color: "var(--color-forest-deep, #07352c)",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {item.count.toLocaleString()}
-              </strong>
-              <div
-                style={{
-                  fontSize: "0.6875rem",
-                  color: "var(--color-muted, #5e6c64)",
-                  fontWeight: 500,
-                }}
-              >
-                loans
+              <div className="chart-hbar-row__thumb" aria-hidden="true">
+                {!isImageBroken && item.coverImageUrl ? (
+                  <img
+                    src={item.coverImageUrl}
+                    alt=""
+                    loading="lazy"
+                    onError={() => handleImageError(item.id)}
+                  />
+                ) : (
+                  <BookOpen size={15} />
+                )}
               </div>
-            </div>
-          </Link>
+
+              <div className="chart-hbar-row__main">
+                <span className="chart-hbar-row__title" title={item.title}>
+                  {item.title}
+                </span>
+                <div className="chart-hbar-row__track" aria-hidden="true">
+                  <motion.div
+                    className={`chart-hbar-row__bar${index === 0 ? " is-top" : ""}`}
+                    initial={reducedMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    style={{ width: `${Math.max(4, percentOfTop)}%`, transformOrigin: "left" }}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.55,
+                      delay: reducedMotion ? 0 : index * 0.04,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="chart-hbar-row__count">
+                <strong>{item.count.toLocaleString()}</strong>
+                <span>{item.count === 1 ? "loan" : "loans"}</span>
+              </div>
+
+              <ChevronDown
+                size={16}
+                className={`chart-hbar-row__chev${isExpanded ? " is-open" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {isExpanded && (
+                <motion.div
+                  className="chart-hbar-row__detail"
+                  initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <div className="chart-hbar-row__detail-inner">
+                    <span className="chart-hbar-row__meta">
+                      Rank #{index + 1} · <b>{item.count.toLocaleString()}</b>{" "}
+                      {item.count === 1 ? "recorded loan" : "recorded loans"}
+                    </span>
+                    <Link to={linkTo} className="chart-hbar-row__link">
+                      <span>Open in catalog</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         );
       })}
     </div>
