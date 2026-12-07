@@ -406,7 +406,7 @@
   align-items: center;
   gap: 0.75rem;
   height: 2.5rem;
-  padding: 0 0.75rem;
+  padding: 0 0.75rem 0 0.875rem;
   border-radius: 10px;
   color: #cfe0d6;
   font-size: 0.875rem;
@@ -414,18 +414,19 @@
   text-align: left;
   white-space: nowrap;
   text-decoration: none;
-  transition: transform 200ms var(--ease-out-expo), opacity 180ms ease;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform 200ms var(--ease-out-expo), opacity 180ms ease;
 }
 .app-nav-item::before {
   position: absolute;
   top: 50%;
-  left: 0;
+  left: 4px;
   width: 3px;
-  height: 22px;
+  height: 60%;
   border-radius: 999px;
   background: var(--color-amber);
   content: "";
   opacity: 0;
+  pointer-events: none;
   transform: translateY(-50%) scaleY(0.35);
   transition: transform 220ms var(--ease-out-expo), opacity 180ms ease;
 }

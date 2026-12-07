@@ -536,21 +536,6 @@
   background: var(--color-cream);
 }
 
-.app-nav-item.is-active {
-  box-shadow: inset 3px 0 var(--color-amber), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
-.app-nav-item.is-active::before {
-  position: absolute;
-  top: 20%;
-  bottom: 20%;
-  left: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--color-amber);
-  content: "";
-}
-
 .app-search input {
   min-height: 42px;
   border-radius: 999px;
