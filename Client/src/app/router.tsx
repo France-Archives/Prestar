@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from "react-router-dom";
 import type { Capability } from "@/utils/permissions";
+import { RouteErrorFallback } from "@/components/feedback/AppErrorBoundary";
 import { GuestOnly, PageLoading, RequireAuth, RequireCapability, RoleDashboardRedirect } from "./guards";
 import { ROUTES } from "./routeConfig";
 import RedirectKeepQuery from "@/components/navigation/RedirectKeepQuery";
@@ -173,6 +174,10 @@ const adminRoutes: RouteObject[] = [
 ];
 
 export const router = createBrowserRouter([
+  {
+    element: <Outlet />,
+    errorElement: <RouteErrorFallback />,
+    children: [
   // Public site
   {
     element: layout(L.Public),
@@ -218,4 +223,6 @@ export const router = createBrowserRouter([
     ],
   },
   { path: "*", element: el(P.NotFound) },
+    ],
+  },
 ]);
