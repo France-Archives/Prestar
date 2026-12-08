@@ -72,7 +72,7 @@ export default function DataTable<T>({ columns, rows, rowKey, empty = "Nothing t
                       data-primary={mobilePrimaryKey === c.key || undefined}
                       data-status={/^(status|state)$/i.test(c.header) || undefined}
                       data-actions={isActions || undefined}
-                      data-nowrap={/\b(accession|copy|code|date|due|student\s*(no|number)|shelf|status|condition)\b/i.test(`${c.key} ${c.header}`) || undefined}
+                      data-nowrap={/\b(accession|copy|code|date|due|requested|approved|pickup|deadline|student\s*(no|number)|shelf|status|condition)\b/i.test(`${c.key} ${c.header}`) || /\bLoan\b/.test(c.header) || undefined}
                     >
                       {(() => {
                         const content = c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "—");

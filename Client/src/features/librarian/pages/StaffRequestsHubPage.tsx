@@ -22,20 +22,22 @@ export default function StaffRequestsHubPage() {
     setSearchParams(nextParams);
   };
 
+  const tabsBar = (
+    <Tabs<StaffRequestTab>
+      tabs={TAB_CONFIG}
+      active={activeTab}
+      onChange={handleTabChange}
+      ariaLabel="Staff requests tabs"
+      idPrefix="staff-requests"
+    />
+  );
+
   return (
-    <div className="page">
+    <div className="page staff-hub-page">
       <PageHero
         title="Requests"
         description="Manage borrowing requests and prepare approved copies for pickup."
         compact
-      />
-
-      <Tabs<StaffRequestTab>
-        tabs={TAB_CONFIG}
-        active={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Staff requests tabs"
-        idPrefix="staff-requests"
       />
 
       <div
@@ -44,8 +46,8 @@ export default function StaffRequestsHubPage() {
         aria-labelledby={`staff-requests-tab-${activeTab}`}
         className="tab-panel-container"
       >
-        {activeTab === "requests" && <BorrowingRequestsPanel />}
-        {activeTab === "release" && <BooksToReleasePanel />}
+        {activeTab === "requests" && <BorrowingRequestsPanel toolbarHeader={tabsBar} />}
+        {activeTab === "release" && <BooksToReleasePanel toolbarHeader={tabsBar} />}
       </div>
     </div>
   );

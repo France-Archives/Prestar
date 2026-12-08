@@ -13,27 +13,39 @@ interface RequestQueueTableProps {
 
 export default function RequestQueueTable({ rows, onOpen, pageSize }: RequestQueueTableProps) {
   const columns: Column<BookToRelease>[] = [
-    { key: "student", header: "Student", render: (request) => `${request.student.firstName} ${request.student.lastName} (${request.student.studentNumber})` },
+    {
+      key: "student",
+      header: "Student",
+      mobilePrimary: true,
+      render: (request) => (
+        <div className="return-student-cell">
+          <strong>{request.student.firstName} {request.student.lastName}</strong>
+          <span className="subtle">{request.student.studentNumber}</span>
+        </div>
+      ),
+    },
     { key: "book", header: "Book", render: (request) => request.book.title },
-    { key: "copy", header: "Copy", render: (request) => request.copy.barcode },
+    { key: "copy", header: "Copy", render: (request) => request.copy.barcode || null },
     {
       key: "shelfLocation",
-      header: "Shelf location",
+      header: "Shelf",
       render: ({ copy }) => formatCopyLocation(copy),
     },
-    { key: "requestedDurationDays", header: "Duration", render: (request) => request.requestedDurationDays ? `${request.requestedDurationDays} days` : "—" },
-    { key: "approvedAt", header: "Approved / reserved", render: (request) => request.approvedAt ? formatDate(request.approvedAt) : "—" },
-    { key: "pickupDeadline", header: "Pickup deadline", render: (request) => request.pickupDeadline ? formatDate(request.pickupDeadline) : "—" },
+    { key: "requestedDurationDays", header: "Loan", render: (request) => request.requestedDurationDays ? `${request.requestedDurationDays} days` : null },
+    { key: "approvedAt", header: "Approved", render: (request) => request.approvedAt ? formatDate(request.approvedAt) : null },
+    { key: "pickupDeadline", header: "Pickup by", render: (request) => request.pickupDeadline ? formatDate(request.pickupDeadline) : null },
     { key: "status", header: "Status", render: (request) => <StatusBadge status={request.status} /> },
     {
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (request) => (
-        <Button size="sm" onClick={() => onOpen(request)}>
-          Open
-        </Button>
+        <div className="table-actions">
+          <Button size="sm" onClick={() => onOpen(request)}>
+            Open
+          </Button>
+        </div>
       ),
     },
   ];
-  return <DataTable columns={columns} rows={rows} rowKey={(request) => request.requestId} empty="No books waiting for release." pageSize={pageSize} />;
+  return <DataTable columns={columns} rows={rows} rowKey={(request) => request.requestId || request.reservationId || request.book.id} empty="No books waiting for release." pageSize={pageSize} />;
 }
