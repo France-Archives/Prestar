@@ -236,4 +236,11 @@ test("migrate to Drive", async (t) => {
     assert.ok(!fs.existsSync(path.join(corDir, "cor_shared.jpg")), "deleted once both rows moved");
     assert.deepEqual(sbShared.calls.remove, [[BUCKET, ["covers/shared.jpg"]]], "removed once, after both books moved");
   });
+  await t.test("M15: a cover URL with %20 downloads and removes the real file name (with the space)", async () => {
+    const bk = await mkBook(`https://x.supabase.co/storage/v1/object/public/${BUCKET}/Clean%20code1.jpg`);
+    const sbSpace = fakeSupabase({ "Clean code1.jpg": jpeg("space") });
+    await run({ supabase: sbSpace });
+    assert.match((await Book.findByPk(bk.book_id)).cover_image, /^drive:/);
+    assert.deepEqual(sbSpace.calls.remove, [[BUCKET, ["Clean code1.jpg"]]]);
+  });
 });

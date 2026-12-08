@@ -16,9 +16,10 @@ const notDrive = (col) => ({ [col]: { [Op.and]: [{ [Op.ne]: null }, { [Op.notLik
 function supabasePath(value, bucket) {
   const marker = `/${bucket}/`;
   const i = value.indexOf(marker);
-  if (i !== -1) return value.slice(i + marker.length).split("?")[0] || null;
-  if (value.startsWith("covers/")) return value.split("?")[0];
-  return null;
+  const raw = i !== -1 ? value.slice(i + marker.length).split("?")[0] : value.startsWith("covers/") ? value.split("?")[0] : "";
+  if (!raw) return null;
+  // URLs store spaces as %20; Supabase remove() needs the real name and ignores unknown ones silently.
+  try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
 export async function migrateToDrive({ dryRun = false, corDir = DEFAULT_COR_DIR, supabase = null, bucket = "book-covers", log = console.log, userIds, bookIds } = {}) {
