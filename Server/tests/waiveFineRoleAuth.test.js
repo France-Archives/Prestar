@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import jwt from "jsonwebtoken";
-import { User, Penalty, Notification, sequelize } from "../models/index.js";
+import { User, Penalty, Payment, Notification, sequelize } from "../models/index.js";
 import penaltyRoutes from "../routes/penaltyRoutes.js";
 
 const JWT_SECRET = "supersecretjwtkeythatislongerthan32chars!";
@@ -90,6 +90,8 @@ test("Permission check on POST /api/fines/:id/waive (no DB required)", async (t)
     });
     context.mock.method(sequelize, "query", accessRows("ADMIN", ["FINE_PAYMENT", "FINE_WAIVE"]));
 
+    // No open online checkout to close (stopOnlinePayment).
+    context.mock.method(Payment, "findOne", async () => null);
     context.mock.method(Penalty, "findByPk", async () => {
       const penaltyObj = {
         penalty_id: 42,

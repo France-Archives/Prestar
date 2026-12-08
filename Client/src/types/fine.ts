@@ -28,6 +28,21 @@ export interface StaffFine extends FineSummary {
   waivedAt?: ISODateTime | null;
   waivedBy?: string | null;
   waiveRemarks?: string | null;
+  /** Student view only (GET /api/me/penalties). */
+  paymentMethod?: "Cash" | "Online" | null;
+  onlinePending?: boolean;
+  onlineFee?: number;
+  onlineTotal?: number;
+  /** Paid fines only: reference, online fee paid (0 for cash) and payment time. */
+  receiptNo?: string | null;
+  paidFee?: number;
+  paidAt?: ISODateTime | null;
+}
+
+export interface OnlinePaymentInfo {
+  enabled: boolean;
+  feePercent: number;
+  feeFixed: number;
 }
 
 /** POST /api/fines/:id/waive (reason required and audited). */

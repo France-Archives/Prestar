@@ -52,6 +52,20 @@ The API listens on `PORT` (default 3000).
 | `SERVER_PUBLIC_URL` | No | Public base URL of the API (for example `https://api.example.com`), used in book cover links when the website and the API are on different origins |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | Migration only | Old cover storage. Only read by the one-time `npm run migrate:drive`; remove after it. Bucket defaults to `book-covers`. |
 | `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `DAMAGE_FINE_MINOR`, `DAMAGE_FINE_MAJOR`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
+| `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN`, `APP_PUBLIC_URL` | For online payment | Xendit secret API key (empty = cash only), the webhook verification token, and the public https address of the website (used for the return links) |
+| `ONLINE_FEE_PERCENT`, `ONLINE_FEE_FIXED` | No | Default online payment fee (3 % + ₱10). Values saved by an administrator in Settings take precedence. |
+
+### Online payments (Xendit)
+
+Students can pay a fine with GCash, Maya or card on Xendit's hosted page (Payment Sessions API). Cash at the desk works as before.
+
+- Use a test key (`xnd_development_...`) while testing. `npm run xendit:check` creates and cancels a ₱20 test checkout to confirm the key works.
+- In the Xendit dashboard (Settings > Webhooks) set the verification token as `XENDIT_WEBHOOK_TOKEN` and add `<api>/api/payments/xendit/webhook` for the events `payment_session.completed` and `payment_session.expired`.
+- The student pays the fine plus a fee: `fine x ONLINE_FEE_PERCENT / 100 + ONLINE_FEE_FIXED`, rounded to the centavo.
+- Every payment is confirmed by asking Xendit for the session, never from the webhook body alone. Without a public webhook URL (local development) a payment still confirms when the student opens the fines page.
+- Staff recording cash or waiving a fine closes the student's open online checkout first. If Xendit cannot be reached, they are asked to try again.
+- Refunds are not done by Prestar: after an admin voids an online payment, refund the student in the Xendit dashboard.
+- Apply `Server/migrations/20261216_online_payments.sql` (see below) before turning this on.
 
 ### Files on Google Drive
 

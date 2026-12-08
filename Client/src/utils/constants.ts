@@ -79,6 +79,8 @@ export const POLICY_SETTINGS: PolicySettingMeta[] = [
   { key: "LOST_BOOK_FINE_DEFAULT", label: "Default lost-book fine (₱)", description: "Charged when the lost book has no price recorded.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.LOST_BOOK },
   { key: "DAMAGE_FINE_MINOR", label: "Minor damage fine (₱)", description: "Charged when a copy is returned with minor damage.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.DAMAGE_MINOR },
   { key: "DAMAGE_FINE_MAJOR", label: "Major damage fine (₱)", description: "Charged when a copy is returned with major damage.", min: 1, max: 100000, defaultValue: FINE_AMOUNTS.DAMAGE_MAJOR },
+  { key: "ONLINE_FEE_PERCENT", label: "Online payment fee (%)", description: "Percent added on top of a fine paid online.", min: 0, max: 20, defaultValue: 3 },
+  { key: "ONLINE_FEE_FIXED", label: "Online payment fixed fee (₱)", description: "Fixed amount added on top of a fine paid online.", min: 0, max: 500, defaultValue: 10 },
 ];
 
 // ---------- Routes ----------

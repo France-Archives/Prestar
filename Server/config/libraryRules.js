@@ -14,6 +14,16 @@ function positiveInteger(name, fallback) {
   return parsed;
 }
 
+function nonNegativeInteger(name, fallback) {
+  const value = process.env[name];
+  if (value === undefined || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative integer.`);
+  }
+  return parsed;
+}
+
 // The `let` limits below are live ES-module bindings: env gives the default, and the admin's
 // saved values (system_settings, see services/settingsService.js) overwrite them at runtime.
 export let PICKUP_WINDOW_DAYS = positiveInteger("PICKUP_WINDOW_DAYS", 3);
@@ -31,6 +41,15 @@ export let LOST_BOOK_FINE_DEFAULT = positiveInteger("LOST_BOOK_FINE_DEFAULT", 50
 // Damage fines (pesos) for a copy returned with minor / major damage.
 export let DAMAGE_FINE_MINOR = positiveInteger("DAMAGE_FINE_MINOR", 100);
 export let DAMAGE_FINE_MAJOR = positiveInteger("DAMAGE_FINE_MAJOR", 200);
+// Fee the student pays on top of a fine paid online: percent of the fine plus a fixed amount (pesos).
+export let ONLINE_FEE_PERCENT = nonNegativeInteger("ONLINE_FEE_PERCENT", 3);
+export let ONLINE_FEE_FIXED = nonNegativeInteger("ONLINE_FEE_FIXED", 10);
+
+// Online payment fee for a fine, to the centavo (half up). Work in centavos to avoid float drift.
+export function onlineFee(amount) {
+  const centavos = Math.round(Number(amount) * 100);
+  return Math.round(centavos * ONLINE_FEE_PERCENT / 100 + ONLINE_FEE_FIXED * 100) / 100;
+}
 
 // Admin-editable settings. Keys match the client's POLICY_SETTINGS.
 export const EDITABLE_SETTINGS = {
@@ -69,6 +88,14 @@ export const EDITABLE_SETTINGS = {
   DAMAGE_FINE_MAJOR: {
     min: 1, max: 100000, description: "Fine (pesos) for a copy returned with major damage.",
     get: () => DAMAGE_FINE_MAJOR, set: (v) => { DAMAGE_FINE_MAJOR = v; },
+  },
+  ONLINE_FEE_PERCENT: {
+    min: 0, max: 20, description: "Percent added on top of a fine paid online.",
+    get: () => ONLINE_FEE_PERCENT, set: (v) => { ONLINE_FEE_PERCENT = v; },
+  },
+  ONLINE_FEE_FIXED: {
+    min: 0, max: 500, description: "Fixed amount (pesos) added on top of a fine paid online.",
+    get: () => ONLINE_FEE_FIXED, set: (v) => { ONLINE_FEE_FIXED = v; },
   },
 };
 

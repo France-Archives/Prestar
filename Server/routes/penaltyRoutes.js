@@ -9,6 +9,7 @@ import {
   getPaymentsHandler,
   voidPaymentHandler,
   getMyFinesHandler,
+  payOnlineHandler,
 } from "../controllers/penaltyController.js";
 
 const router = Router();
@@ -31,6 +32,9 @@ router.post("/:id/payments", staffOnly, recordPaymentHandler);
 
 // Admin waives penalty (librarians cannot waive)
 router.post("/:id/waive", requirePermission("FINE_WAIVE"), waiveFineHandler);
+
+// Student opens a Xendit checkout for their own fine
+router.post("/:id/pay-online", requirePermission("STUDENT_SELF"), payOnlineHandler);
 
 // Student gets their own penalties
 router.get("/my", getMyFinesHandler);

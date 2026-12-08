@@ -18,6 +18,11 @@ export default function definePayment(sequelize) {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
       },
+      fee_amount: {
+        type: DataTypes.DECIMAL(10, 2),
+        allowNull: false,
+        defaultValue: 0,
+      },
       payment_method: {
         type: DataTypes.STRING(50),
         allowNull: false,

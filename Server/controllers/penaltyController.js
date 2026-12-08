@@ -7,6 +7,7 @@ import {
   voidPayment,
   getStudentFines,
 } from "../services/penaltyPaymentService.js";
+import { startOnlinePayment } from "../services/onlinePaymentService.js";
 import { BorrowFlowError } from "../services/borrowFlowService.js";
 
 function handleServiceError(error, res, next) {
@@ -77,6 +78,15 @@ export async function getPaymentsHandler(req, res, next) {
 export async function getMyFinesHandler(req, res, next) {
   try {
     const result = await getStudentFines(req.user?.id);
+    return res.status(200).json(result);
+  } catch (error) {
+    return handleServiceError(error, res, next);
+  }
+}
+
+export async function payOnlineHandler(req, res, next) {
+  try {
+    const result = await startOnlinePayment(req.params.id, req.user?.id);
     return res.status(200).json(result);
   } catch (error) {
     return handleServiceError(error, res, next);

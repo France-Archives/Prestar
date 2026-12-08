@@ -14,6 +14,10 @@ import { BorrowFlowError } from "./borrowFlowService.js";
 import { createNotification } from "./notificationService.js";
 import withActor from "../utils/withActor.js";
 import { recordAuditEntry } from "./auditLogService.js";
+import { assertNoOpenCheckout, onlineFee, onlinePaymentInfo, refreshPendingForStudent, stopOnlinePayment } from "./onlinePaymentService.js";
+
+const CASH_ONLY_MESSAGE = "Please pay in cash at the library counter. The library accepts cash only in full.";
+const ONLINE_MESSAGE = "Pay online with GCash, Maya or card, or in cash at the library counter.";
 
 /**
  * Normalizes penalty types to frontend enum values.
@@ -119,6 +123,7 @@ export function formatStaffPayment(payment) {
     fineId: String(plain.penalty_id),
     penaltyId: String(plain.penalty_id),
     amount: Number(plain.amount || 0),
+    feeAmount: Number(plain.fee_amount || 0),
     paymentMethod: plain.payment_method || "Cash",
     paymentStatus: plain.payment_status || "Completed",
     receiptNo: receipt,
@@ -301,6 +306,9 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
     );
   }
 
+  // Close the student's open online checkout first; refuses if that cannot be done safely.
+  await stopOnlinePayment(penalty.penalty_id, librarianUserId);
+
   let createdPayment = null;
   const bookTitle = penalty.borrow?.book?.title || "your borrowed book";
   const studentUserId = penalty.borrow?.request?.user_id || penalty.borrow?.request?.student?.user_id;
@@ -309,6 +317,7 @@ export async function recordCashPayment(penaltyId, payload, librarianUserId) {
     await withActor(librarianUserId, async (transaction) => {
       // Re-check under a row lock: a simultaneous payment or waiver may have settled it since the read above
       const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: true });
+      await assertNoOpenCheckout(penalty.penalty_id, transaction);
       if (locked.status === "Paid" || locked.status === "Waived") {
         throw new BorrowFlowError(409, "CONFLICT", `This penalty was already ${locked.status.toLowerCase()} by another staff action.`);
       }
@@ -533,7 +542,7 @@ export async function voidPayment(paymentId, payload, adminUserId) {
   });
 
   return {
-    message: "Payment voided. The fine is unpaid again.",
+    message: `Payment voided. The fine is unpaid again.${reloaded.payment_method === "Online" ? " Refund the student in the Xendit dashboard." : ""}`,
     payment: formatStaffPayment(reloaded),
     fine: { id: String(reloaded.penalty_id), status: reloaded.penalty.status },
   };
@@ -578,12 +587,15 @@ export async function waivePenalty(penaltyId, payload, staffUserId) {
     throw new BorrowFlowError(409, "INVALID_STATE", "Only an unpaid penalty can be waived.");
   }
 
+  await stopOnlinePayment(penalty.penalty_id, staffUserId);
+
   const bookTitle = penalty.borrow?.book?.title || "your borrowed book";
   const studentUserId = penalty.borrow?.request?.user_id || penalty.borrow?.request?.student?.user_id;
 
   await withActor(staffUserId, async (transaction) => {
     // Re-check under a row lock: a simultaneous payment or waiver may have settled it since the read above
     const locked = await Penalty.findByPk(penalty.penalty_id, { transaction, lock: true });
+    await assertNoOpenCheckout(penalty.penalty_id, transaction);
     if (locked.status === "Paid" || locked.status === "Waived") {
       throw new BorrowFlowError(409, "INVALID_STATE", "Only an unpaid penalty can be waived.");
     }
@@ -621,15 +633,18 @@ export async function waivePenalty(penaltyId, payload, staffUserId) {
  * Gets fines for the logged-in student.
  */
 export async function getStudentFines(userId) {
+  await refreshPendingForStudent(userId);
+  const onlinePayment = onlinePaymentInfo();
+  const empty = {
+    message: onlinePayment.enabled ? ONLINE_MESSAGE : CASH_ONLY_MESSAGE,
+    onlinePayment,
+    data: [],
+    fines: [],
+    totalBalance: 0,
+  };
+
   const student = await Student.findOne({ where: { user_id: userId } });
-  if (!student) {
-    return {
-      message: "Please pay in cash at the library counter. The library accepts cash only in full.",
-      data: [],
-      fines: [],
-      totalBalance: 0,
-    };
-  }
+  if (!student) return empty;
 
   const requests = await BorrowRequest.findAll({
     where: { user_id: student.user_id },
@@ -637,14 +652,7 @@ export async function getStudentFines(userId) {
   });
 
   const requestIds = requests.map((r) => r.request_id);
-  if (requestIds.length === 0) {
-    return {
-      message: "Please pay in cash at the library counter. The library accepts cash only in full.",
-      data: [],
-      fines: [],
-      totalBalance: 0,
-    };
-  }
+  if (requestIds.length === 0) return empty;
 
   const borrows = await BorrowedBook.findAll({
     where: { request_id: { [Op.in]: requestIds } },
@@ -652,14 +660,7 @@ export async function getStudentFines(userId) {
   });
 
   const borrowIds = borrows.map((b) => b.borrow_id);
-  if (borrowIds.length === 0) {
-    return {
-      message: "Please pay in cash at the library counter. The library accepts cash only in full.",
-      data: [],
-      fines: [],
-      totalBalance: 0,
-    };
-  }
+  if (borrowIds.length === 0) return empty;
 
   const fines = await Penalty.findAll({
     where: { borrow_id: { [Op.in]: borrowIds } },
@@ -667,7 +668,20 @@ export async function getStudentFines(userId) {
       {
         model: BorrowedBook,
         as: "borrow",
-        include: [{ model: Book, as: "book", attributes: ["book_id", "title", "isbn"] }],
+        include: [
+          { model: Book, as: "book", attributes: ["book_id", "title", "isbn"] },
+          // formatStaffFine reads the student from here; without it the client rejects the whole list.
+          {
+            model: BorrowRequest,
+            as: "request",
+            include: [{
+              model: Student,
+              as: "student",
+              attributes: ["user_id", "student_number"],
+              include: [{ model: User, as: "user", attributes: ["user_id", "email", "first_name", "last_name"] }],
+            }],
+          },
+        ],
       },
       {
         model: Payment,
@@ -679,13 +693,34 @@ export async function getStudentFines(userId) {
     order: [["created_at", "DESC"]],
   });
 
-  const formatted = fines.map(formatStaffFine);
+  const pendingRows = await Payment.findAll({
+    where: { penalty_id: { [Op.in]: fines.map((f) => f.penalty_id) }, payment_method: "Online", payment_status: "Pending" },
+    attributes: ["penalty_id"],
+  });
+  const pendingIds = new Set(pendingRows.map((p) => String(p.penalty_id)));
+
+  const formatted = fines.map((fine) => {
+    const base = formatStaffFine(fine);
+    const done = base.status === "Paid" ? (fine.payments || [])[0] : null;
+    const extra = { paymentMethod: done?.payment_method || null, onlinePending: pendingIds.has(String(fine.penalty_id)) };
+    if (done) {
+      // For the student's own "Payment successful" screen after returning from Xendit.
+      extra.paidFee = Number(done.fee_amount || 0);
+      extra.paidAt = done.paid_at ? new Date(done.paid_at).toISOString() : null;
+    }
+    if (base.status === "Unpaid") {
+      extra.onlineFee = onlineFee(base.amount);
+      extra.onlineTotal = Math.round((base.amount + extra.onlineFee) * 100) / 100;
+    }
+    return { ...base, ...extra };
+  });
   const totalBalance = formatted
     .filter((f) => f.status === "Unpaid")
     .reduce((sum, f) => sum + f.balance, 0);
 
   return {
-    message: "Please pay in cash at the library counter. The library accepts cash only in full.",
+    message: onlinePayment.enabled ? ONLINE_MESSAGE : CASH_ONLY_MESSAGE,
+    onlinePayment,
     data: formatted,
     fines: formatted,
     totalBalance,

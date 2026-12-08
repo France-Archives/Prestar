@@ -91,6 +91,7 @@ export function PaymentRecordingPanel() {
     { key: "receiptNo", header: "Receipt no.", render: (payment) => payment.receiptNo ?? payment.referenceNumber ?? "—" },
     { key: "amount", header: "Amount", render: (payment) => <Money value={payment.amount} /> },
     { key: "student", header: "Student", render: (payment) => `${payment.student.firstName} ${payment.student.lastName} (${payment.student.studentNumber})` },
+    { key: "paymentMethod", header: "Method", render: (payment) => payment.paymentMethod === "ONLINE" ? "Online" : "Cash" },
     { key: "bookTitle", header: "Book", render: (payment) => payment.bookTitle ?? "—" },
     { key: "recordedByName", header: "Received by", render: (payment) => payment.recordedByName ?? "—" },
     { key: "paidAt", header: "Date", render: (payment) => formatDate(payment.paidAt) },

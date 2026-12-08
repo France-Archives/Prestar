@@ -19,6 +19,8 @@ export interface StaffPayment extends FinePayment {
   fineType: FineType | string;
   recordedByName: string;
   receiptNo?: string | null;
+  /** Online (Xendit) payments carry the fee the student paid on top of the fine. */
+  feeAmount?: number;
   bookTitle?: string | null;
   fineTypeLabel?: string;
   remarks?: string | null;

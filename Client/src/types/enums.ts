@@ -44,7 +44,7 @@ export type FineType = (typeof FINE_TYPES)[number];
 export const FINE_STATUSES = ["UNPAID", "PARTIALLY_PAID", "PAID", "WAIVED"] as const;
 export type FineStatus = (typeof FINE_STATUSES)[number];
 
-export const PAYMENT_METHODS = ["CASH", "OTHER_IN_PERSON"] as const;
+export const PAYMENT_METHODS = ["CASH", "OTHER_IN_PERSON", "ONLINE"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const HANDOVER_ACTIONS = ["CHECKED", "REJECTED", "CLAIMED"] as const;

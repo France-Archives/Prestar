@@ -404,7 +404,7 @@ test("Library Penalty Payment Process (Cash Only — Full Payment Only) Suite", 
     });
 
     assert.equal(res.status, 200);
-    assert.match(res.json?.message, /Please pay in cash at the library counter/i);
+    assert.match(res.json?.message, /cash at the library counter/i);
     const fines = res.json?.data || res.json?.fines;
     assert.ok(Array.isArray(fines));
 

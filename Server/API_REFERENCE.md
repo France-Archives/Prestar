@@ -180,9 +180,11 @@ Mounted at both `/api/fines` and `/api/penalties`. Payments are cash, recorded b
 
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
-| GET | /api/me/fines | Login | /api/me/penalties, /api/fines/my | Own fines |
+| GET | /api/me/fines | Login | /api/me/penalties, /api/fines/my | Own fines. Also returns `onlinePayment` (`enabled`, `feePercent`, `feeFixed`). Each fine has `paymentMethod` (`Cash`, `Online` or null) and `onlinePending`; Unpaid fines also have `onlineFee` and `onlineTotal`. Opening this page confirms any online payment that finished without a webhook. |
+| POST | /api/fines/:id/pay-online | STUDENT_SELF | /api/penalties/:id/pay-online | Open (or reuse) a Xendit checkout for the student's own fine. 200 `{ checkoutUrl, paymentId, amount, fee, total, expiresAt }`. 400 bad id, 404 not found or not yours, 409 already paid or waived, 502 Xendit unreachable, 503 online payment unavailable. |
+| POST | /api/payments/xendit/webhook | Callback token | | Xendit webhook (`x-callback-token` header must equal `XENDIT_WEBHOOK_TOKEN`, else 401). The session is re-fetched from Xendit before anything changes. 200 `{ ok }` or `{ ignored }`, 400 no session id, 502 Xendit unreachable (Xendit retries). |
 | GET | /api/fines | FINE_PAYMENT | | All fines |
-| GET | /api/fines/payments | FINE_PAYMENT | | Payment history: completed and voided payments (`paymentStatus`, plus `voidedAt`, `voidedByName`, `voidReason` when voided) |
+| GET | /api/fines/payments | FINE_PAYMENT | | Payment history: completed and voided payments (`paymentMethod`, `feeAmount`, `paymentStatus`, plus `voidedAt`, `voidedByName`, `voidReason` when voided) |
 | POST | /api/fines/:id/payments | FINE_PAYMENT | | Record a cash payment |
 | POST | /api/fines/:id/waive | FINE_WAIVE | | Waive a fine |
 | POST | /api/fines/payments/:paymentId/void | FINE_WAIVE | | Void a completed payment recorded by mistake (required `reason`, up to 2000 characters). The payment stays in the history as `Voided` (with `voidedAt`, `voidedByName`, `voidReason`), its fine is `Unpaid` again and the student is notified. 404 unknown payment, 409 not Completed, 422 missing reason. A voided payment's receipt number can be used again. |
@@ -280,6 +282,8 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | `LOST_BOOK_FINE_DEFAULT` | 1–100000 | 500 | Lost-book fine in pesos when the book has no price |
 | `DAMAGE_FINE_MINOR` | 1–100000 | 100 | Fine in pesos for a copy returned with minor damage (`fineType` DAMAGE_MINOR) |
 | `DAMAGE_FINE_MAJOR` | 1–100000 | 200 | Fine in pesos for a copy returned with major damage (`fineType` DAMAGE_MAJOR) |
+| `ONLINE_FEE_PERCENT` | 0–20 | 3 | Percent added on top of a fine paid online |
+| `ONLINE_FEE_FIXED` | 0–500 | 10 | Fixed pesos added on top of a fine paid online |
 
 `MAX_REQUEST_DAYS` (60) and `DEFAULT_LOAN_DAYS` (7) can be set only through the environment.
 

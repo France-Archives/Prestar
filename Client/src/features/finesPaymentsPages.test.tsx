@@ -116,6 +116,20 @@ describe("separated fines and payments pages", () => {
     await waitFor(() => expect(mocks.voidPayment).toHaveBeenCalledWith("5", "Recorded on the wrong student"));
   });
 
+  it("U11: renders an online payment in the staff list", async () => {
+    mocks.listFinesPage.mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } });
+    mocks.listPaymentsPage.mockResolvedValue({ data: [{
+      id: "7", fineId: "41", amount: 100, feeAmount: 13, paymentMethod: "ONLINE", referenceNumber: "PF41T1", receiptNo: "PF41T1",
+      paidAt: "2026-10-24T11:00:00.000Z", recordedByUserId: "3", recordedByName: "Ada", fineType: "DAMAGED_BOOK",
+      fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", paymentStatus: "COMPLETED",
+      student: { id: "7", studentNumber: "SN-7", firstName: "Ada", lastName: "Lovelace" },
+    }], meta: { page: 1, pageSize: 15, total: 1 } });
+    render(<MemoryRouter><PaymentRecordingPage /></MemoryRouter>);
+
+    expect(await screen.findByText("PF41T1")).toBeTruthy();
+    expect(screen.getByText("Online")).toBeTruthy();
+  });
+
   it("hides the Void action from librarians", async () => {
     const librarian = { ...mocks.user, role: "LIBRARIAN" };
     const original = mocks.user;

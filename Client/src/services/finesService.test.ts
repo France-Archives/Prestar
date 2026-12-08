@@ -184,4 +184,53 @@ describe("finesService live API mapping", () => {
 
     await expect(service.listFinesPage()).rejects.toThrow("invalid list");
   });
+
+  it("U8: payOnline accepts only an https checkout link", async () => {
+    post.mockResolvedValue({ data: { checkoutUrl: "https://checkout-staging.xendit.co/abc", total: 113 } });
+    await expect(service.payOnline("41")).resolves.toEqual({ checkoutUrl: "https://checkout-staging.xendit.co/abc", total: 113 });
+    expect(post).toHaveBeenCalledWith("/fines/41/pay-online");
+    for (const checkoutUrl of ["javascript:alert(1)", "http://x", undefined]) {
+      post.mockResolvedValue({ data: { checkoutUrl, total: 113 } });
+      await expect(service.payOnline("41")).rejects.toMatchObject({ name: "ApiError" });
+    }
+  });
+
+  it("U9: getMyPenalties maps the online fields; an old response means disabled", async () => {
+    const online = { ...liveFine, paymentMethod: "Online", onlinePending: true, onlineFee: 13, onlineTotal: 113 };
+    get.mockResolvedValue({ data: { message: "m", data: [online], totalBalance: 200, onlinePayment: { enabled: true, feePercent: 3, feeFixed: 10 } } });
+    const result = await service.getMyPenalties();
+    expect(result.onlinePayment).toEqual({ enabled: true, feePercent: 3, feeFixed: 10 });
+    expect(result.fines[0]).toMatchObject({ paymentMethod: "Online", onlinePending: true, onlineFee: 13, onlineTotal: 113 });
+
+    get.mockResolvedValue({ data: { message: "m", data: [liveFine], totalBalance: 200 } });
+    const old = await service.getMyPenalties();
+    expect(old.onlinePayment.enabled).toBe(false);
+    expect(old.fines[0]).toMatchObject({ paymentMethod: null, onlinePending: false });
+  });
+
+  it("P8: getMyPenalties maps paidFee, paidAt and receiptNo; absent stays undefined", async () => {
+    get.mockResolvedValue({ data: { message: "m", totalBalance: 0, data: [
+      { ...liveFine, status: "Paid", paidFee: 13, paidAt: "2026-12-08T03:30:00.000Z", receiptNo: "PF1" },
+      liveFine,
+    ] } });
+    const { fines } = await service.getMyPenalties();
+    expect(fines[0]).toMatchObject({ paidFee: 13, paidAt: "2026-12-08T03:30:00.000Z", receiptNo: "PF1" });
+    expect(fines[1]!.paidFee).toBeUndefined();
+    expect(fines[1]!.paidAt).toBeUndefined();
+  });
+
+  it("U11: listPayments maps an Online payment with its fee", async () => {
+    get.mockResolvedValue({
+      data: {
+        data: [{
+          id: "6", fineId: "41", amount: 100, feeAmount: 13, paymentMethod: "Online", receiptNo: "PF41T1",
+          paidAt: "2026-10-24T11:00:00.000Z", recordedByUserId: "9", recordedByName: "Ada", fineType: "DAMAGED_BOOK",
+          fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", paymentStatus: "Completed", student: liveFine.student,
+        }],
+        total: 1, page: 1, limit: 15,
+      },
+    });
+    const result = await service.listPaymentsPage();
+    expect(result.data[0]).toMatchObject({ paymentMethod: "ONLINE", feeAmount: 13, amount: 100 });
+  });
 });

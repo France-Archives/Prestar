@@ -1,5 +1,6 @@
 import type {
   FineStatus,
+  OnlinePaymentInfo,
   Paginated,
   RecordFinePaymentRequest,
   StaffFine,
@@ -101,6 +102,12 @@ function mapServerFine(value: unknown): StaffFine {
     waivedAt: typeof value.waivedAt === "string" ? value.waivedAt : null,
     waivedBy: value.waivedBy === undefined || value.waivedBy === null ? null : String(value.waivedBy),
     waiveRemarks: typeof value.waiveRemarks === "string" ? value.waiveRemarks : null,
+    paymentMethod: value.paymentMethod === "Cash" || value.paymentMethod === "Online" ? value.paymentMethod : null,
+    onlinePending: value.onlinePending === true,
+    ...(typeof value.onlineFee === "number" ? { onlineFee: value.onlineFee } : {}),
+    ...(typeof value.onlineTotal === "number" ? { onlineTotal: value.onlineTotal } : {}),    ...(typeof value.receiptNo === "string" ? { receiptNo: value.receiptNo } : {}),
+    ...(typeof value.paidFee === "number" ? { paidFee: value.paidFee } : {}),
+    ...(typeof value.paidAt === "string" ? { paidAt: value.paidAt } : {}),
   };
 }
 
@@ -163,7 +170,7 @@ export async function listFines(params: FineListParams = {}): Promise<StaffFine[
 }
 
 /** Student's own penalties and total outstanding balance. */
-export async function getMyPenalties(): Promise<{ fines: StaffFine[]; totalBalance: number; message: string }> {
+export async function getMyPenalties(): Promise<{ fines: StaffFine[]; totalBalance: number; message: string; onlinePayment: OnlinePaymentInfo }> {
   try {
     const response = (await apiClient.get<unknown>("/me/penalties")).data;
     if (!isRecord(response) || !Array.isArray(response.data) || typeof response.totalBalance !== "number"
@@ -174,7 +181,31 @@ export async function getMyPenalties(): Promise<{ fines: StaffFine[]; totalBalan
       fines: response.data.map(mapServerFine),
       totalBalance: response.totalBalance,
       message: response.message,
+      onlinePayment: mapOnlinePayment(response.onlinePayment),
     };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+// Missing or malformed (older server) means online payment is off.
+function mapOnlinePayment(value: unknown): OnlinePaymentInfo {
+  if (!isRecord(value) || value.enabled !== true) return { enabled: false, feePercent: 0, feeFixed: 0 };
+  return {
+    enabled: true,
+    feePercent: typeof value.feePercent === "number" ? value.feePercent : 0,
+    feeFixed: typeof value.feeFixed === "number" ? value.feeFixed : 0,
+  };
+}
+
+/** Starts an online checkout for one of the student's fines. Only an https:// checkout link is accepted. */
+export async function payOnline(fineId: UUID): Promise<{ checkoutUrl: string; total: number }> {
+  try {
+    const response = (await apiClient.post<unknown>(`/fines/${encodeURIComponent(fineId)}/pay-online`)).data;
+    if (!isRecord(response) || typeof response.checkoutUrl !== "string" || !response.checkoutUrl.startsWith("https://")) {
+      throw new ApiError("UNKNOWN", "The Server returned an invalid payment link.");
+    }
+    return { checkoutUrl: response.checkoutUrl, total: amountNumber(response.total, "payment total") };
   } catch (error) {
     throw toApiError(error);
   }
@@ -226,7 +257,8 @@ function mapServerPayment(value: unknown): StaffPayment {
     id: idString(id, "payment ID"),
     fineId: idString(fineId, "fine ID"),
     amount: amountNumber(value.amount, "payment amount"),
-    paymentMethod: "CASH",
+    paymentMethod: value.paymentMethod === "Online" ? "ONLINE" : "CASH",
+    ...(typeof value.feeAmount === "number" ? { feeAmount: value.feeAmount } : {}),
     referenceNumber: receiptNo,
     receiptNo,
     paidAt: value.paidAt,

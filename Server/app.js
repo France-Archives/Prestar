@@ -20,6 +20,7 @@ import renewalRoutes from "./routes/renewalRoutes.js";
 import interestRoutes from "./routes/interestRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import penaltyRoutes from "./routes/penaltyRoutes.js";
+import xenditRoutes from "./routes/xenditRoutes.js";
 import shelfLocatorRoutes from "./routes/shelfLocatorRoutes.js";
 import collegeRoutes from "./routes/collegeRoutes.js";
 import authorRoutes from "./routes/authorRoutes.js";
@@ -88,6 +89,7 @@ app.use("/api/categories", categoryRoutes);
 // Penalties and cash payment routes
 app.use("/api/fines", penaltyRoutes);
 app.use("/api/penalties", penaltyRoutes);
+app.use("/api/payments/xendit", xenditRoutes);
 app.get("/api/me/penalties", authMiddleware, getMyFinesHandler);
 app.get("/api/me/fines", authMiddleware, getMyFinesHandler);
 
