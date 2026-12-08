@@ -28,6 +28,7 @@ import {
   DonutChart,
   HBarList,
   HeatStrip,
+  PendingCorCard,
   RadialGauge,
 } from "@/components/charts";
 import "./AdminDashboardPage.css";
@@ -143,42 +144,8 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="admin-attention-grid">
-              {/* Pending COR Card (paper surface, thin forest top accent, primary green CTA) */}
-              <article className="admin-attention-card admin-attention-card--lead">
-                <div className="admin-attention-card__head">
-                  <span className="admin-attention-card__label">
-                    <FileCheck size={15} aria-hidden="true" />
-                    <span>Pending COR</span>
-                  </span>
-                  <span
-                    className={`admin-attention-card__pill ${
-                      pendingCor > 0
-                        ? "admin-attention-card__pill--urgent"
-                        : "admin-attention-card__pill--ok"
-                    }`}
-                  >
-                    {pendingCor > 0 ? `${pendingCor} waiting` : "All clear"}
-                  </span>
-                </div>
-
-                <div className="admin-attention-card__body">
-                  <strong className="admin-attention-card__value">
-                    <CountInt value={pendingCor} />
-                  </strong>
-                  <p className="admin-attention-card__copy">
-                    {pendingCor > 0
-                      ? "Student registration documents waiting for verification."
-                      : "No registrations waiting."}
-                  </p>
-                </div>
-
-                <div className="admin-attention-card__footer">
-                  <Link to={ROUTES.staff.corReview} className="admin-attention-card__cta">
-                    <span>Review now</span>
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
-                </div>
-              </article>
+              {/* Pending COR Card (shared component: donut + 7-day bars + oldest waiting + CTA) */}
+              <PendingCorCard summary={d.corSummary} fallbackPending={pendingCor} />
 
               {/* Overdue Share Card (fixed-height gauge, aligned bottom link) */}
               <article className="admin-attention-card">

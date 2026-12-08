@@ -2578,13 +2578,36 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
   gap: 9px;
 }
 
-.return-student-chevron {
-  color: var(--color-muted);
-  transition: transform 160ms ease;
+.return-student-view-btn {
+  pointer-events: none;
 }
 
-.return-student-chevron.is-expanded {
-  transform: rotate(180deg);
+.return-loans-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: min(84dvh, 720px);
+}
+
+.return-loans-modal .dialog-body {
+  display: grid;
+  gap: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.return-modal-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+.return-modal-list {
+  display: grid;
+  gap: 12px;
 }
 
 .return-loan-card {
@@ -2592,6 +2615,74 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
   gap: 12px;
   background: color-mix(in srgb, var(--color-cream) 45%, var(--color-paper));
   box-shadow: none;
+}
+
+.return-loan-card__row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.return-loan-card__content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.book-cover.return-loan-cover {
+  width: 52px;
+  height: 78px;
+  min-width: 52px;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+}
+
+.book-cover.return-loan-cover.book-cover--placeholder {
+  padding: 5px 4px;
+  justify-content: center;
+  text-align: center;
+}
+
+.book-cover.return-loan-cover.book-cover--placeholder .book-cover__rule,
+.book-cover.return-loan-cover.book-cover--placeholder span:not(.book-cover__rule) {
+  display: none;
+}
+
+.book-cover.return-loan-cover.book-cover--placeholder strong {
+  font-size: 0.56rem;
+  line-height: 1.15;
+  -webkit-line-clamp: 3;
+}
+
+.return-loan-overdue-note {
+  font-weight: 600;
+}
+
+@media (max-width: 639.98px) {
+  .dialog-overlay:has(.return-loans-modal) {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .return-loans-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88dvh;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .return-loan-card__row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .book-cover.return-loan-cover {
+    width: 44px;
+    height: 66px;
+    min-width: 44px;
+  }
 }
 
 .return-loan-card__head {

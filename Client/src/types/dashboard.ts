@@ -49,12 +49,43 @@ export interface StaffDashboardData {
   pickupsDueSoon: BookToRelease[];
 }
 
+export interface CorSummary {
+  pending: number;
+  approved: number;
+  rejected: number;
+  oldestWaitingDays: number | null;
+  submissionsLast7Days: { date: string; count: number }[];
+}
+
+export interface StaffDashboardAnalytics {
+  queues: {
+    pendingRequests: number;
+    booksToRelease: number;
+    activeLoans: number;
+    overdueLoans: number;
+    waitingReservations: number;
+    pendingCor: number;
+  };
+  copiesByStatus: Record<BookCopyStatus, number>;
+  activityLast7Days: { date: string; loansIssued: number; returns: number }[];
+  corSummary: CorSummary;
+  requestsLast7Days: { date: string; count: number }[];
+  releaseByDeadline: {
+    today: number;
+    soon: number;
+    later: number;
+  };
+  activeLoansLast7Days: { date: string; count: number }[];
+  topWaitedBooks: { bookId: string; title: string; count: number }[];
+}
+
 export interface AdminDashboardData {
   totalStudents: number;
   totalLibrarians: number;
   activeLoans: number;
   overdueLoans: number;
   pendingCorReviews: number;
+  corSummary?: CorSummary;
   unpaidFineBalance: number;
   copiesByStatus: Record<BookCopyStatus, number>;
   activityLast7Days: { date: string; loansIssued: number; returns: number }[];

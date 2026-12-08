@@ -5,6 +5,7 @@ import type {
   OverdueReportRow,
   PopularBook,
   ReportFilters,
+  StaffDashboardAnalytics,
   StaffDashboardData,
   StudentDashboardData,
   TopBorrowedBook,
@@ -126,6 +127,11 @@ export async function getDeskCode(): Promise<{ code: string; refreshAt: string }
 /** P13 GET /staff/dashboard (proposed), composed from H1, P4, P5, V1. Admin sees it too. */
 export async function getStaffDashboard(): Promise<StaffDashboardData> {
   return apiGet<StaffDashboardData>("/staff/dashboard");
+}
+
+/** GET /staff/dashboard/analytics — read-only circulation analytics for the Librarian dashboard. */
+export async function getStaffDashboardAnalytics(): Promise<StaffDashboardAnalytics> {
+  return apiGet<StaffDashboardAnalytics>("/staff/dashboard/analytics");
 }
 
 /** D1 GET /admin/dashboard */

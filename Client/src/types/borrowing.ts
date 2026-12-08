@@ -29,6 +29,7 @@ export interface Loan {
   id: UUID;
   bookId: UUID;
   bookTitle: string;
+  coverImageUrl?: string | null;
   copyId: UUID;
   copyBarcode: string;
   status: LoanStatus;

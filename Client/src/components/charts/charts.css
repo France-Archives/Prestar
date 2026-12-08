@@ -1052,3 +1052,317 @@
     transform: none;
   }
 }
+
+/* ---------- Shared Pending COR Card (Admin & Librarian) ---------- */
+.cor-card {
+  gap: 12px;
+}
+
+.cor-card__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.cor-card__oldest {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-muted, #5e6c64);
+}
+
+.cor-card__donut-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cor-card__donut-wrap {
+  position: relative;
+  display: grid;
+  width: 84px;
+  height: 84px;
+  flex: none;
+  place-items: center;
+}
+
+.cor-card__donut-svg {
+  transform: rotate(-90deg);
+}
+
+.cor-card__donut-svg circle[role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.cor-card__donut-svg circle[role="button"]:focus-visible {
+  filter: drop-shadow(0 0 2px var(--color-amber, #b98a4a));
+}
+
+.cor-card__donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.cor-card__donut-center strong {
+  font-family: var(--font-serif, serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-forest-deep, #07352c);
+  font-variant-numeric: tabular-nums;
+}
+
+.cor-card__donut-center span {
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted, #5e6c64);
+}
+
+.cor-card__legend {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cor-card__legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  transition: background-color 140ms ease;
+}
+
+.cor-card__legend li.is-active {
+  background: var(--color-cream, #f5f3ea);
+}
+
+.cor-card__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.cor-card__legend-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-muted, #5e6c64);
+}
+
+.cor-card__legend-val {
+  color: var(--color-forest-deep, #07352c);
+  font-variant-numeric: tabular-nums;
+}
+
+.cor-card__bars-block {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line-soft, #e7e5d8);
+}
+
+.cor-card__bars-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.cor-card__bars-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted, #5e6c64);
+}
+
+.cor-card__bars-tip {
+  font-weight: 600;
+  color: var(--color-forest-deep, #07352c);
+  font-variant-numeric: tabular-nums;
+}
+
+.cor-card__bars-empty {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-cream, #f5f3ea);
+  font-size: 0.76rem;
+  color: var(--color-muted, #5e6c64);
+}
+
+.cor-card__bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  height: 36px;
+  align-items: end;
+}
+
+.cor-card__bar-col {
+  display: flex;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  align-items: flex-end;
+}
+
+.cor-card__bar-col:focus-visible {
+  outline: 2px solid var(--color-amber, #b98a4a);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cor-card__bar-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: flex-end;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-line-soft, #e7e5d8) 65%, transparent);
+  overflow: hidden;
+}
+
+.cor-card__bar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--color-forest, #0b3d32);
+  transition: background-color 140ms ease;
+}
+
+.cor-card__bar-col.is-zero .cor-card__bar-fill {
+  background: var(--color-line, #dad8ca);
+}
+
+.cor-card__bar-col.is-active .cor-card__bar-fill,
+.cor-card__bar-col:hover .cor-card__bar-fill {
+  background: var(--color-amber, #b98a4a);
+}
+
+/* ---------- Work Queue Bar Chart (Librarian Dashboard) ---------- */
+.wq-bars {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wq-bars__status {
+  min-height: 20px;
+  font-size: 0.78rem;
+  color: var(--color-muted, #5e6c64);
+}
+
+.wq-bars__status strong {
+  color: var(--color-forest-deep, #07352c);
+}
+
+.wq-bars__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wq-bars__row {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.wq-bars__row:hover,
+.wq-bars__row.is-active {
+  border-color: var(--color-line-soft, #e7e5d8);
+  background: var(--color-cream, #f5f3ea);
+  text-decoration: none;
+}
+
+.wq-bars__row:focus-visible {
+  outline: 2px solid var(--color-amber, #b98a4a);
+  outline-offset: 2px;
+}
+
+.wq-bars__row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+
+.wq-bars__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--color-forest-deep, #07352c);
+}
+
+.wq-bars__label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wq-bars__val {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--color-muted, #5e6c64);
+  font-variant-numeric: tabular-nums;
+}
+
+.wq-bars__val strong {
+  color: var(--color-forest-deep, #07352c);
+}
+
+.wq-bars__track {
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--color-line-soft, #e7e5d8);
+  overflow: hidden;
+}
+
+.wq-bars__fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cor-card__legend li,
+  .cor-card__bar-fill,
+  .wq-bars__row {
+    transition: none;
+  }
+}

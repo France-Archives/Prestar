@@ -10,3 +10,5 @@ export * from "./DonutChart";
 export * from "./HBarList";
 export * from "./AreaLineChart";
 export * from "./HeatStrip";
+export * from "./PendingCorCard";
+export * from "./WorkQueueBarChart";

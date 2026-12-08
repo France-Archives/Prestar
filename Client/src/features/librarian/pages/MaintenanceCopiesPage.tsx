@@ -23,9 +23,11 @@ export function MaintenanceCopiesPanel() {
   const count = (s: Tab) => all.filter((c) => c.status === s).length;
 
   return (
-    <div className="panel-content">
-      <div className="toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search book or barcode…" />
+    <div className="panel-content staff-books-panel">
+      <div className="staff-books-toolbar">
+        <div className="staff-books-toolbar__search">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search book or barcode…" />
+        </div>
       </div>
       <Tabs<Tab>
         tabs={[

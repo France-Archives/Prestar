@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import { InputField } from "@/components/forms/FormField";
+import SearchInput from "@/components/forms/SearchInput";
 import LoadingState from "@/components/feedback/LoadingState";
 import Modal from "@/components/ui/Modal";
 import PageHero from "@/components/layout/PageHero";
@@ -33,6 +34,7 @@ interface NameListManagerProps {
 // Author management list (create, rename, delete). The Server refuses to delete an author linked to books.
 export default function NameListManager({ title, description, noun, items, loading, error, hideHero = false, readOnly = false, onReload, onSave, onDelete }: NameListManagerProps) {
   const toast = useToast();
+  const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
   const [name, setName] = useState("");
@@ -79,23 +81,37 @@ export default function NameListManager({ title, description, noun, items, loadi
     }]),
   ];
 
+  const visibleItems = (items ?? []).filter((item) =>
+    item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
+
   return (
-    <div className={hideHero ? "panel-content" : "page"} style={{ maxWidth: 820 }}>
+    <div className={hideHero ? "panel-content staff-books-panel" : "page staff-books-panel"}>
       {!hideHero && (
         <PageHero title={title} description={description} compact actions={readOnly ? undefined : <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>} />
       )}
-      {hideHero && !readOnly && (
-        <div className="toolbar" style={{ marginTop: 0 }}>
-          <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>
+      <div className="staff-books-toolbar">
+        <div className="staff-books-toolbar__search">
+          <SearchInput value={search} onChange={setSearch} placeholder={`Search ${noun.toLowerCase()}s…`} />
         </div>
-      )}
+        {hideHero && !readOnly && (
+          <div className="staff-books-toolbar__action">
+            <Button onClick={() => openForm("new")}>Add {noun.toLowerCase()}</Button>
+          </div>
+        )}
+      </div>
       {loading ? (
         <LoadingState rows={4} />
       ) : error ? (
         <ErrorState message={error} onRetry={onReload} />
       ) : (
         <div className="card">
-          <DataTable columns={columns} rows={items ?? []} rowKey={(i) => i.id} empty={`No ${noun.toLowerCase()}s yet.`} />
+          <DataTable
+            columns={columns}
+            rows={visibleItems}
+            rowKey={(i) => i.id}
+            empty={search.trim() ? `No ${noun.toLowerCase()}s match your search.` : `No ${noun.toLowerCase()}s yet.`}
+          />
         </div>
       )}
       {editing && (

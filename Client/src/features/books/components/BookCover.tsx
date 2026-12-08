@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface BookCoverProps {
   src: string | null;
@@ -19,6 +19,10 @@ const hash = (s: string) => {
 /** One frame for every cover: same ratio, radius, spine and shadow. Real image when available, tidy placeholder otherwise. */
 export default function BookCover({ src, title, author, className = "" }: BookCoverProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (src && !failed) {
     return (

@@ -84,7 +84,7 @@ export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: 
   ];
 
   return (
-    <div className={hideHero ? "panel-content manage-categories-page" : "page manage-categories-page"} style={{ maxWidth: 820 }}>
+    <div className={hideHero ? "panel-content staff-books-panel manage-categories-page" : "page staff-books-panel manage-categories-page"}>
       {!hideHero && (
         <PageHero
           title="Categories"
@@ -93,9 +93,15 @@ export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: 
           actions={canManage ? <Button onClick={() => setAddingCategory(true)}>Add category</Button> : undefined}
         />
       )}
-      <div className="toolbar manage-categories-toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search category name or description…" />
-        {hideHero && canManage && <Button onClick={() => setAddingCategory(true)}>Add category</Button>}
+      <div className="staff-books-toolbar">
+        <div className="staff-books-toolbar__search">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search category name or description…" />
+        </div>
+        {hideHero && canManage && (
+          <div className="staff-books-toolbar__action">
+            <Button onClick={() => setAddingCategory(true)}>Add category</Button>
+          </div>
+        )}
       </div>
       {list.loading ? (
         <LoadingState rows={4} />

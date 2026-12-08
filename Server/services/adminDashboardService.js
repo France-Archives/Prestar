@@ -11,6 +11,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { getTopBorrowedBooks } from "./bookService.js";
+import { getActivityLast7Days, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const toId = (value) => String(value);
@@ -60,8 +61,8 @@ export async function getAdminDashboardData(userId) {
     totalLibrarians,
     activeLoanCount,
     overdueLoanCount,
-    pendingCorReviews,
-    copiesByStatusRows,
+    corSummary,
+    copiesByStatus,
     unpaidFineData,
     activityLast7Days,
     popularBooks,
@@ -83,14 +84,11 @@ export async function getAdminDashboardData(userId) {
       },
     }),
 
-    // Pending COR reviews
-    StudentVerification.count({ where: { status: "Pending" } }),
+    // COR summary (pending/approved/rejected + oldest waiting + 7-day submissions)
+    getCorSummary(),
 
     // Copies by status
-    sequelize.query(
-      `SELECT status, COUNT(*)::int AS count FROM book_copies GROUP BY status ORDER BY status`,
-      { type: QueryTypes.SELECT },
-    ),
+    getCopiesByStatus(),
 
     // Unpaid fine balance
     sequelize.query(
@@ -109,43 +107,11 @@ export async function getAdminDashboardData(userId) {
     ),
 
     // Activity last 7 days: loans issued and returns per day
-    sequelize.query(
-      `WITH days AS (
-         SELECT generate_series(
-           CAST(:today AS date) - INTERVAL '6 days',
-           CAST(:today AS date),
-           INTERVAL '1 day'
-         )::date AS day
-       )
-       SELECT
-         d.day::text AS date,
-         COALESCE((
-           SELECT COUNT(*)::int FROM borrowed_books bb
-           WHERE bb.borrow_date::date = d.day AND bb.status IN ('Borrowed', 'Returned')
-         ), 0) AS "loansIssued",
-         COALESCE((
-           SELECT COUNT(*)::int FROM returned_books rb
-           WHERE rb.return_date::date = d.day
-         ), 0) AS returns
-       FROM days d
-       ORDER BY d.day ASC`,
-      { replacements: { today: todayInLibraryTz() }, type: QueryTypes.SELECT },
-    ),
+    getActivityLast7Days(),
 
     // Popular books (top 10)
     getTopBorrowedBooks(10, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
   ]);
-
-  // Build copiesByStatus map
-  const COPY_STATUSES = ["Available", "Borrowed", "Reserved", "Maintenance", "Lost", "Withdrawn"]; // = chk_copy_status
-  const copiesByStatus = {};
-  for (const s of COPY_STATUSES) {
-    copiesByStatus[s.toUpperCase().replace(/\s+/g, "_")] = 0;
-  }
-  for (const row of copiesByStatusRows) {
-    const normalizedKey = String(row.status).toUpperCase().replace(/\s+/g, "_");
-    copiesByStatus[normalizedKey] = Number(row.count) || 0;
-  }
 
   // Calculate unpaid balance
   const fineRow = unpaidFineData[0] || {};
@@ -158,7 +124,8 @@ export async function getAdminDashboardData(userId) {
     totalLibrarians,
     activeLoans: activeLoanCount,
     overdueLoans: overdueLoanCount,
-    pendingCorReviews,
+    pendingCorReviews: corSummary.pending,
+    corSummary,
     unpaidFineBalance: unpaidFineBalance > 0 ? unpaidFineBalance : 0,
     copiesByStatus,
     activityLast7Days,

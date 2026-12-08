@@ -8,6 +8,7 @@ import { ManageCategoriesPanel } from "./ManageCategoriesPage";
 import { ManageAuthorsPanel } from "./ManageAuthorsPage";
 import { ShelfLocatorPanel } from "./ShelfLocatorPage";
 import { MaintenanceCopiesPanel } from "./MaintenanceCopiesPage";
+import "./StaffBooksHub.css";
 
 export type StaffBookTab = "books" | "archived" | "categories" | "authors" | "shelves" | "maintenance";
 
@@ -54,7 +55,7 @@ export default function StaffBooksHubPage() {
         id={`staff-books-panel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`staff-books-tab-${activeTab}`}
-        className="tab-panel-container"
+        className="tab-panel-container staff-books-hub__panel"
       >
         {activeTab === "books" && <ManageBooksPanel />}
         {activeTab === "archived" && <ArchivedBooksPanel />}

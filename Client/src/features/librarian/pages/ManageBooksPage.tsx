@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
-import Alert from "@/components/feedback/Alert";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
@@ -10,6 +9,7 @@ import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
 import Modal from "@/components/ui/Modal";
 import AvailabilityBadge from "@/features/books/components/AvailabilityBadge";
+import BookCover from "@/features/books/components/BookCover";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
@@ -114,17 +114,25 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
 
   const columns: Column<BookDetail>[] = [
     {
-      key: "cover",
-      header: "Cover",
-      render: (book) => book.coverImageUrl
-        ? <img className="book-list-cover" src={book.coverImageUrl} alt="" width={40} height={60} loading="lazy" decoding="async" />
-        : <span className="book-list-cover book-list-cover--empty" aria-label="No cover">—</span>,
-    },
-    {
       key: "title",
-      header: "Title",
+      header: "Book",
       mobilePrimary: true,
-      render: (book) => <b>{book.title}</b>,
+      render: (book) => {
+        const authorNames = book.authors.map((author) => author.name).join(", ");
+        return (
+          <div className="staff-book-cell">
+            <BookCover
+              src={book.coverImageUrl}
+              title={book.title}
+              author={authorNames || undefined}
+              className="staff-table-cover"
+            />
+            <div className="staff-book-cell__copy">
+              <span className="staff-book-cell__title">{book.title}</span>
+            </div>
+          </div>
+        );
+      },
     },
     { key: "authors", header: "Author", render: (book) => book.authors.map((author) => author.name).join(", ") || "—" },
     { key: "isbn", header: "ISBN", render: (book) => book.isbn || "—" },
@@ -142,7 +150,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
   ];
 
   return (
-    <div className={hideHero ? "panel-content manage-books-page" : "page manage-books-page"}>
+    <div className={hideHero ? "panel-content staff-books-panel manage-books-page" : "page staff-books-panel manage-books-page"}>
       {!hideHero && (
         <PageHero
           title="Books"
@@ -151,15 +159,17 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
           actions={canAdd ? <Button onClick={() => openForm(null)}>Add book</Button> : undefined}
         />
       )}
-      <div className="toolbar manage-books-toolbar" style={{ marginTop: 0 }}>
-        <SearchInput
-          value={search}
-          onChange={(value) => {
-            setSearch(value.slice(0, 100));
-          }}
-          placeholder="Search title, ISBN, publisher, or author…"
-        />
-        <label className="manage-books-category">
+      <div className="staff-books-toolbar">
+        <div className="staff-books-toolbar__search">
+          <SearchInput
+            value={search}
+            onChange={(value) => {
+              setSearch(value.slice(0, 100));
+            }}
+            placeholder="Search title, ISBN, publisher, or author…"
+          />
+        </div>
+        <label className="staff-books-toolbar__filter">
           <span className="sr-only">Filter by category</span>
           <select
             className="select"
@@ -174,11 +184,15 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
             {(categories.data ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </label>
-        {hideHero && canAdd && <Button onClick={() => openForm(null)}>Add book</Button>}
+        {hideHero && canAdd && (
+          <div className="staff-books-toolbar__action">
+            <Button onClick={() => openForm(null)}>Add book</Button>
+          </div>
+        )}
       </div>
-      <Alert kind="info">{archived
-        ? "Archived titles are hidden from students. Restore one to put it and its copies back in the catalog."
-        : "Archived titles move to the Archived tab, where they can be restored. Use Copies to add copies or change their status and condition."}</Alert>
+      <p className="staff-books-hint">{archived
+        ? "Archived titles are hidden from students. Restore one to return it and its copies to the catalog."
+        : "Archived titles move to the Archived tab. Use Copies to add copies or update status and condition."}</p>
       {categories.error && <p className="subtle" role="status">Category filtering is unavailable: {categories.error}</p>}
 
       {books.loading ? (
@@ -202,9 +216,12 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
             <div className="manage-books-mobile" aria-label="Books">
               {visibleBooks.map((book) => (
                 <article className={`card manage-book-mobile-card${book.isArchived ? " is-archived" : ""}`} key={book.id}>
-                  {book.coverImageUrl
-                    ? <img className="manage-book-mobile-cover" src={book.coverImageUrl} alt="" width={56} height={84} loading="lazy" decoding="async" />
-                    : <span className="manage-book-mobile-cover manage-book-mobile-cover--empty">No cover</span>}
+                  <BookCover
+                    src={book.coverImageUrl}
+                    title={book.title}
+                    author={book.authors.map((author) => author.name).join(", ") || undefined}
+                    className="staff-mobile-cover"
+                  />
                   <div className="manage-book-mobile-content">
                     <div className="manage-book-mobile-head">
                       <h2>{book.title}</h2>

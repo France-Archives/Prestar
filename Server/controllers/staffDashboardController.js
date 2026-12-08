@@ -1,6 +1,10 @@
 import { Op } from "sequelize";
 import { Student, User, AcademicTerm, StudentVerification, BorrowedBook, Reservation, Penalty } from "../models/index.js";
-import { getBooksToReleaseList, getStaffDashboardData } from "../services/staffDashboardService.js";
+import {
+  getBooksToReleaseList,
+  getStaffDashboardAnalytics,
+  getStaffDashboardData,
+} from "../services/staffDashboardService.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
 import { readDeskCode } from "../utils/deskCode.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
@@ -8,6 +12,15 @@ import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 export async function getStaffDashboard(req, res, next) {
   try {
     const data = await getStaffDashboardData(req.user.id);
+    return res.status(200).json({ data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getStaffAnalytics(req, res, next) {
+  try {
+    const data = await getStaffDashboardAnalytics();
     return res.status(200).json({ data });
   } catch (error) {
     return next(error);
