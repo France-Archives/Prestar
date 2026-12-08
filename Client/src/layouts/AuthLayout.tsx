@@ -7,6 +7,7 @@ import "@/styles/auth.css";
 interface AuthLayoutProps {
   title: string;
   subtitle?: string;
+  icon?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
@@ -15,7 +16,7 @@ interface AuthLayoutProps {
 type Variant = "login" | "signup" | "plain";
 
 /** Auth pages: one cream rounded card with a soft raised shadow. A matching panel sits beside it on large screens. */
-export default function AuthLayout({ title, subtitle, children, footer, className = "" }: AuthLayoutProps) {
+export default function AuthLayout({ title, subtitle, icon, children, footer, className = "" }: AuthLayoutProps) {
   const { pathname } = useLocation();
   const variant: Variant = pathname === ROUTES.login ? "login" : pathname === ROUTES.signup ? "signup" : "plain";
 
@@ -34,6 +35,7 @@ export default function AuthLayout({ title, subtitle, children, footer, classNam
         <div className={`auth-shell ${className}`.trim()} data-variant={variant}>
           <section className="auth-card">
             <div className="auth-card__head">
+              {icon && <div className="auth-card__icon" aria-hidden="true">{icon}</div>}
               <h1>{title}</h1>
               {subtitle && <p className="subtle">{subtitle}</p>}
             </div>

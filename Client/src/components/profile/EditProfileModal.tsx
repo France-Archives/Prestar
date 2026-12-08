@@ -18,7 +18,7 @@ interface EditProfileModalProps {
   onSaved?: () => void;
 }
 
-const YEAR_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const YEAR_LEVELS = [1, 2, 3, 4, 5] as const;
 const NAME_PART_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ\s'.-]+$/;
 
 function LockedField({ label, value }: { label: string; value: string }) {
@@ -114,8 +114,8 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
       errors.program = "Program is required.";
     }
     const yr = Number(yearLevel);
-    if (!yearLevel || !Number.isInteger(yr) || yr < 1 || yr > 10) {
-      errors.yearLevel = "Choose a year level from 1 to 10.";
+    if (!yearLevel || !Number.isInteger(yr) || yr < 1 || yr > 5) {
+      errors.yearLevel = "Choose a year level from 1 to 5.";
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;

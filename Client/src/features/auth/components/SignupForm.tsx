@@ -4,7 +4,8 @@ import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Modal from "@/components/ui/Modal";
-import { CheckboxField, InputField, SelectField } from "@/components/forms/FormField";
+import { CheckboxField, InputField } from "@/components/forms/FormField";
+import CustomSelect from "@/components/forms/CustomSelect";
 import { ROUTES } from "@/app/routeConfig";
 import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import * as authService from "@/services/authService";
@@ -17,6 +18,26 @@ const EMPTY: SignupValues = {
   firstName: "", middleName: "", lastName: "", suffix: "", studentNumber: "", college: "", program: "",
   yearLevel: "", email: "", password: "", confirm: "", consent: false,
 };
+
+const SUFFIX_OPTIONS = [
+  { value: "", label: "None" },
+  { value: "Jr.", label: "Jr." },
+  { value: "Sr.", label: "Sr." },
+  { value: "II", label: "II" },
+  { value: "III", label: "III" },
+  { value: "IV", label: "IV" },
+  { value: "V", label: "V" },
+];
+
+const YEAR_LEVEL_OPTIONS = [
+  { value: "1", label: "1st Year" },
+  { value: "2", label: "2nd Year" },
+  { value: "3", label: "3rd Year" },
+  { value: "4", label: "4th Year" },
+  { value: "5", label: "5th Year" },
+];
+
+const COLLEGE_OPTIONS = MOCK_COLLEGES.map((c) => ({ value: c.name, label: c.name }));
 
 type LegalDoc = "terms" | "privacy" | null;
 
@@ -90,42 +111,61 @@ export default function SignupForm() {
         </div>
         <div className="form-row">
           <InputField label="Middle name" {...text("middleName")} />
-          <InputField label="Suffix" placeholder="Jr." {...text("suffix")} />
+          <CustomSelect
+            label="Suffix"
+            value={v.suffix}
+            options={SUFFIX_OPTIONS}
+            placeholder="None"
+            error={errors.suffix}
+            onChange={(next) => {
+              setV({ ...v, suffix: next });
+              if (errors.suffix) setErrors({ ...errors, suffix: "" });
+            }}
+          />
         </div>
         <div className="form-row">
           <InputField label="Student number" required placeholder="2026-00123" {...text("studentNumber")} />
-          <InputField label="Year level" required type="number" min={1} max={10} {...text("yearLevel")} />
+          <CustomSelect
+            label="Year level"
+            required
+            value={v.yearLevel}
+            options={YEAR_LEVEL_OPTIONS}
+            placeholder="Select year level"
+            error={errors.yearLevel}
+            onChange={(next) => {
+              setV({ ...v, yearLevel: next });
+              if (errors.yearLevel) setErrors({ ...errors, yearLevel: "" });
+            }}
+          />
         </div>
         <div className="form-row">
-          <SelectField
+          <CustomSelect
             label="College"
             required
             value={v.college}
+            options={COLLEGE_OPTIONS}
+            placeholder="Select your college"
             error={errors.college}
-            onChange={(e) => setV({ ...v, college: e.target.value, program: "" })}
-          >
-            <option value="">Select your college</option>
-            {MOCK_COLLEGES.map((c) => (
-              <option key={c.id} value={c.name}>
-                {c.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
+            onChange={(next) => {
+              setV({ ...v, college: next, program: "" });
+              if (errors.college || errors.program) {
+                setErrors({ ...errors, college: "", program: "" });
+              }
+            }}
+          />
+          <CustomSelect
             label="Course"
             required
             value={v.program}
-            error={errors.program}
+            options={courses.map((c) => ({ value: c.name, label: c.name }))}
+            placeholder={v.college ? "Select your course" : "Select a college first"}
             disabled={!v.college}
-            onChange={(e) => setV({ ...v, program: e.target.value })}
-          >
-            <option value="">{v.college ? "Select your course" : "Select a college first"}</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.name}>
-                {c.name}
-              </option>
-            ))}
-          </SelectField>
+            error={errors.program}
+            onChange={(next) => {
+              setV({ ...v, program: next });
+              if (errors.program) setErrors({ ...errors, program: "" });
+            }}
+          />
         </div>
         <InputField label="School email" type="email" required autoComplete="email" {...text("email")} />
         <div className="form-row">
