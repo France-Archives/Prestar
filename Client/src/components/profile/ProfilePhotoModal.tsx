@@ -302,8 +302,8 @@ export default function ProfilePhotoModal({
       <Modal
         title="Profile photo"
         subtitle="Choose a clear photo of yourself."
-        size="confirm"
-        initialFocus="dialog"
+        size="sm"
+        centered
         onClose={busy ? () => undefined : onClose}
         closeBlocked={busy}
         className="profile-modal profile-modal--photo"

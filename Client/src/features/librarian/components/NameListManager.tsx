@@ -67,13 +67,13 @@ export default function NameListManager({ title, description, noun, items, loadi
     { key: "name", header: "Name" },
     ...(readOnly ? [] : [{
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (i: Item) => (
-        <div className="row-actions">
+        <div className="table-actions">
           <Button variant="ghost" size="sm" onClick={() => openForm(i)}>
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleting(i)}>
+          <Button variant="danger-outline" size="sm" onClick={() => setDeleting(i)}>
             Delete
           </Button>
         </div>

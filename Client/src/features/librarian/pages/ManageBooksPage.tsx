@@ -84,7 +84,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
     const archive = () => setDialog({ kind: "archive", book });
     return (
       <div className="manage-books-actions">
-        <div className="row-actions manage-books-actions__desktop">
+        <div className="table-actions manage-books-actions__desktop">
           {canManage && <Button variant="secondary" size="sm" onClick={edit}>Edit</Button>}
           <Button variant="secondary" size="sm" onClick={copies}>Copies</Button>
           {canManage && <Button variant={book.isArchived ? "secondary" : "danger-outline"} size="sm" onClick={archive}>{book.isArchived ? "Restore" : "Archive"}</Button>}
@@ -148,7 +148,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
     { key: "isArchived", header: "Status", render: (book) => book.isArchived
       ? <span className="badge badge-neutral">Archived</span>
       : <span className="badge badge-ok">Active</span> },
-    { key: "actions", header: "", render: renderActions },
+    { key: "actions", header: "Actions", render: renderActions },
   ];
 
   return (

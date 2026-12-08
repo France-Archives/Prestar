@@ -194,19 +194,21 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
     },
     ...(canMove ? [{
       key: "actions",
-      header: "Action",
+      header: "Actions",
       render: (copy: ShelfCopy) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
-            setEditing(copy);
-            setNewShelf(copy.shelfLocation ?? "");
-            setSaveError(null);
-          }}
-        >
-          Change shelf
-        </Button>
+        <div className="table-actions">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setEditing(copy);
+              setNewShelf(copy.shelfLocation ?? "");
+              setSaveError(null);
+            }}
+          >
+            Change shelf
+          </Button>
+        </div>
       ),
     }] : []),
   ];

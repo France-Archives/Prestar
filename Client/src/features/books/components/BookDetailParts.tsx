@@ -16,6 +16,7 @@ import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import { SelectField } from "@/components/forms/FormField";
+import Modal from "@/components/ui/Modal";
 import { ROUTES } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -271,13 +272,21 @@ export function BookActionPanel({
         </p>
       )}
       {borrowDialogOpen && (
-        <ConfirmDialog
+        <Modal
           title="Borrow this book?"
-          className="borrow-confirm-dialog"
-          confirmLabel="Confirm Borrow"
-          loading={busy}
+          size="md"
+          closeBlocked={busy}
           onClose={() => setBorrowDialogOpen(false)}
-          onConfirm={borrow}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setBorrowDialogOpen(false)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button onClick={() => void borrow()} loading={busy} disabled={busy}>
+                {busy ? "Working…" : "Confirm Borrow"}
+              </Button>
+            </>
+          }
         >
           <div className="borrow-confirm__layout">
             <div className="borrow-confirm__cover">
@@ -305,7 +314,12 @@ export function BookActionPanel({
               </p>
             </div>
           </div>
-        </ConfirmDialog>
+          {problem && (
+            <Alert kind="error">
+              {problem.message}
+            </Alert>
+          )}
+        </Modal>
       )}
       {reservationConfirmOpen && (
         <ConfirmDialog

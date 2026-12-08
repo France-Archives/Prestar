@@ -309,9 +309,9 @@ export default function BookForm({
             <Button type="button" variant="ghost" onClick={() => setAddingCategory(true)}>Add category</Button>
           )}
         </div>
+        <InputField label="Publisher" {...text("publisher")} />
         <div className="form-row">
           <InputField label="Publication year" type="number" min="1000" max="3000" step="1" {...text("publicationYear")} />
-          <InputField label="Publisher" {...text("publisher")} />
           <InputField label="Language" {...text("language")} />
         </div>
         <TextareaField label="Description" value={v.description} error={errors.description} onChange={(event) => setV((current) => ({ ...current, description: event.target.value }))} />

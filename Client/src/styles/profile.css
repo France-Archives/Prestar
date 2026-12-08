@@ -514,24 +514,6 @@
   animation: modal-pop 160ms var(--ease-out-expo) both;
 }
 
-.dialog.profile-modal--edit {
-  display: flex;
-  flex-direction: column;
-  max-height: min(92dvh, 720px);
-  overflow: hidden;
-}
-
-.dialog.profile-modal--edit .dialog-head,
-.dialog.profile-modal--edit .dialog-foot {
-  flex: none;
-}
-
-.dialog.profile-modal--edit .dialog-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 .profile-modal-foot {
   display: flex;
   flex-wrap: wrap;
@@ -639,101 +621,10 @@
 }
 
 @media (max-width: 640px) {
-  .dialog.profile-modal--edit {
-    width: 100%;
-    max-width: 100%;
-    max-height: 94dvh;
-    border-radius: 20px 20px 0 0;
-  }
-
   .profile-edit-row--name,
   .profile-edit-row--academic {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.dialog.profile-modal--photo {
-  max-width: 400px;
-  background: var(--color-cream);
-  color: var(--color-forest-deep);
-}
-
-.dialog.profile-modal--photo:focus {
-  outline: none;
-}
-
-.dialog.profile-modal--photo .dialog-head {
-  position: relative;
-  justify-content: center;
-  min-height: auto;
-  padding: 20px 48px 8px;
-  border-bottom: 0;
-  background: var(--color-cream);
-  text-align: center;
-}
-
-.dialog.profile-modal--photo .dialog-head__text {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-}
-
-.dialog.profile-modal--photo .dialog-head h2 {
-  color: var(--color-forest-deep);
-  line-height: 1.25;
-  text-align: center;
-}
-
-.dialog.profile-modal--photo .dialog-subtitle {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  text-align: center;
-}
-
-.dialog.profile-modal--photo .dialog-head .link-btn {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-muted);
-  font-size: 0.95rem;
-  box-shadow: none;
-}
-
-.dialog.profile-modal--photo .dialog-head .link-btn:hover {
-  background: color-mix(in srgb, var(--color-forest) 8%, transparent);
-  color: var(--color-forest-deep);
-}
-
-.dialog.profile-modal--photo .dialog-head .link-btn:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.dialog.profile-modal--photo .dialog-head .link-btn:focus-visible {
-  outline: 2px solid var(--color-forest);
-  outline-offset: 2px;
-}
-
-.dialog.profile-modal--photo .dialog-body {
-  padding: 20px 24px 24px;
-  background: var(--color-cream);
-  overflow: visible;
-}
-
-.dialog.profile-modal--photo .dialog-foot {
-  border-top: 0;
-  background: var(--color-cream);
 }
 
 .profile-photo-choose {
@@ -833,20 +724,6 @@
 }
 
 @media (max-width: 640px) {
-  .dialog.profile-modal--photo {
-    width: 100%;
-    max-width: 100%;
-    border-radius: 22px 22px 0 0;
-  }
-
-  .dialog.profile-modal--photo .dialog-head {
-    padding: 18px 48px 6px;
-  }
-
-  .dialog.profile-modal--photo .dialog-body {
-    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
-  }
-
   .profile-photo-primary,
   .profile-photo-take {
     width: 100%;

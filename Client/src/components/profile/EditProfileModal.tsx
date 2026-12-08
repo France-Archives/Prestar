@@ -164,13 +164,13 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
     <>
       <Modal
         title="Edit profile"
-        size="form"
+        size="md"
         onClose={requestClose}
         closeBlocked={saving}
         className="profile-modal profile-modal--edit"
         footer={
-          <div className="profile-modal-foot">
-            <Button type="button" variant="secondary" onClick={requestClose} disabled={saving}>
+          <>
+            <Button type="button" variant="ghost" onClick={requestClose} disabled={saving}>
               Cancel
             </Button>
             {student && (
@@ -184,7 +184,7 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                 {saving ? "Saving…" : "Save changes"}
               </Button>
             )}
-          </div>
+          </>
         }
       >
         <form id="edit-profile-form" className="profile-edit-form" onSubmit={handleSubmit} noValidate>

@@ -28,8 +28,8 @@ export default function DeskCodeButton({ label = "Show library code", className 
           title="Your library code"
           subtitle="Show this at the library desk."
           onClose={() => setOpen(false)}
-          size="confirm"
-          initialFocus="dialog"
+          size="sm"
+          centered
           className="desk-code-dialog"
         >
           <LibraryCodeCard plain />

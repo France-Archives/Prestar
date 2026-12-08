@@ -165,7 +165,8 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
     <>
       <Modal
         title="Review COR"
-        size="data"
+        subtitle="Check that the photo matches the student's details."
+        size="lg"
         className="cor-review-modal"
         onClose={busy ? () => undefined : onClose}
         footer={
@@ -213,88 +214,98 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
         }
       >
         <div className="cor-review-grid">
-          {/* Left Column: Student Details + Rejection Form */}
+          {/* Left Column: Compact Student Details Card + Rejection Form */}
           <div className="cor-review-left">
-            <dl className="kv cor-review-details">
-              <div>
-                <dt>Student</dt>
-                <dd>{item.student.name}</dd>
-              </div>
-              <div>
-                <dt>Student number</dt>
-                <dd>{item.student.studentNumber || "—"}</dd>
-              </div>
-              {item.student.email && (
-                <div>
-                  <dt>Email</dt>
-                  <dd className="cor-review-email">{item.student.email}</dd>
+            <div className="cor-review-card cor-review-details-card">
+              <div className="cor-review-student-head">
+                <div className="cor-review-student-id">
+                  <strong>{item.student.name}</strong>
+                  {item.student.studentNumber && (
+                    <span className="subtle">{item.student.studentNumber}</span>
+                  )}
                 </div>
-              )}
-              {(item.student.college || item.student.course) && (
-                <div>
-                  <dt>College / Course</dt>
-                  <dd>{[item.student.college, item.student.course].filter(Boolean).join(" · ")}</dd>
+                <div className="row-actions" style={{ gap: 6 }}>
+                  <StatusBadge status={item.status} />
+                  {pending && termEnded && <span className="badge badge-warn">Term ended</span>}
                 </div>
-              )}
-              {(item.student.yearLevel != null || item.student.studentType) && (
-                <div>
-                  <dt>Level / Type</dt>
-                  <dd>
-                    {[
-                      item.student.yearLevel != null ? `Year ${item.student.yearLevel}` : null,
-                      item.student.studentType,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Term</dt>
-                <dd>{item.termName}</dd>
               </div>
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  <div className="row-actions" style={{ gap: 6 }}>
-                    <StatusBadge status={item.status} />
-                    {pending && termEnded && <span className="badge badge-warn">Term ended</span>}
+
+              <dl className="cor-review-details">
+                {item.student.email && (
+                  <div>
+                    <dt>Email</dt>
+                    <dd className="cor-review-email" title={item.student.email}>
+                      {item.student.email}
+                    </dd>
                   </div>
-                </dd>
-              </div>
-              <div>
-                <dt>Submitted</dt>
-                <dd>{formatDate(item.submittedAt)}</dd>
-              </div>
-              {item.effectiveFrom && item.validUntil && (
+                )}
+                {(item.student.college || item.student.course) && (
+                  <div className="cor-review-college-course">
+                    {item.student.college && (
+                      <div>
+                        <dt>College</dt>
+                        <dd>{item.student.college}</dd>
+                      </div>
+                    )}
+                    {item.student.course && (
+                      <div>
+                        <dt>Course</dt>
+                        <dd>{item.student.course}</dd>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {(item.student.yearLevel != null || item.student.studentType) && (
+                  <div>
+                    <dt>Level / Type</dt>
+                    <dd>
+                      {[
+                        item.student.yearLevel != null ? `Year ${item.student.yearLevel}` : null,
+                        item.student.studentType,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </dd>
+                  </div>
+                )}
                 <div>
-                  <dt>Valid</dt>
-                  <dd>
-                    {formatDate(item.effectiveFrom)} – {formatDate(item.validUntil)}
-                  </dd>
+                  <dt>Term</dt>
+                  <dd>{item.termName}</dd>
                 </div>
-              )}
-              {item.reviewer && (
                 <div>
-                  <dt>Reviewed by</dt>
-                  <dd>
-                    {item.reviewer.name} {item.reviewer.role ? `(${item.reviewer.role})` : ""}
-                  </dd>
+                  <dt>Submitted</dt>
+                  <dd>{formatDate(item.submittedAt)}</dd>
                 </div>
-              )}
-              {item.reviewedAt && (
-                <div>
-                  <dt>Reviewed on</dt>
-                  <dd>{formatDate(item.reviewedAt)}</dd>
-                </div>
-              )}
-              {item.rejectionReason && (
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <dt>Rejection reason</dt>
-                  <dd>{item.rejectionReason}</dd>
-                </div>
-              )}
-            </dl>
+                {item.effectiveFrom && item.validUntil && (
+                  <div>
+                    <dt>Valid</dt>
+                    <dd>
+                      {formatDate(item.effectiveFrom)} – {formatDate(item.validUntil)}
+                    </dd>
+                  </div>
+                )}
+                {item.reviewer && (
+                  <div>
+                    <dt>Reviewed by</dt>
+                    <dd>
+                      {item.reviewer.name} {item.reviewer.role ? `(${item.reviewer.role})` : ""}
+                    </dd>
+                  </div>
+                )}
+                {item.reviewedAt && (
+                  <div>
+                    <dt>Reviewed on</dt>
+                    <dd>{formatDate(item.reviewedAt)}</dd>
+                  </div>
+                )}
+                {item.rejectionReason && (
+                  <div>
+                    <dt>Rejection reason</dt>
+                    <dd>{item.rejectionReason}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
 
             {pending && rejecting && (
               <div className="cor-review-reject-box">
@@ -337,8 +348,8 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
             )}
           </div>
 
-          {/* Right Column: Prominent Document / Photo Preview */}
-          <div className="cor-review-photo">
+          {/* Right Column: Equal-height Photo Card with toolbar as top row */}
+          <div className="cor-review-card cor-review-photo">
             <div className="cor-review-photo__toolbar">
               <span
                 className="cor-review-filename"
@@ -364,11 +375,12 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                     href={docUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-ghost btn-sm cor-review-icon-link"
+                    aria-label="Open in new tab"
+                    title="Open in new tab"
                     style={{ textDecoration: "none" }}
                   >
-                    <ExternalLink size={14} aria-hidden="true" />
-                    Open in new tab
+                    <ExternalLink size={15} aria-hidden="true" />
                   </a>
                 )}
               </div>
@@ -462,10 +474,6 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                       onLoad={() => setImageLoaded(true)}
                       onError={() => setImageError(true)}
                     />
-                    <span className="cor-review-photo__zoom-hint">
-                      <ZoomIn size={14} aria-hidden="true" />
-                      Click to zoom
-                    </span>
                   </button>
                 </div>
               ) : null}
@@ -497,48 +505,40 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
         )}
       </Modal>
 
-      {/* Lightbox Modal for Fullscreen/Zoom View */}
+      {/* Enlarged COR Preview using shared Modal shell */}
       {zoomed && docUrl && !isPdf && (
-        <div
-          className="cor-lightbox-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Enlarged Certificate of Registration of ${item.student.name}`}
-          onClick={() => setZoomed(false)}
-        >
-          <div className="cor-lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
-            <span className="cor-lightbox-title">
-              Certificate of Registration — {item.student.name}
-            </span>
-            <div className="cor-lightbox-actions">
+        <Modal
+          title="Certificate of Registration"
+          subtitle={item.student.name}
+          size="lg"
+          className="cor-lightbox-modal"
+          onClose={() => setZoomed(false)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setZoomed(false)}>
+                Close
+              </Button>
               <a
                 href={docUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-ghost btn-sm"
-                style={{ color: "#fff", textDecoration: "none" }}
+                className="btn btn-primary"
+                style={{ textDecoration: "none", color: "#fff" }}
               >
-                <ExternalLink size={14} aria-hidden="true" />
+                <ExternalLink size={15} aria-hidden="true" />
                 Open in new tab
               </a>
-              <button
-                type="button"
-                className="cor-lightbox-close"
-                onClick={() => setZoomed(false)}
-                aria-label="Close enlarged view"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-          <div className="cor-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            </>
+          }
+        >
+          <div className="cor-lightbox-stage">
             <img
               src={docUrl}
               alt={`Certificate of Registration of ${item.student.name}`}
               className="cor-lightbox-img"
             />
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

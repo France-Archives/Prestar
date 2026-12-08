@@ -50,39 +50,14 @@ export function BookDetailsContent({ book, reload, onNavigate, large = false, mo
   if (modal) {
     return (
       <div className="bk-detail bk-detail--modal bk-modal-layout">
-        <section
-          className="bk-detail__cover bk-modal__shelf"
-          onMouseMove={(event) => {
-            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-            const bounds = event.currentTarget.getBoundingClientRect();
-            const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-            const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-            event.currentTarget.style.setProperty("--ry", `${26 + x * 40}deg`);
-            event.currentTarget.style.setProperty("--rx", `${-7 - y * 24}deg`);
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.removeProperty("--ry");
-            event.currentTarget.style.removeProperty("--rx");
-          }}
-        >
-          <span className="bk-modal__glow" aria-hidden="true" />
-          <span className="bk-modal__floor" aria-hidden="true" />
-          <div className="bk-modal__book-stage">
-            <div className="bk-modal__book-float">
-              <div className="bk-modal__book">
-                <div className="bk-modal__book-face bk-modal__book-front">
-                  <BookCover src={book.coverImageUrl} title={book.title} author={authors} />
-                </div>
-                <div className="bk-modal__book-face bk-modal__book-spine" aria-hidden="true">
-                  <span>{book.title}</span>
-                </div>
-                <div className="bk-modal__book-face bk-modal__book-pages" aria-hidden="true" />
-                <div className="bk-modal__book-face bk-modal__book-top" aria-hidden="true" />
-                <div className="bk-modal__book-face bk-modal__book-back" aria-hidden="true" />
-              </div>
+        <div className="bk-modal__cover-card">
+          <div className="bk-modal__cover-group">
+            <BookCover src={book.coverImageUrl} title={book.title} author={authors} className="bk-modal__cover-art" />
+            <div className="bk-modal__cover-reflect" aria-hidden="true">
+              <BookCover src={book.coverImageUrl} title={book.title} author={authors} className="bk-modal__cover-art bk-modal__cover-art--reflect" />
             </div>
           </div>
-        </section>
+        </div>
 
         <div className="bk-detail__body bk-modal__body">
           <header className="bk-detail__head bk-modal__head">
@@ -171,20 +146,18 @@ interface ModalProps {
 export default function BookDetailsModal({ bookId, title, onClose }: ModalProps) {
   const { data: book, loading, error, reload } = useAsync(() => booksService.getBook(bookId), [bookId]);
   return (
-    <Modal title={book?.title ?? title} size="data" onClose={onClose} className="book-details-dialog">
-      <div className="bk-modal__scroll">
-          {loading && !book ? (
-            <div className="bk-modal__state">
-              <LoadingState rows={3} />
-            </div>
-          ) : error || !book ? (
-            <div className="bk-modal__state">
-              <ErrorState message={error ?? "Book not found."} onRetry={() => void reload()} />
-            </div>
-          ) : (
-            <BookDetailsContent book={book} reload={() => void reload()} onNavigate={onClose} modal />
-          )}
-      </div>
+    <Modal title={book?.title ?? title} size="lg" onClose={onClose} className="book-details-dialog">
+      {loading && !book ? (
+        <div className="bk-modal__state">
+          <LoadingState rows={3} />
+        </div>
+      ) : error || !book ? (
+        <div className="bk-modal__state">
+          <ErrorState message={error ?? "Book not found."} onRetry={() => void reload()} />
+        </div>
+      ) : (
+        <BookDetailsContent book={book} reload={() => void reload()} onNavigate={onClose} modal />
+      )}
     </Modal>
   );
 }

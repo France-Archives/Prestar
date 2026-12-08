@@ -80,6 +80,12 @@ export default function ConfirmDialog({
   return (
     <Modal
       title={title}
+      size="sm"
+      headerIcon={
+        <div className={`confirm-dialog__icon is-${selectedVariant}`} aria-hidden="true">
+          <Icon size={24} strokeWidth={2} />
+        </div>
+      }
       onClose={busy || loading ? () => undefined : onClose}
       className={`confirm-dialog ${className}`.trim()}
       role={destructive ? "alertdialog" : "dialog"}
@@ -100,7 +106,7 @@ export default function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant={destructive ? "danger" : "primary"}
+            variant={destructive ? "danger-outline" : "primary"}
             className="confirm-dialog__confirm"
             onClick={() => void submit()}
             loading={busy || loading}
@@ -112,9 +118,6 @@ export default function ConfirmDialog({
         </div>
       }
     >
-      <div className={`confirm-dialog__icon is-${selectedVariant}`} aria-hidden="true">
-        <Icon size={24} strokeWidth={2} />
-      </div>
       {message && <p id={messageId} className="confirm-dialog__message">{message}</p>}
       {details && details.length > 0 && (
         <dl className="confirm-dialog__details">

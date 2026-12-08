@@ -15,25 +15,27 @@ interface CopyStatusTableProps {
 
 export default function CopyStatusTable({ rows, showBook = false, onEdit, empty = "No copies." }: CopyStatusTableProps) {
   const columns: Column<Row>[] = [];
-  if (showBook) columns.push({ key: "bookTitle", header: "Book" });
+  if (showBook) columns.push({ key: "bookTitle", header: "Book", mobilePrimary: true });
   columns.push(
-    { key: "barcode", header: "Barcode" },
-    { key: "printLabel", header: "", render: (copy) => <BarcodeLabelButton barcode={copy.barcode} bookTitle={copy.bookTitle} /> },
+    { key: "barcode", header: "Barcode", mobilePrimary: !showBook },
     { key: "status", header: "Status", render: (c) => <StatusBadge status={c.status} /> },
     { key: "condition", header: "Condition", render: (c) => <StatusBadge status={c.condition} /> },
     { key: "shelfLocation", header: "Shelf", render: (c) => c.shelfLocation ?? "—" },
     { key: "notes", header: "Notes", render: (c) => c.notes ?? "—" },
-  );
-  if (onEdit) {
-    columns.push({
+    {
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (c) => (
-        <Button variant="ghost" size="sm" onClick={() => onEdit(c)}>
-          Edit
-        </Button>
+        <div className="table-actions">
+          <BarcodeLabelButton barcode={c.barcode} bookTitle={c.bookTitle} />
+          {onEdit && (
+            <Button variant="ghost" size="sm" onClick={() => onEdit(c)}>
+              Edit
+            </Button>
+          )}
+        </div>
       ),
-    });
-  }
+    },
+  );
   return <DataTable columns={columns} rows={rows} rowKey={(c) => c.id} empty={empty} />;
 }

@@ -487,6 +487,16 @@
     display: none;
   }
 
+  .staff-books-panel .table tbody td[data-actions="true"] {
+    justify-content: flex-end;
+    padding-top: 10px;
+    border-bottom: 0;
+  }
+
+  .staff-books-panel .table tbody td[data-actions="true"]::before {
+    display: none;
+  }
+
   .shelf-summary-item + .shelf-summary-item {
     border-left: 0;
     border-top: 1px solid var(--color-line-soft);
