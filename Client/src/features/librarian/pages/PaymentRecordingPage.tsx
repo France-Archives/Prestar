@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Info, Receipt, Search } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
+import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Money from "@/components/data-display/Money";
@@ -24,7 +26,11 @@ import PaymentForm from "../components/PaymentForm";
 
 const PAGE_SIZE = 15;
 
-export function PaymentRecordingPanel() {
+function friendlyError(raw: string, fallback: string): string {
+  return /internal server error|500|unexpected/i.test(raw) ? fallback : raw;
+}
+
+export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = {}) {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const fineId = searchParams.get("fineId");
@@ -76,20 +82,22 @@ export function PaymentRecordingPanel() {
   }, [fineId, selected.data, selected.error, selected.loading]);
 
   const fineColumns: Column<StaffFine>[] = [
-    { key: "student", header: "Student", render: (fine) => `${fine.student.firstName} ${fine.student.lastName} (${fine.student.studentNumber})` },
+    { key: "student", header: "Student", mobilePrimary: true, render: (fine) => `${fine.student.firstName} ${fine.student.lastName} (${fine.student.studentNumber})` },
     { key: "fineType", header: "Fine", render: (fine) => fine.fineTypeLabel ?? statusLabel(fine.fineType) },
     { key: "bookTitle", header: "Book" },
-    { key: "amount", header: "Amount", render: (fine) => <Money value={fine.amount} /> },
-    { key: "status", header: "Status", render: (fine) => statusLabel(fine.status) },
+    { key: "amount", header: "Amount", headerClassName: "table-num-cell", className: "table-num-cell", render: (fine) => <Money value={fine.amount} /> },
+    { key: "status", header: "Status", render: () => <span className="badge badge-warn">Unpaid</span> },
     {
       key: "actions",
-      header: "",
-      render: (fine) => canManage ? <Button size="sm" onClick={() => setTarget(fine)}>Select</Button> : null,
+      header: "Actions",
+      render: (fine) => canManage
+        ? <div className="table-actions"><Button size="sm" onClick={() => setTarget(fine)}>Select</Button></div>
+        : null,
     },
   ];
   const paymentColumns: Column<StaffPayment>[] = [
-    { key: "receiptNo", header: "Receipt no.", render: (payment) => payment.receiptNo ?? payment.referenceNumber ?? "—" },
-    { key: "amount", header: "Amount", render: (payment) => <Money value={payment.amount} /> },
+    { key: "receiptNo", header: "Receipt no.", mobilePrimary: true, render: (payment) => payment.receiptNo ?? payment.referenceNumber ?? "—" },
+    { key: "amount", header: "Amount", headerClassName: "table-num-cell", className: "table-num-cell", render: (payment) => <Money value={payment.amount} /> },
     { key: "student", header: "Student", render: (payment) => `${payment.student.firstName} ${payment.student.lastName} (${payment.student.studentNumber})` },
     { key: "paymentMethod", header: "Method", render: (payment) => payment.paymentMethod === "ONLINE" ? "Online" : "Cash" },
     { key: "bookTitle", header: "Book", render: (payment) => payment.bookTitle ?? "—" },
@@ -107,9 +115,9 @@ export function PaymentRecordingPanel() {
     },
     {
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (payment) => canVoid && payment.paymentStatus === "COMPLETED"
-        ? <Button size="sm" variant="ghost" onClick={() => setVoiding(payment)}>Void</Button>
+        ? <div className="table-actions"><Button size="sm" variant="danger-outline" onClick={() => setVoiding(payment)}>Void</Button></div>
         : null,
     },
   ];
@@ -132,58 +140,111 @@ export function PaymentRecordingPanel() {
   };
 
   return (
-    <div className="panel-content">
+    <div className="panel-content staff-hub-stack">
+      {toolbarHeader && (
+        <div className="card staff-hub-toolbar-card">
+          {toolbarHeader}
+        </div>
+      )}
+
       {!canManage && <Alert kind="warn">Read-only access. Recording payments requires the FINE_MANAGE capability.</Alert>}
-      <div className="stack">
-        <section className="card">
-          <div className="card__header"><h2>Record payment</h2></div>
-          <Alert kind="info">Cash only, full payment. No partial payments are accepted.</Alert>
-          {selected.loading && fineId && <LoadingState rows={1} />}
-          {selectedError && <Alert kind="error">{selectedError}</Alert>}
-          {target ? (
-            <div className="stack">
-              <p><strong>{target.student.firstName} {target.student.lastName}</strong> · {target.bookTitle} · {target.fineTypeLabel ?? statusLabel(target.fineType)}</p>
-              {canManage ? <PaymentForm fine={target} onClose={closeTarget} onDone={reloadAll} /> : null}
-            </div>
-          ) : canManage ? (
-            <>
+
+      <section className="payment-section">
+        <div className="payment-section__head">
+          <h2 className="payment-section__title">Unpaid fines</h2>
+          <p className="staff-info-note">
+            <Info size={15} aria-hidden="true" />
+            <span>Cash only, full payment. Select an unpaid fine, then enter the official receipt number.</span>
+          </p>
+        </div>
+
+        {selected.loading && fineId && <LoadingState rows={1} />}
+        {selectedError && <Alert kind="error">{selectedError}</Alert>}
+
+        {target ? (
+          <div className="card card-pad stack" style={{ gap: 10 }}>
+            <p style={{ margin: 0 }}>
+              <strong>{target.student.firstName} {target.student.lastName}</strong> · {target.bookTitle} · {target.fineTypeLabel ?? statusLabel(target.fineType)}
+            </p>
+            {canManage ? <PaymentForm fine={target} onClose={closeTarget} onDone={reloadAll} /> : null}
+          </div>
+        ) : canManage ? (
+          <>
+            <div className="staff-search-field">
+              <Search size={16} aria-hidden="true" />
               <SearchInput value={fineSearch} onChange={(value) => { setFineSearch(value); setFinePage(1); }} placeholder="Search unpaid fines by student, book or receipt…" />
-              {fines.loading && !fines.data ? <LoadingState rows={2} /> : fines.error ? <ErrorState message={fines.error} onRetry={() => void fines.reload()} /> : (
-                <>
-                  <DataTable columns={fineColumns} rows={outstanding} rowKey={(fine) => fine.id} empty="No unpaid fines found." pageSize={PAGE_SIZE} />
-                  {fineMeta && <Pagination
-                    page={fineMeta.page}
-                    totalPages={fineTotalPages}
-                    from={fineMeta.total ? (fineMeta.page - 1) * fineMeta.pageSize + 1 : 0}
-                    to={Math.min(fineMeta.total, fineMeta.page * fineMeta.pageSize)}
-                    total={fineMeta.total}
-                    onPrev={() => setFinePage((current) => Math.max(1, current - 1))}
-                    onNext={() => setFinePage((current) => Math.min(fineTotalPages, current + 1))}
-                  />}
-                </>
-              )}
-            </>
-          ) : <p className="subtle">Select an unpaid fine to record its full cash payment.</p>}
-        </section>
-        <section className="card">
-          <div className="card__header"><h2>Payment history</h2></div>
+            </div>
+            {fines.loading && !fines.data ? (
+              <LoadingState rows={2} />
+            ) : fines.error ? (
+              <ErrorState
+                title="Couldn't load unpaid fines"
+                message={friendlyError(fines.error, "We ran into a problem loading unpaid fines. Please try again.")}
+                onRetry={() => void fines.reload()}
+              />
+            ) : outstanding.length === 0 ? (
+              <EmptyState
+                icon={<Receipt />}
+                title={deferredFineSearch.trim() ? "No unpaid fines match your search" : "No unpaid fines"}
+                text={deferredFineSearch.trim() ? "Try a different student name, book, or receipt." : "All student fines are currently settled."}
+              />
+            ) : (
+              <div className="card staff-white-table-card">
+                <DataTable columns={fineColumns} rows={outstanding} rowKey={(fine) => fine.id} empty="No unpaid fines." pageSize={PAGE_SIZE} />
+                {fineMeta && <Pagination
+                  page={fineMeta.page}
+                  totalPages={fineTotalPages}
+                  from={fineMeta.total ? (fineMeta.page - 1) * fineMeta.pageSize + 1 : 0}
+                  to={Math.min(fineMeta.total, fineMeta.page * fineMeta.pageSize)}
+                  total={fineMeta.total}
+                  onPrev={() => setFinePage((current) => Math.max(1, current - 1))}
+                  onNext={() => setFinePage((current) => Math.min(fineTotalPages, current + 1))}
+                />}
+              </div>
+            )}
+          </>
+        ) : <p className="subtle">Select an unpaid fine to record its full cash payment.</p>}
+      </section>
+
+      <section className="payment-section">
+        <div className="payment-section__head">
+          <h2 className="payment-section__title">Payment history</h2>
+        </div>
+
+        <div className="staff-search-field">
+          <Search size={16} aria-hidden="true" />
           <SearchInput value={paymentSearch} onChange={(value) => { setPaymentSearch(value); setPaymentPage(1); }} placeholder="Search receipt, student, book or receiver…" />
-          {payments.loading && !payments.data ? <LoadingState rows={2} /> : payments.error ? <ErrorState message={payments.error} onRetry={() => void payments.reload()} /> : (
-            <>
-              <DataTable columns={paymentColumns} rows={payments.data?.data ?? []} rowKey={(payment) => payment.id} empty="No payments recorded yet." pageSize={PAGE_SIZE} />
-              {paymentMeta && <Pagination
-                page={paymentMeta.page}
-                totalPages={paymentTotalPages}
-                from={paymentMeta.total ? (paymentMeta.page - 1) * paymentMeta.pageSize + 1 : 0}
-                to={Math.min(paymentMeta.total, paymentMeta.page * paymentMeta.pageSize)}
-                total={paymentMeta.total}
-                onPrev={() => setPaymentPage((current) => Math.max(1, current - 1))}
-                onNext={() => setPaymentPage((current) => Math.min(paymentTotalPages, current + 1))}
-              />}
-            </>
-          )}
-        </section>
-      </div>
+        </div>
+
+        {payments.loading && !payments.data ? (
+          <LoadingState rows={2} />
+        ) : payments.error ? (
+          <ErrorState
+            title="Couldn't load payment history"
+            message={friendlyError(payments.error, "We ran into a problem loading payment history. Please try again.")}
+            onRetry={() => void payments.reload()}
+          />
+        ) : (payments.data?.data ?? []).length === 0 ? (
+          <EmptyState
+            icon={<Receipt />}
+            title={deferredPaymentSearch.trim() ? "No payments match your search" : "No payments recorded yet"}
+            text={deferredPaymentSearch.trim() ? "Try a different receipt number, student, or book." : "Recorded cash and online fine payments will appear here."}
+          />
+        ) : (
+          <div className="card staff-white-table-card">
+            <DataTable columns={paymentColumns} rows={payments.data?.data ?? []} rowKey={(payment) => payment.id} empty="No payments recorded yet." pageSize={PAGE_SIZE} />
+            {paymentMeta && <Pagination
+              page={paymentMeta.page}
+              totalPages={paymentTotalPages}
+              from={paymentMeta.total ? (paymentMeta.page - 1) * paymentMeta.pageSize + 1 : 0}
+              to={Math.min(paymentMeta.total, paymentMeta.page * paymentMeta.pageSize)}
+              total={paymentMeta.total}
+              onPrev={() => setPaymentPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPaymentPage((current) => Math.min(paymentTotalPages, current + 1))}
+            />}
+          </div>
+        )}
+      </section>
       {voiding && <ConfirmDialog
         title={`Void receipt ${voiding.receiptNo ?? voiding.referenceNumber ?? ""} for ${voiding.student.firstName} ${voiding.student.lastName}?`}
         message={`The payment of ₱${voiding.amount.toFixed(2)} stays in the history marked Voided, and the fine becomes unpaid again, so the student cannot borrow until it is settled. The receipt number can then be used for the correct payment.`}

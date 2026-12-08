@@ -4013,3 +4013,185 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Staff Circulation (/staff/returns) & Fines (/staff/fines) shared toolbar, scan & table styles ---------- */
+.staff-hub-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.staff-hub-toolbar-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.staff-hub-toolbar-card > .tabs {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.staff-hub-toolbar-card > .tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.staff-hub-toolbar-card > .tabs .tab {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 0;
+  font-size: 0.875rem;
+  flex: 0 0 auto;
+}
+
+.staff-hub-toolbar-card > .tabs .tab::after {
+  inset: auto 8px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-green);
+  transform: scaleX(0);
+}
+
+.staff-hub-toolbar-card > .tabs .tab[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+
+.scan-lookup {
+  display: grid;
+  gap: 8px;
+}
+
+.scan-lookup__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.scan-lookup__input {
+  min-width: 0;
+}
+
+.scan-lookup__submit {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+
+.scan-lookup__found {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.staff-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.staff-search-field > svg {
+  position: absolute;
+  left: 12px;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.staff-search-field > .input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.staff-info-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.staff-info-note svg {
+  flex: none;
+  color: var(--color-sage);
+}
+
+.staff-white-table-card .table tbody tr,
+.staff-white-table-card .table tbody tr:focus-within {
+  background: var(--color-paper);
+}
+
+.staff-white-table-card .table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-mist) 45%, var(--color-paper));
+}
+
+.table th.table-num-cell,
+.table td.table-num-cell {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.return-student-cell {
+  display: grid;
+  gap: 2px;
+}
+
+.payment-section {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.payment-section + .payment-section {
+  margin-top: 8px;
+}
+
+.payment-section__head {
+  display: grid;
+  gap: 4px;
+}
+
+.payment-section__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-forest-deep);
+}
+
+@media (max-width: 767.98px) {
+  .staff-hub-toolbar-card .tabs-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .staff-hub-toolbar-card .tabs-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .staff-white-table-card .table tbody tr > td[data-actions="true"] {
+    justify-content: flex-end;
+    padding-top: 10px;
+  }
+
+  .staff-white-table-card .table tbody tr > td[data-actions="true"]::before {
+    display: none;
+  }
+
+  .staff-white-table-card .table tbody tr > td[data-actions="true"] .btn {
+    width: auto;
+    min-height: 36px;
+  }
+}

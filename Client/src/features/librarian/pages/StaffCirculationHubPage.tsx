@@ -11,7 +11,7 @@ const VALID_TABS: readonly StaffCirculationTab[] = ["returns", "extensions", "wa
 
 const TAB_CONFIG: { key: StaffCirculationTab; label: string }[] = [
   { key: "returns", label: "Returns and loans" },
-  { key: "extensions", label: "Extensions" },
+  { key: "extensions", label: "Renewals" },
   { key: "waiting", label: "Waiting list" },
 ];
 
@@ -28,20 +28,22 @@ export default function StaffCirculationHubPage() {
     setSearchParams(nextParams);
   };
 
+  const tabsBar = (
+    <Tabs<StaffCirculationTab>
+      tabs={TAB_CONFIG}
+      active={activeTab}
+      onChange={handleTabChange}
+      ariaLabel="Staff circulation tabs"
+      idPrefix="staff-circulation"
+    />
+  );
+
   return (
-    <div className="page">
+    <div className="page staff-hub-page">
       <PageHero
         title="Loans and returns"
         description="Confirm returns, record copy condition, review renewals and manage the waitlist."
         compact
-      />
-
-      <Tabs<StaffCirculationTab>
-        tabs={TAB_CONFIG}
-        active={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Staff circulation tabs"
-        idPrefix="staff-circulation"
       />
 
       <div
@@ -50,9 +52,9 @@ export default function StaffCirculationHubPage() {
         aria-labelledby={`staff-circulation-tab-${activeTab}`}
         className="tab-panel-container"
       >
-        {activeTab === "returns" && <ReturnsPanel />}
-        {activeTab === "extensions" && <RenewalManagementPanel />}
-        {activeTab === "waiting" && <ReservationsQueuePanel />}
+        {activeTab === "returns" && <ReturnsPanel toolbarHeader={tabsBar} />}
+        {activeTab === "extensions" && <RenewalManagementPanel toolbarHeader={tabsBar} />}
+        {activeTab === "waiting" && <ReservationsQueuePanel toolbarHeader={tabsBar} />}
       </div>
     </div>
   );

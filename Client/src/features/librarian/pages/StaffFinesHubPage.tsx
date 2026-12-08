@@ -30,20 +30,22 @@ export default function StaffFinesHubPage() {
     setSearchParams(nextParams);
   };
 
+  const tabsBar = (
+    <Tabs<StaffFineTab>
+      tabs={TAB_CONFIG}
+      active={activeTab}
+      onChange={handleTabChange}
+      ariaLabel="Staff fines and payments tabs"
+      idPrefix="staff-fines"
+    />
+  );
+
   return (
-    <div className="page">
+    <div className="page staff-hub-page">
       <PageHero
         title="Fines and payments"
         description="Track outstanding penalties and record cash payments at the library desk."
         compact
-      />
-
-      <Tabs<StaffFineTab>
-        tabs={TAB_CONFIG}
-        active={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Staff fines and payments tabs"
-        idPrefix="staff-fines"
       />
 
       <div
@@ -52,8 +54,8 @@ export default function StaffFinesHubPage() {
         aria-labelledby={`staff-fines-tab-${activeTab}`}
         className="tab-panel-container"
       >
-        {activeTab === "fines" && <FinesManagementPanel />}
-        {activeTab === "payments" && <PaymentRecordingPanel />}
+        {activeTab === "fines" && <FinesManagementPanel toolbarHeader={tabsBar} />}
+        {activeTab === "payments" && <PaymentRecordingPanel toolbarHeader={tabsBar} />}
       </div>
     </div>
   );
