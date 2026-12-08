@@ -104,6 +104,9 @@ function mapStaffLoan(value: unknown): StaffLoan {
     id: String(row.id ?? row.borrowId ?? row.borrow_id),
     bookId: String(row.bookId ?? row.book_id ?? book.id ?? book.book_id ?? ""),
     bookTitle: String(row.bookTitle ?? book.title ?? "Unknown title"),
+    coverImageUrl: typeof (row.coverImageUrl ?? book.coverImageUrl ?? book.cover_image) === "string"
+      ? String(row.coverImageUrl ?? book.coverImageUrl ?? book.cover_image)
+      : null,
     copyId: String(row.copyId ?? row.copy_id ?? copy.id ?? copy.copy_id ?? ""),
     copyBarcode: String(row.copyBarcode ?? copy.accessionNo ?? copy.accession_no ?? ""),
     status,

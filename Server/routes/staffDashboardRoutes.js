@@ -4,6 +4,7 @@ import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   getBooksToRelease,
+  getStaffAnalytics,
   getStaffDashboard,
   getStaffStudentPenaltyCheck,
   getStudentByDeskCode,
@@ -15,6 +16,7 @@ const staffOnly = requirePermission("CIRCULATION");
 
 // Circulation staff dashboard
 router.get("/staff/dashboard", authMiddleware, staffOnly, getStaffDashboard);
+router.get("/staff/dashboard/analytics", authMiddleware, staffOnly, getStaffAnalytics);
 
 // Queue of books awaiting release
 router.get("/staff/books-to-release", authMiddleware, staffOnly, getBooksToRelease);

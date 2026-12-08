@@ -12,6 +12,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
+import { getActivityLast7Days, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
 
 const toId = (value) => String(value);
 
@@ -286,5 +287,157 @@ export async function getStaffDashboardData(userId) {
     overdueLoans: formattedOverdueLoans,
     offeredReservations: offeredReservationEntries,
     pickupsDueSoon,
+  };
+}
+
+/**
+ * GET /staff/dashboard/analytics
+ * Read-only circulation analytics for the Librarian dashboard (CIRCULATION permission).
+ */
+export async function getStaffDashboardAnalytics() {
+  const today = todayInLibraryTz();
+  const [
+    pendingRequests,
+    approvedRequests,
+    readyReservations,
+    activeLoans,
+    overdueLoans,
+    waitingReservations,
+    copiesByStatus,
+    activityLast7Days,
+    corSummary,
+    requestsLast7DaysRows,
+    releaseDeadlineRows,
+    activeLoansLast7DaysRows,
+    topWaitedBooksRows,
+  ] = await Promise.all([
+    BorrowRequest.count({ where: { status: "Pending" } }),
+    BorrowRequest.count({ where: { status: "Approved" } }),
+    Reservation.count({ where: { status: "Ready" } }),
+    BorrowedBook.count({ where: { status: "Borrowed" } }),
+    BorrowedBook.count({
+      where: {
+        status: "Borrowed",
+        due_date: { [Op.lt]: today },
+      },
+    }),
+    Reservation.count({ where: { status: "Waiting" } }),
+    getCopiesByStatus(),
+    getActivityLast7Days(),
+    getCorSummary(),
+    // 1) Requests received per day (last 7 days)
+    sequelize.query(
+      `WITH days AS (
+         SELECT generate_series(
+           CAST(:today AS date) - INTERVAL '6 days',
+           CAST(:today AS date),
+           INTERVAL '1 day'
+         )::date AS day
+       )
+       SELECT
+         d.day::text AS date,
+         COALESCE((
+           SELECT COUNT(*)::int FROM borrow_requests br
+           WHERE br.request_date::date = d.day
+         ), 0) AS count
+       FROM days d
+       ORDER BY d.day ASC`,
+      { replacements: { today }, type: QueryTypes.SELECT },
+    ),
+    // 2) Books to release bucketed by pickup deadline (today, 1-2 days, 3+ days)
+    sequelize.query(
+      `WITH deadlines AS (
+         SELECT pickup_deadline::date AS deadline FROM borrow_requests WHERE status = 'Approved'
+         UNION ALL
+         SELECT expires_at::date AS deadline FROM reservations WHERE status = 'Ready'
+       )
+       SELECT
+         COUNT(*) FILTER (WHERE deadline IS NOT NULL AND deadline <= CAST(:today AS date))::int AS today,
+         COUNT(*) FILTER (WHERE deadline > CAST(:today AS date) AND deadline <= CAST(:today AS date) + 2)::int AS soon,
+         COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CAST(:today AS date) + 3)::int AS later
+       FROM deadlines`,
+      { replacements: { today }, type: QueryTypes.SELECT },
+    ),
+    // 3) Active loans snapshot per day (last 7 days)
+    sequelize.query(
+      `WITH days AS (
+         SELECT generate_series(
+           CAST(:today AS date) - INTERVAL '6 days',
+           CAST(:today AS date),
+           INTERVAL '1 day'
+         )::date AS day
+       )
+       SELECT
+         d.day::text AS date,
+         COALESCE((
+           SELECT COUNT(*)::int
+           FROM borrowed_books bb
+           WHERE bb.borrow_date IS NOT NULL
+             AND bb.borrow_date::date <= d.day
+             AND (
+               bb.status = 'Borrowed'
+               OR (
+                 bb.status = 'Returned'
+                 AND EXISTS (
+                   SELECT 1 FROM returned_books rb
+                   WHERE rb.borrow_id = bb.borrow_id
+                     AND rb.return_date::date > d.day
+                 )
+               )
+             )
+         ), 0) AS count
+       FROM days d
+       ORDER BY d.day ASC`,
+      { replacements: { today }, type: QueryTypes.SELECT },
+    ),
+    // 4) Top 3 most waited books (Waiting reservations)
+    sequelize.query(
+      `SELECT
+         b.book_id::text AS "bookId",
+         b.title,
+         COUNT(*)::int AS count
+       FROM reservations r
+       JOIN books b ON b.book_id = r.book_id
+       WHERE r.status = 'Waiting'
+       GROUP BY b.book_id, b.title
+       ORDER BY count DESC, b.title ASC
+       LIMIT 3`,
+      { type: QueryTypes.SELECT },
+    ),
+  ]);
+
+  const booksToRelease = approvedRequests + readyReservations;
+  const deadlineRow = releaseDeadlineRows[0] || {};
+
+  return {
+    queues: {
+      pendingRequests,
+      booksToRelease,
+      activeLoans,
+      overdueLoans,
+      waitingReservations,
+      pendingCor: corSummary.pending,
+    },
+    copiesByStatus,
+    activityLast7Days,
+    corSummary,
+    requestsLast7Days: requestsLast7DaysRows.map((row) => ({
+      date: String(row.date),
+      count: Number(row.count) || 0,
+    })),
+    releaseByDeadline: {
+      today: Number(deadlineRow.today) || 0,
+      soon: Number(deadlineRow.soon) || 0,
+      later: Number(deadlineRow.later) || 0,
+    },
+    activeLoansLast7Days: activeLoansLast7DaysRows.map((row) => ({
+      date: String(row.date),
+      count: Number(row.count) || 0,
+    })),
+    topWaitedBooks: topWaitedBooksRows.map((row) => ({
+      bookId: String(row.bookId),
+      title: String(row.title ?? ""),
+      count: Number(row.count) || 0,
+    })),
   };
 }
