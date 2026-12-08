@@ -437,30 +437,33 @@ div.card:has(> .table-wrap) {
   font-size: 0.875rem;
   line-height: 1.5;
 }
+.alert-box__icon {
+  color: currentColor;
+}
 .alert-error {
-  background: color-mix(in srgb, var(--color-brick-soft) 85%, #fff);
-  border-color: color-mix(in srgb, var(--color-brick) 28%, transparent);
-  color: var(--color-brick);
+  background: #fdf2f2;
+  border-color: #e5b3b4;
+  color: #8b1e1f;
 }
 .alert-warn {
-  background: var(--color-amber-soft);
-  border-color: color-mix(in srgb, var(--color-amber) 45%, transparent);
-  color: #6b4a14;
+  background: #fbf3e2;
+  border-color: #e0c084;
+  color: #6b450f;
 }
 .alert-info {
-  background: var(--color-teal-soft);
-  border-color: color-mix(in srgb, var(--color-teal) 25%, transparent);
-  color: var(--color-teal);
+  background: #ebf3f4;
+  border-color: #b4cfd4;
+  color: #1d4650;
 }
 .alert-ok {
-  background: color-mix(in srgb, var(--color-mist) 75%, #fff);
-  border-color: color-mix(in srgb, var(--color-sage) 45%, transparent);
-  color: var(--color-forest);
+  background: #eef5ef;
+  border-color: #b7d0be;
+  color: #0b3d32;
 }
 .alert-box a {
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: underline;
-  color: inherit;
+  color: currentColor;
 }
 .mock-tag {
   display: inline-block;
@@ -1140,13 +1143,15 @@ div.card:has(> .table-wrap) {
   background: var(--book-modal-forest-deep);
   color: var(--book-modal-text);
 }
-.confirm-dialog .alert-error {
+.confirm-dialog .alert-box {
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--color-brick) 50%, transparent);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-brick) 22%, transparent);
-  color: var(--book-modal-text);
   text-align: left;
+}
+.confirm-dialog .alert-error {
+  background: #fdf2f2;
+  border: 1px solid #e5b3b4;
+  color: #8b1e1f;
 }
 .confirm-dialog .dialog-foot {
   position: relative;

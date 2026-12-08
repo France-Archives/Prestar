@@ -82,9 +82,12 @@ export default function CustomSelectField<T extends string | number = string | n
     Children.forEach(children, (child) => {
       if (isValidElement(child) && (child as ReactElement).type === "option") {
         const props = (child as ReactElement<{ value?: unknown; children?: unknown }>).props;
+        const labelText = Array.isArray(props.children)
+          ? props.children.map((part) => (part == null ? "" : String(part))).join("")
+          : String(props.children ?? props.value);
         extracted.push({
           value: props.value as T,
-          label: String(props.children ?? props.value),
+          label: labelText,
         });
       }
     });
