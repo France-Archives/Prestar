@@ -1,181 +1,305 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
-import { AlertCircle, ArrowUpRight, Barcode, CheckCircle2, GraduationCap, Layers3, Mail, X } from "lucide-react";
-import { ROUTES } from "@/app/routeConfig";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  ChevronRight,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Settings,
+  Settings2,
+  Sparkles,
+  User,
+} from "lucide-react";
+import { ROUTES, settingsPathFor } from "@/app/routeConfig";
+import Button from "@/components/common/Button";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import ConfirmDialog from "@/components/feedback/ConfirmDialog";
+import ChangePasswordModal from "@/components/profile/ChangePasswordModal";
+import EditProfileModal from "@/components/profile/EditProfileModal";
+import ProfileAvatar from "@/components/profile/ProfileAvatar";
+import ProfilePhotoModal from "@/components/profile/ProfilePhotoModal";
+import InterestsPicker from "@/features/student/components/InterestsPicker";
 import { useAuth } from "@/hooks/useAuth";
-import { formatDate } from "@/utils/formatDate";
-import { acquireScrollLock } from "@/utils/scrollLock";
 import "@/styles/profile.css";
 
-/** Top-right profile icon. Opens a right-side drawer with the account info. Sign out lives in the sidebar. */
+/** Top-right circular avatar trigger. Opens a shared compact cream card popover for Student, Librarian, and Admin. */
 export default function UserMenu() {
-  const { user } = useAuth();
-  const [open, setOpen] = useState(false);
-  const closeBtn = useRef<HTMLButtonElement>(null);
+  const { user, logout, interests, interestsStatus } = useAuth();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
-  // While open: Esc closes, page scroll is locked, focus moves into the drawer.
+  const [open, setOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editInterestsOpen, setEditInterestsOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signingOutRef = useRef(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  // Close popover on any route change.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  // Outside click (ignoring clicks inside modals) & Escape to close and return focus to trigger.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    const releaseLock = acquireScrollLock();
-    closeBtn.current?.focus();
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (anchorRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(".dialog-overlay")) return;
+      setOpen(false);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector(".dialog-overlay")) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("keydown", onKey);
-      releaseLock();
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
 
   if (!user) return null;
 
-  const close = () => setOpen(false);
-  const initials = user.displayName
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const isStudent = user.role === "STUDENT";
+  const settingsTo = settingsPathFor(user);
+  const settingsLabel = isStudent ? "Settings" : "Account settings";
+  const SettingsIcon = isStudent ? Settings : Settings2;
 
-  // Label/value rows. Student and Librarian details come from the session user.
-  const rows: [string, string][] = [["Email", user.email]];
-  rows.push(["Email verified", user.emailVerifiedAt ? formatDate(user.emailVerifiedAt) : "Not yet"]);
-  if (user.student) {
-    rows.push(["Student number", user.student.studentNumber]);
-    rows.push(["Program", user.student.program ?? "—"]);
-    rows.push(["Year level", user.student.yearLevel ? String(user.student.yearLevel) : "—"]);
-  }
-  if (user.librarian) {
-    rows.push(["Employee number", user.librarian.employeeNumber ?? "—"]);
-  }
-  if (user.roles?.length) rows.push(["Roles", user.roles.map((r) => r.name).join(", ")]);
+  const openModalFromPopover = (setter: (v: boolean) => void) => {
+    setOpen(false);
+    setter(true);
+  };
 
-  // Portal to <body>: the navbar has backdrop-filter, which would trap a position:fixed child inside the header.
-  const drawer = createPortal(
-    <>
-      <div
-        className={`profile-drawer-backdrop ${open ? "is-open" : ""}`}
-        onClick={close}
-        aria-hidden="true"
-      />
-      <aside
-        id="profile-drawer"
-        aria-label="Profile"
-        inert={!open}
-        className={`profile-drawer ${open ? "is-open" : ""}`}
-      >
-        <header className="profile-drawer__header">
-          <div>
-            <span className="profile-eyebrow">Account</span>
-            <h2>My profile</h2>
-          </div>
-          <button ref={closeBtn} type="button" className="profile-close" aria-label="Close profile" onClick={close}>
-            <X size={20} aria-hidden="true" />
-          </button>
-        </header>
+  const handlePopoverKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") {
+      return;
+    }
+    const rows = [
+      ...(popoverRef.current?.querySelectorAll<HTMLElement>("[data-popover-row]:not([disabled])") ?? []),
+    ];
+    if (rows.length === 0) return;
 
-        <div className="profile-drawer__content">
-          <section className="profile-identity" aria-label="Account identity">
-            <div className="profile-identity__top">
-              <span className="profile-avatar" aria-hidden="true">{initials}</span>
-              <div className="profile-identity__name">
-                <p className="profile-identity__fullname">{user.displayName}</p>
-                <div className="profile-pills">
-                  <StatusBadge status={user.role} />
-                  <StatusBadge status={user.accountStatus} />
-                </div>
-              </div>
-            </div>
-            {user.student && (
-              <div className="profile-identity__number">
-                <div>
-                  <span className="profile-eyebrow">Student number</span>
-                  <strong>{user.student.studentNumber}</strong>
-                </div>
-                <Barcode size={24} aria-hidden="true" />
-              </div>
-            )}
-          </section>
+    const currentIndex = rows.indexOf(document.activeElement as HTMLElement);
+    e.preventDefault();
+    if (e.key === "Home") {
+      rows[0].focus();
+    } else if (e.key === "End") {
+      rows[rows.length - 1].focus();
+    } else if (e.key === "ArrowDown") {
+      rows[currentIndex < 0 ? 0 : (currentIndex + 1) % rows.length].focus();
+    } else if (e.key === "ArrowUp") {
+      rows[currentIndex <= 0 ? rows.length - 1 : currentIndex - 1].focus();
+    }
+  };
 
-          {user.student ? (
-            <>
-              <section className="profile-drawer__section">
-                <h3 className="profile-section-label">Contact</h3>
-                <div className="profile-detail-card">
-                  <div className="profile-contact-row">
-                    <span className="profile-detail-icon"><Mail size={19} aria-hidden="true" /></span>
-                    <div className="profile-detail-copy">
-                      <span className="profile-detail-label">Email</span>
-                      <strong>{user.email}</strong>
-                    </div>
-                  </div>
-                  <span className={`profile-verification ${user.emailVerifiedAt ? "is-verified" : "is-unverified"}`}>
-                    {user.emailVerifiedAt ? <CheckCircle2 size={15} aria-hidden="true" /> : <AlertCircle size={15} aria-hidden="true" />}
-                    {user.emailVerifiedAt ? "Verified" : "Not yet verified"}
-                  </span>
-                </div>
-              </section>
-              <section className="profile-drawer__section">
-                <h3 className="profile-section-label">Academic</h3>
-                <div className="profile-detail-card profile-academic-card">
-                  <div className="profile-academic-row">
-                    <span className="profile-detail-icon"><GraduationCap size={19} aria-hidden="true" /></span>
-                    <div className="profile-detail-copy">
-                      <span className="profile-detail-label">Program</span>
-                      <strong>{user.student.program ?? "—"}</strong>
-                    </div>
-                  </div>
-                  <div className="profile-academic-row">
-                    <span className="profile-detail-icon"><Layers3 size={19} aria-hidden="true" /></span>
-                    <div className="profile-detail-copy">
-                      <span className="profile-detail-label">Year level</span>
-                      <strong>{user.student.yearLevel ? String(user.student.yearLevel) : "—"}</strong>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            </>
-          ) : (
-            <dl className="profile-detail-card profile-generic-details">
-              {rows.map(([k, v]) => (
-                <div key={k} className="profile-generic-row">
-                  <dt className="profile-detail-label">{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-
-        {/* Existing account action: students keep the link to the full profile page. */}
-        {user.role === "STUDENT" && (
-          <div className="profile-drawer__footer">
-            <Link to={ROUTES.student.profile} className="profile-open-link" onClick={close}>
-              Open full profile
-              <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-          </div>
-        )}
-      </aside>
-    </>,
-    document.body,
-  );
+  const performSignOut = async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
+    try {
+      await logout();
+      navigate(ROUTES.login, { replace: true });
+    } finally {
+      signingOutRef.current = false;
+      setSigningOut(false);
+    }
+  };
 
   return (
     <>
-      <button
-        type="button"
-        className="profile-menu-trigger"
-        aria-label="Open profile"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls="profile-drawer"
-        onClick={() => setOpen(true)}
-      >
-        {initials}
-      </button>
-      {drawer}
+      <div ref={anchorRef} className="profile-menu-anchor">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="profile-menu-trigger"
+          aria-label="Open profile"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls="profile-popover"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ProfileAvatar name={user.displayName} photoUrl={user.avatarUrl} size="sm" />
+        </button>
+
+        {open && (
+          <div
+            ref={popoverRef}
+            id="profile-popover"
+            role="dialog"
+            aria-label="Account menu"
+            className="profile-popover"
+            onKeyDown={handlePopoverKeyDown}
+          >
+            <div className="profile-popover__arrow" aria-hidden="true" />
+
+            <div className="profile-popover__scroll">
+              <div className="profile-popover__hero">
+                <Link
+                  to={settingsTo}
+                  className="profile-popover__gear"
+                  aria-label="Settings"
+                  title={settingsLabel}
+                  onClick={() => setOpen(false)}
+                >
+                  <Settings size={18} strokeWidth={1.9} aria-hidden="true" />
+                </Link>
+
+                <ProfileAvatar
+                  name={user.displayName}
+                  photoUrl={user.avatarUrl}
+                  size="lg"
+                  onChangePhoto={() => openModalFromPopover(setPhotoModalOpen)}
+                />
+
+                <div className="profile-popover__identity">
+                  <p className="profile-popover__name">{user.displayName}</p>
+                  <p className="profile-popover__email">{user.email}</p>
+                  <div className="profile-pills profile-popover__pills">
+                    <StatusBadge status={user.role} />
+                    <StatusBadge status={user.accountStatus} />
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="profile-popover__edit-btn"
+                  onClick={() => openModalFromPopover(setEditProfileOpen)}
+                >
+                  <Pencil size={15} aria-hidden="true" />
+                  Edit profile
+                </Button>
+              </div>
+
+              <hr className="profile-popover__divider" />
+
+              <div className="profile-popover__list" role="menu" aria-label="Account actions">
+                {isStudent && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-popover-row=""
+                    className="profile-popover__row"
+                    disabled={interestsStatus === "loading"}
+                    onClick={() => openModalFromPopover(setEditInterestsOpen)}
+                  >
+                    <Sparkles className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                    <span className="profile-popover__row-label">Edit interests</span>
+                    <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                  </button>
+                )}
+
+                <Link
+                  to={settingsTo}
+                  role="menuitem"
+                  data-popover-row=""
+                  className="profile-popover__row"
+                  onClick={() => setOpen(false)}
+                >
+                  <SettingsIcon className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="profile-popover__row-label">{settingsLabel}</span>
+                  <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-popover-row=""
+                  className="profile-popover__row"
+                  onClick={() => openModalFromPopover(setChangePasswordOpen)}
+                >
+                  <KeyRound className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="profile-popover__row-label">Change password</span>
+                  <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                </button>
+
+                {isStudent && (
+                  <Link
+                    to={ROUTES.student.profile}
+                    role="menuitem"
+                    data-popover-row=""
+                    className="profile-popover__row"
+                    onClick={() => setOpen(false)}
+                  >
+                    <User className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                    <span className="profile-popover__row-label">Open full profile</span>
+                    <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+
+              <hr className="profile-popover__divider" />
+
+              <div className="profile-popover__list" role="menu" aria-label="Session">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-popover-row=""
+                  className="profile-popover__row profile-popover__row--danger"
+                  disabled={signingOut}
+                  onClick={() => openModalFromPopover(setSignOutConfirmOpen)}
+                >
+                  <LogOut className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="profile-popover__row-label">Sign out</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {editProfileOpen && (
+        <EditProfileModal
+          user={user}
+          onClose={() => setEditProfileOpen(false)}
+        />
+      )}
+      {photoModalOpen && (
+        <ProfilePhotoModal
+          name={user.displayName}
+          photoUrl={user.avatarUrl}
+          onClose={() => setPhotoModalOpen(false)}
+        />
+      )}
+      {isStudent && editInterestsOpen && (
+        <InterestsPicker
+          key={`popover-interests-${interests?.map((i) => i.id).join("-") ?? ""}`}
+          mode="edit"
+          initialSelection={interests?.map((i) => i.id) ?? []}
+          onClose={() => setEditInterestsOpen(false)}
+        />
+      )}
+      {changePasswordOpen && (
+        <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />
+      )}
+      {signOutConfirmOpen && (
+        <ConfirmDialog
+          title="Sign out?"
+          message="You will be signed out of this session and returned to the login page."
+          confirmLabel="Sign out"
+          variant="destructive"
+          loading={signingOut}
+          onClose={() => setSignOutConfirmOpen(false)}
+          onConfirm={performSignOut}
+        />
+      )}
     </>
   );
 }

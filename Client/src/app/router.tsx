@@ -86,6 +86,8 @@ const P = {
   NotificationsManagement: page(() => import("@/features/admin/pages/NotificationsManagementPage")),
   // notifications (student and staff share this page)
   Notifications: page(() => import("@/features/notifications/pages/NotificationsPage")),
+  // personal account settings (shared by student, librarian, and admin)
+  Settings: page(() => import("@/features/settings/pages/SettingsPage")),
 };
 
 const el = (Component: LazyExoticComponent<ComponentType>) => (
@@ -124,6 +126,7 @@ export const studentRoutes: RouteObject[] = [
   { path: "cor", element: el(P.StudentVerification) },
   { path: "cor/upload", element: el(P.UploadCOR) },
   { path: "profile", element: el(P.StudentProfile) },
+  { path: "settings", element: el(P.Settings) },
   { path: "notifications", element: el(P.Notifications) },
 ];
 
@@ -139,6 +142,7 @@ const staffRoutes: RouteObject[] = [
   { path: "penalty-check", element: <RoleDashboardRedirect /> },
   { path: "fines", element: el(P.StaffFinesHub) },
   { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
+  { path: "settings", element: el(P.Settings) },
   { path: "notifications", element: el(P.Notifications) },
   { path: "books", element: el(P.StaffBooksHub) },
   gated("COR_REVIEW", [{ path: "cor-review", element: el(P.CORReview) }]),
@@ -163,6 +167,7 @@ const adminRoutes: RouteObject[] = [
   { path: "cor", element: <Navigate to={ROUTES.staff.corReview} replace /> },
   { path: "terms", element: el(P.AcademicTerms) },
   { path: "settings", element: el(P.SystemSettings) },
+  { path: "account-settings", element: el(P.Settings) },
   { path: "policies", element: <Navigate to={ROUTES.admin.dashboard} replace /> },
   { path: "fines", element: <RedirectKeepQuery to="/staff/fines" /> },
   { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
@@ -179,17 +184,20 @@ const PREFETCHERS: Record<string, () => Promise<unknown>> = {
   [ROUTES.student.borrowings]: () => import("@/features/student/pages/StudentBooksHubPage"),
   [ROUTES.student.cor]: () => import("@/features/student/pages/StudentVerificationPage"),
   [ROUTES.student.penalties]: () => import("@/features/student/pages/StudentPenaltiesPage"),
+  [ROUTES.student.settings]: () => import("@/features/settings/pages/SettingsPage"),
   [ROUTES.staff.dashboard]: () => import("@/features/librarian/pages/LibrarianDashboardPage"),
   [ROUTES.staff.requests]: () => import("@/features/librarian/pages/StaffRequestsHubPage"),
   [ROUTES.staff.returns]: () => import("@/features/librarian/pages/StaffCirculationHubPage"),
   [ROUTES.staff.fines]: () => import("@/features/librarian/pages/StaffFinesHubPage"),
   [ROUTES.staff.corReview]: () => import("@/features/librarian/pages/CORReviewPage"),
   [ROUTES.staff.books]: () => import("@/features/librarian/pages/StaffBooksHubPage"),
+  [ROUTES.staff.settings]: () => import("@/features/settings/pages/SettingsPage"),
   [ROUTES.admin.dashboard]: () => import("@/features/admin/pages/AdminDashboardPage"),
   [ROUTES.admin.circulation]: () => import("@/features/admin/pages/CirculationOverviewPage"),
   [ROUTES.admin.reports]: () => import("@/features/admin/pages/ReportsPage"),
   [ROUTES.admin.auditLogs]: () => import("@/features/admin/pages/AuditLogsPage"),
   [ROUTES.admin.users]: () => import("@/features/admin/pages/UserManagementPage"),
+  [ROUTES.admin.accountSettings]: () => import("@/features/settings/pages/SettingsPage"),
 };
 
 const prefetchedPaths = new Set<string>();

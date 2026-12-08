@@ -1,12 +1,15 @@
 // Server/routes/authRoutes.js
 import { Router } from "express";
 import {
+  deleteAvatar,
   getCurrentUser,
   login,
   logout,
   updateProfile,
+  uploadAvatar,
 } from "../controllers/authController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
+import { handleAvatarUpload } from "../middleware/avatarUpload.js";
 import {
   validateLogin,
   validateProfileUpdate,
@@ -40,9 +43,11 @@ router.post("/register",           signupRateLimiter,          validateSignup,  
 router.post("/signup/verify-otp",  signupOtpVerifyRateLimiter, validateVerifyOtp, verifySignupOtp);
 router.post("/signup/resend-otp",  otpRateLimiter,             validateResendOtp, resendSignupOtp);
 router.post("/logout", logout);
-router.get("/me",     authMiddleware, getCurrentUser);
-router.patch("/me",      authMiddleware, validateProfileUpdate, updateProfile);
-router.patch("/profile", authMiddleware, validateProfileUpdate, updateProfile);
+router.get("/me",          authMiddleware, getCurrentUser);
+router.patch("/me",        authMiddleware, validateProfileUpdate, updateProfile);
+router.patch("/profile",   authMiddleware, validateProfileUpdate, updateProfile);
+router.post("/me/avatar",  authMiddleware, handleAvatarUpload, uploadAvatar);
+router.delete("/me/avatar", authMiddleware, deleteAvatar);
 
 // Password reset (unauthenticated)
 router.post("/forgot-password", forgotPasswordLimiter, forgotPasswordHandler);

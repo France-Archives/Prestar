@@ -31,6 +31,7 @@ export const ROUTES = {
     penalties: "/app/penalties",
     uploadCor: "/app/cor/upload",
     profile: "/app/profile",
+    settings: "/app/settings",
     notifications: "/app/notifications",
   },
 
@@ -51,6 +52,7 @@ export const ROUTES = {
     authors: "/staff/authors",
     maintenance: "/staff/maintenance",
     shelfLocator: "/staff/shelf-locator",
+    settings: "/staff/settings",
     notifications: "/staff/notifications",
   },
 
@@ -66,6 +68,7 @@ export const ROUTES = {
     cor: "/admin/cor",
     terms: "/admin/terms",
     settings: "/admin/settings",
+    accountSettings: "/admin/account-settings",
     fines: "/admin/fines",
     payments: "/admin/payments",
     reports: "/admin/reports",
@@ -109,6 +112,7 @@ export const ROUTE_HEADER_SEARCH: Record<string, HeaderSearchConfig> = {
   [ROUTES.student.cor]: DISABLED_HEADER_SEARCH,
   [ROUTES.student.uploadCor]: DISABLED_HEADER_SEARCH,
   [ROUTES.student.profile]: DISABLED_HEADER_SEARCH,
+  [ROUTES.student.settings]: DISABLED_HEADER_SEARCH,
   [ROUTES.student.notifications]: DISABLED_HEADER_SEARCH,
 
   // Librarian / Staff (also accessible by Admin)
@@ -126,6 +130,7 @@ export const ROUTE_HEADER_SEARCH: Record<string, HeaderSearchConfig> = {
   [ROUTES.staff.authors]: IN_PAGE_HEADER_SEARCH,
   [ROUTES.staff.maintenance]: IN_PAGE_HEADER_SEARCH,
   [ROUTES.staff.shelfLocator]: IN_PAGE_HEADER_SEARCH,
+  [ROUTES.staff.settings]: DISABLED_HEADER_SEARCH,
   [ROUTES.staff.notifications]: DISABLED_HEADER_SEARCH,
 
   // Admin
@@ -139,6 +144,7 @@ export const ROUTE_HEADER_SEARCH: Record<string, HeaderSearchConfig> = {
   [ROUTES.admin.cor]: IN_PAGE_HEADER_SEARCH,
   [ROUTES.admin.terms]: DISABLED_HEADER_SEARCH,
   [ROUTES.admin.settings]: DISABLED_HEADER_SEARCH,
+  [ROUTES.admin.accountSettings]: DISABLED_HEADER_SEARCH,
   [ROUTES.admin.fines]: IN_PAGE_HEADER_SEARCH,
   [ROUTES.admin.payments]: IN_PAGE_HEADER_SEARCH,
   [ROUTES.admin.reports]: IN_PAGE_HEADER_SEARCH,
@@ -163,6 +169,12 @@ export function homePathFor(user: Pick<SessionUser, "role">): string {
 export function notificationsPathFor(user: Pick<SessionUser, "role">): string {
   if (user.role === "STUDENT") return ROUTES.student.notifications;
   return ROUTES.staff.notifications;
+}
+
+export function settingsPathFor(user: Pick<SessionUser, "role">): string {
+  if (user.role === "ADMIN") return ROUTES.admin.accountSettings;
+  if (user.role === "LIBRARIAN") return ROUTES.staff.settings;
+  return ROUTES.student.settings;
 }
 
 /** Accepts only same-site paths from ?next=, so a crafted link cannot redirect to another site. */
