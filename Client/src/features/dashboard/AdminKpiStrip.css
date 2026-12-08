@@ -1,0 +1,465 @@
+/* Asymmetric Admin KPI Bento Strip — uses existing PRESTAR tokens only. */
+
+.admin-kpi-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-bento-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 158px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition:
+    transform var(--dur) var(--ease-out-expo),
+    box-shadow var(--dur) var(--ease-out-expo),
+    border-color var(--dur) var(--ease);
+}
+
+a.admin-bento-card:hover {
+  text-decoration: none;
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  a.admin-bento-card:hover,
+  .admin-bento-card--cor:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+    border-color: color-mix(in srgb, var(--color-sage) 55%, var(--color-line));
+  }
+}
+
+a.admin-bento-card:focus-visible,
+.admin-bento-users__item:focus-visible,
+.admin-bento-card__cta:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+}
+
+/* Lead Active Loans card */
+.admin-bento-card--lead {
+  border-top: 3px solid var(--color-forest);
+  background: linear-gradient(
+    160deg,
+    var(--color-paper) 0%,
+    color-mix(in srgb, var(--color-mist) 26%, var(--color-paper)) 100%
+  );
+}
+
+.admin-bento-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-bento-card__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.admin-bento-card__eyebrow svg {
+  flex: none;
+  color: var(--color-forest);
+}
+
+.admin-bento-card__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-bento-card__pill--forest {
+  background: var(--color-mist);
+  color: var(--color-forest-deep);
+}
+
+.admin-bento-card__pill--ok,
+.admin-bento-card__pill--green {
+  background: var(--tone-success-bg);
+  color: var(--tone-success-text);
+}
+
+.admin-bento-card__pill--amber {
+  background: var(--color-amber-soft);
+  color: var(--color-amber-ink);
+}
+
+.admin-bento-card__pill--brick {
+  background: var(--color-brick-soft);
+  color: var(--color-brick);
+}
+
+.admin-bento-card__lead-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-bento-card__metric-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-bento-card__value {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-forest-deep);
+}
+
+.admin-bento-card__value--lead {
+  font-size: clamp(2rem, 2.8vw, 2.6rem);
+}
+
+.admin-bento-card__sub {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+
+.admin-bento__sparkline {
+  width: 140px;
+  max-width: 48%;
+  height: 44px;
+  flex: 0 1 140px;
+  overflow: visible;
+}
+
+.admin-bento-card__footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-green);
+}
+
+.admin-bento-card__footer-link svg {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+a.admin-bento-card:hover .admin-bento-card__footer-link svg {
+  transform: translateX(3px);
+}
+
+/* Overdue Loans Card */
+.admin-bento-card--tone-brick {
+  border-top: 3px solid var(--color-brick);
+}
+
+.admin-bento-card--tone-amber {
+  border-top: 3px solid var(--color-amber);
+}
+
+.admin-bento-card--tone-ok,
+.admin-bento-card--tone-green {
+  border-top: 3px solid var(--color-green);
+}
+
+.admin-bento-card--tone-brick .admin-bento-card__eyebrow svg,
+.admin-bento-card--tone-brick .admin-bento-card__value {
+  color: var(--color-brick);
+}
+
+.admin-bento-card--tone-amber .admin-bento-card__eyebrow svg {
+  color: var(--color-amber-ink);
+}
+
+.admin-bento-card__overdue-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.admin-bento__ring-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  flex: none;
+}
+
+.admin-bento__ring {
+  display: block;
+}
+
+.admin-bento__ring-pct {
+  position: absolute;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-forest-deep);
+}
+
+/* Users Split Card (Students vs Librarians) */
+.admin-bento-card--users {
+  border-top: 3px solid var(--color-amber);
+}
+
+.admin-bento-card__total {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.admin-bento-users__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-bento-users__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: inherit;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.admin-bento-users__item:hover {
+  background: color-mix(in srgb, var(--color-mist) 50%, transparent);
+  text-decoration: none;
+}
+
+.admin-bento-users__dot {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-bento-users__dot--students {
+  background: var(--color-forest);
+}
+
+.admin-bento-users__dot--librarians {
+  background: var(--color-amber);
+}
+
+.admin-bento-users__label {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-bento-users__count {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-forest-deep);
+}
+
+.admin-bento-users__pct {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.admin-bento-users__bar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  width: 100%;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--color-line-soft);
+}
+
+.admin-bento-users__bar-seg {
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.admin-bento-users__bar-seg--students {
+  background: var(--color-forest);
+}
+
+.admin-bento-users__bar-seg--librarians {
+  background: var(--color-amber);
+}
+
+/* Pending COR Highlighted Action Card */
+.admin-bento-card--cor {
+  border-color: var(--color-forest-deep);
+  background: linear-gradient(155deg, var(--color-forest) 0%, var(--color-forest-deep) 100%);
+  color: var(--color-cream);
+}
+
+.admin-bento-card--cor .admin-bento-card__eyebrow {
+  color: color-mix(in srgb, var(--color-cream) 82%, transparent);
+}
+
+.admin-bento-card--cor .admin-bento-card__eyebrow svg {
+  color: var(--color-amber);
+}
+
+.admin-bento-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-cream);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-bento-card__badge.is-urgent {
+  background: var(--color-amber);
+  color: var(--color-forest-deep);
+}
+
+.admin-bento-card__value--cor {
+  color: var(--color-cream);
+}
+
+.admin-bento-card__sub--cor {
+  color: color-mix(in srgb, var(--color-cream) 78%, transparent);
+}
+
+.admin-bento-card__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-amber);
+  color: var(--color-forest-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: filter var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.admin-bento-card__cta:hover {
+  filter: brightness(1.06);
+  color: var(--color-forest-deep);
+  text-decoration: none;
+}
+
+.admin-bento-card__cta svg {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.admin-bento-card__cta:hover svg {
+  transform: translateX(3px);
+}
+
+/* Empty State */
+.admin-kpi-bento-empty {
+  padding: 22px 24px;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  text-align: center;
+}
+
+.admin-kpi-bento-empty__title {
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-forest-deep);
+}
+
+.admin-kpi-bento-empty__text {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* Responsive: Tablet (768px - 1099px) -> 2x2 Bento */
+@media (max-width: 1099.98px) {
+  .admin-kpi-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Responsive: Mobile (< 640px, including 320px) -> Single Column Stack */
+@media (max-width: 639.98px) {
+  .admin-kpi-bento {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .admin-bento-card {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .admin-bento__sparkline {
+    width: 116px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-bento-card,
+  .admin-bento-card__footer-link svg,
+  .admin-bento-card__cta,
+  .admin-bento-card__cta svg {
+    transition: none !important;
+  }
+
+  a.admin-bento-card:hover,
+  .admin-bento-card--cor:hover {
+    transform: none;
+  }
+}

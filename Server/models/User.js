@@ -74,6 +74,10 @@ export default function defineUser(sequelize) {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      avatar_url: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,

@@ -8,6 +8,7 @@ import { getDashboardRoute } from "../utils/roleRoutes.js";
 import { getUserInterests } from "../services/interestService.js";
 import { findActiveSuspension } from "../services/borrowEligibilityService.js";
 import { accountStatusCode, canSignIn } from "../utils/accountStatus.js";
+import { deleteStoredAvatar, saveAvatarBuffer } from "../services/avatarStorageService.js";
 
 const COOKIE_NAME = "auth_token";
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -108,6 +109,7 @@ export async function getCurrentUser(req, res) {
       firstName: user.first_name,
       lastName: user.last_name,
       displayName: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
+      avatarUrl: user.avatar_url ?? null,
       interests,
       student: student ? {
         id: student.user_id,
@@ -181,6 +183,68 @@ export async function updateProfile(req, res) {
     return getCurrentUser(req, res);
   } catch (error) {
     console.error("Update profile failed:", error);
+    return res.status(500).json({ error: "Internal server error." });
+  }
+}
+
+export async function uploadAvatar(req, res) {
+  let savedUrl = null;
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ error: "No image file uploaded." });
+    }
+
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(401).json({ error: "User not found." });
+    }
+
+    const { avatarUrl } = await saveAvatarBuffer(req.file.buffer);
+    savedUrl = avatarUrl;
+
+    const previousUrl = user.avatar_url;
+    await user.update({ avatar_url: avatarUrl });
+
+    if (previousUrl && previousUrl !== avatarUrl) {
+      await deleteStoredAvatar(previousUrl);
+    }
+
+    return res.status(200).json({
+      data: { avatarUrl },
+      avatarUrl,
+    });
+  } catch (error) {
+    if (savedUrl) {
+      await deleteStoredAvatar(savedUrl);
+    }
+    if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    console.error("Avatar upload failed:", error);
+    return res.status(500).json({ error: "Internal server error." });
+  }
+}
+
+export async function deleteAvatar(req, res) {
+  try {
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(401).json({ error: "User not found." });
+    }
+
+    const previousUrl = user.avatar_url;
+    await user.update({ avatar_url: null });
+
+    if (previousUrl) {
+      await deleteStoredAvatar(previousUrl);
+    }
+
+    return res.status(200).json({
+      data: { avatarUrl: null },
+      avatarUrl: null,
+    });
+  } catch (error) {
+    console.error("Avatar delete failed:", error);
     return res.status(500).json({ error: "Internal server error." });
   }
 }

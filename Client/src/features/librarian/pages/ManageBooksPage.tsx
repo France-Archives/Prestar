@@ -118,7 +118,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
       key: "cover",
       header: "Cover",
       render: (book) => book.coverImageUrl
-        ? <img className="book-list-cover" src={book.coverImageUrl} alt="" loading="lazy" />
+        ? <img className="book-list-cover" src={book.coverImageUrl} alt="" width={40} height={60} loading="lazy" decoding="async" />
         : <span className="book-list-cover book-list-cover--empty" aria-label="No cover">—</span>,
     },
     {
@@ -204,7 +204,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
               {visibleBooks.map((book) => (
                 <article className={`card manage-book-mobile-card${book.isArchived ? " is-archived" : ""}`} key={book.id}>
                   {book.coverImageUrl
-                    ? <img className="manage-book-mobile-cover" src={book.coverImageUrl} alt="" loading="lazy" />
+                    ? <img className="manage-book-mobile-cover" src={book.coverImageUrl} alt="" width={56} height={84} loading="lazy" decoding="async" />
                     : <span className="manage-book-mobile-cover manage-book-mobile-cover--empty">No cover</span>}
                   <div className="manage-book-mobile-content">
                     <div className="manage-book-mobile-head">
@@ -235,6 +235,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
               total={meta.total}
               onPrev={() => setPage(Math.max(1, page - 1))}
               onNext={() => setPage(Math.min(totalPages, page + 1))}
+              onPageChange={setPage}
             />
           )}
         </div>

@@ -133,8 +133,13 @@ export default function CustomSelectField<T extends string | number = string | n
 
     updatePosition();
 
+    let resizeRaf = 0;
     const handleResize = () => {
-      updatePosition();
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        updatePosition();
+      });
     };
 
     const handleScroll = (e: Event) => {
@@ -165,12 +170,13 @@ export default function CustomSelectField<T extends string | number = string | n
     };
 
     window.addEventListener("resize", handleResize);
-    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     document.addEventListener("mousedown", handlePointerDown, true);
-    document.addEventListener("touchstart", handlePointerDown, true);
+    document.addEventListener("touchstart", handlePointerDown, { capture: true, passive: true });
     document.addEventListener("keydown", handleCaptureKeyDown, true);
 
     return () => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", handleScroll, true);
       document.removeEventListener("mousedown", handlePointerDown, true);

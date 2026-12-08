@@ -2,7 +2,8 @@ import type { AllowedDurationDays, FineType, ErrorCode, UserRole } from "@/types
 import { ALLOWED_DURATION_DAYS } from "@/types";
 
 // ---------- Environment ----------
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "/api";
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+export const API_BASE_URL: string = rawApiBaseUrl ? rawApiBaseUrl : "/api";
 
 export const TIME_ZONE = "Asia/Manila";
 export const DEFAULT_PAGE_SIZE = 20;

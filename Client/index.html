@@ -7,15 +7,36 @@
     <meta name="description" content="PRESTAR: online library borrowing system." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Literata (headings) + Figtree (text) across the site and the app -->
+    <!-- Playfair Display (editorial serif headings) + Roboto (clean sans UI/body) -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=Figtree:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Roboto:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <title>PRESTAR</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      window.__prestarBootError = function () {
+        var key = "prestar:module-reload-attempted";
+        try {
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, "1");
+            window.location.reload();
+            return;
+          }
+        } catch (e) {}
+        var root = document.getElementById("root");
+        if (root && !root.hasChildNodes()) {
+          root.innerHTML =
+            '<div style="max-width:520px;margin:64px auto;padding:24px;font-family:Roboto,system-ui,sans-serif;color:#1c2b25;background:#fbfaf5;border:1px solid #dad8ca;border-radius:16px">' +
+            '<h1 style="margin:0 0 8px;font-size:20px;color:#07352c">Unable to load application</h1>' +
+            '<p style="margin:0 0 16px;font-size:14px;color:#5e6c64">A script failed to load (for example, due to a network change). Check that the dev server is running and reload.</p>' +
+            '<button type="button" onclick="window.location.reload()" style="padding:10px 18px;border:0;border-radius:10px;background:#07352c;color:#fff;font-weight:500;cursor:pointer">Reload page</button>' +
+            "</div>";
+        }
+      };
+    </script>
+    <script type="module" src="/src/main.tsx" onerror="window.__prestarBootError()"></script>
   </body>
 </html>

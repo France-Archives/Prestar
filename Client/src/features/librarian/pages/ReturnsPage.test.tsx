@@ -101,7 +101,7 @@ describe("ReturnsPanel", () => {
     await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Ana Reyes/ }));
     expect(await screen.findByText("Closed Book 1")).toBeTruthy();
-    expect(screen.getByText("1–15 of 40")).toBeTruthy();
+    expect(screen.getByText(/1–15 of 40/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(lastClosedCall().page).toBe(2));
     const calls = svc.listClosedLoansPage.mock.calls.length;

@@ -7,11 +7,15 @@ import * as booksService from "@/services/booksService";
 import RecommendedBooks from "./RecommendedBooks";
 
 vi.mock("@/services/booksService", () => ({ getRecommendedBooks: vi.fn() }));
-vi.mock("@/features/books/components/BookGrid", () => ({
-  default: ({ books }: { books: BookSummary[] }) => (
-    <ul aria-label="Recommended book cards">{books.map((book) => <li key={book.id}>{book.title}</li>)}</ul>
-  ),
-}));
+vi.mock("@/features/books/components/BookGrid", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/books/components/BookGrid")>();
+  return {
+    ...actual,
+    default: ({ books }: { books: BookSummary[] }) => (
+      <ul aria-label="Recommended book cards">{books.map((book) => <li key={book.id}>{book.title}</li>)}</ul>
+    ),
+  };
+});
 
 const book: BookSummary = {
   id: "3",

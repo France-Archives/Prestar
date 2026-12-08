@@ -42,6 +42,7 @@ export interface SessionUser extends AuthUser {
   /** The student's active suspension, from /auth/me. */
   suspension?: AccountSuspension | null;
   displayName: string;
+  avatarUrl?: string | null;
   student: StudentProfile | null;
   librarian: LibrarianProfile | null;
   /** RBAC roles from /auth/me. */

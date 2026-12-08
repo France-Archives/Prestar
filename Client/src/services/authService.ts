@@ -42,6 +42,7 @@ interface BackendSessionUser {
   firstName: string;
   lastName: string;
   displayName: string;
+  avatarUrl?: string | null;
   student: {
     id: number | string;
     userId: number | string;
@@ -86,6 +87,7 @@ function mapBackendSessionUser(user: BackendSessionUser): SessionUser {
     // /auth/me provides a boolean, not the email verification timestamp.
     emailVerifiedAt: null,
     displayName: user.displayName,
+    avatarUrl: user.avatarUrl ?? null,
     student: user.student
       ? {
           id: String(user.student.id),
@@ -264,4 +266,34 @@ export async function updateMyInterests(req: UpdateInterestsRequest): Promise<In
     fail("VALIDATION_ERROR", "Selected interests must have valid category IDs.", 400);
   }
   return mapBackendInterestList(await apiPut<unknown>("/me/interests", { interestIds }));
+}
+
+/** POST /auth/me/avatar — multipart field "avatar" (max 2 MB, JPEG/PNG/WebP). */
+export async function uploadMyAvatar(blob: Blob): Promise<string> {
+  const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+  const form = new FormData();
+  form.append("avatar", blob, `avatar.${ext}`);
+  try {
+    const response = await apiClient.post<{ data?: { avatarUrl?: string }; avatarUrl?: string }>(
+      "/auth/me/avatar",
+      form,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    const avatarUrl = response.data?.data?.avatarUrl ?? response.data?.avatarUrl;
+    if (!avatarUrl) {
+      throw new ApiError("UNKNOWN", "The server did not return an avatar URL.");
+    }
+    return avatarUrl;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** DELETE /auth/me/avatar — removes the current user's profile photo. */
+export async function deleteMyAvatar(): Promise<void> {
+  try {
+    await apiClient.delete("/auth/me/avatar");
+  } catch (error) {
+    throw toApiError(error);
+  }
 }

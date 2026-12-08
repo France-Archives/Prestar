@@ -1,7 +1,7 @@
     import {
     ArrowLeftRight, Banknote, Bell, BookCopy, BookMarked, BookOpen, CalendarClock, CalendarDays, ChartColumn,
     Circle, ClipboardList, FileCheck, History, LayoutDashboard, Library, Megaphone, PackageCheck,
-    PenLine, Receipt, RefreshCw, ScrollText, Settings, Tags, Undo2,
+    PenLine, Receipt, RefreshCw, ScrollText, Settings, Settings2, Tags, Undo2,
     User, UserCog, Users, Wrench,
     type LucideIcon,
     } from "lucide-react";
@@ -26,6 +26,7 @@
     [S.penalties]: Receipt,
     [S.borrowList]: BookCopy,
     [S.profile]: User,
+    [S.settings]: Settings,
     [S.notifications]: Bell,
     // librarian / staff
     [T.dashboard]: LayoutDashboard,
@@ -41,6 +42,7 @@
     [T.categories]: Tags,
     [T.authors]: PenLine,
     [T.maintenance]: Wrench,
+    [T.settings]: Settings2,
     [T.notifications]: Bell,
     // admin
     [A.dashboard]: LayoutDashboard,
@@ -54,6 +56,7 @@
     [A.books]: Library,
     [A.terms]: CalendarDays,
     [A.settings]: Settings,
+    [A.accountSettings]: Settings2,
     [A.fines]: Banknote,
     [A.payments]: Banknote,
     [A.notifications]: Megaphone,

@@ -12,48 +12,51 @@ import { ROUTES } from "@/app/routeConfig";
 import type { NotificationItem, UserRole } from "@/types";
 
 export type NotificationTone = "success" | "info" | "warning" | "danger";
+export type NotificationAttentionLevel = "urgent" | "warning" | "info";
 
 interface NotificationPresentation {
   icon: LucideIcon;
   tone: NotificationTone;
+  attentionLevel: NotificationAttentionLevel;
+  actionLabel?: string;
   badge?: string;
 }
 
 const PRESENTATION: Record<string, NotificationPresentation> = {
-  COR_SUBMITTED: { icon: BookOpen, tone: "info" },
-  COR_APPROVED: { icon: CircleCheck, tone: "success" },
-  COR_REJECTED: { icon: CircleX, tone: "danger" },
-  BORROW_REQUEST_APPROVED: { icon: BookOpen, tone: "success", badge: "Ready to pick up" },
-  BORROW_REQUEST_REJECTED: { icon: CircleX, tone: "danger" },
-  BORROW_REQUEST_EXPIRED: { icon: Clock3, tone: "warning" },
-  BORROW_REQUEST_CANCELLED: { icon: CircleX, tone: "danger" },
-  HANDOVER_REJECTED: { icon: CircleX, tone: "danger" },
-  RESERVATION_CONFIRMED: { icon: CalendarClock, tone: "info" },
-  RESERVATION_OFFERED: { icon: CalendarClock, tone: "success", badge: "Ready to pick up" },
-  RESERVATION_REMINDER: { icon: CalendarClock, tone: "warning" },
-  RESERVATION_EXPIRED: { icon: CalendarClock, tone: "danger" },
-  RESERVATION_SKIPPED: { icon: CalendarClock, tone: "warning" },
-  LOAN_ISSUED: { icon: BookOpen, tone: "success" },
-  DUE_SOON: { icon: CalendarClock, tone: "warning" },
-  LOAN_OVERDUE: { icon: Clock3, tone: "danger" },
-  PICKUP_REMINDER: { icon: CalendarClock, tone: "warning" },
-  OVERDUE_RESTRICTION: { icon: CircleX, tone: "danger" },
-  LOAN_RETURNED: { icon: CircleCheck, tone: "success" },
-  RENEWAL_APPROVED: { icon: CircleCheck, tone: "success" },
-  RENEWAL_REJECTED: { icon: CircleX, tone: "danger" },
-  FINE_RECORDED: { icon: WalletCards, tone: "warning" },
-  FINE_ASSESSED: { icon: WalletCards, tone: "warning" },
-  FINE_PAYMENT_RECORDED: { icon: WalletCards, tone: "success" },
-  FINE_WAIVED: { icon: WalletCards, tone: "info" },
-  ACCOUNT_SUSPENDED: { icon: CircleX, tone: "danger" },
-  ACCOUNT_REACTIVATED: { icon: CircleCheck, tone: "success" },
-  EMAIL_VERIFICATION_REQUIRED: { icon: Bell, tone: "warning" },
-  EMAIL_VERIFIED: { icon: CircleCheck, tone: "success" },
-  GENERAL: { icon: Bell, tone: "info" },
+  COR_SUBMITTED: { icon: BookOpen, tone: "info", attentionLevel: "info", actionLabel: "View COR" },
+  COR_APPROVED: { icon: CircleCheck, tone: "success", attentionLevel: "info", actionLabel: "View COR" },
+  COR_REJECTED: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "Update COR" },
+  BORROW_REQUEST_APPROVED: { icon: BookOpen, tone: "success", attentionLevel: "info", badge: "Ready to pick up", actionLabel: "View request" },
+  BORROW_REQUEST_REJECTED: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "View request" },
+  BORROW_REQUEST_EXPIRED: { icon: Clock3, tone: "warning", attentionLevel: "warning", actionLabel: "View requests" },
+  BORROW_REQUEST_CANCELLED: { icon: CircleX, tone: "danger", attentionLevel: "info", actionLabel: "View requests" },
+  HANDOVER_REJECTED: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "View request" },
+  RESERVATION_CONFIRMED: { icon: CalendarClock, tone: "info", attentionLevel: "info", actionLabel: "View waiting list" },
+  RESERVATION_OFFERED: { icon: CalendarClock, tone: "success", attentionLevel: "warning", badge: "Ready to pick up", actionLabel: "Claim copy" },
+  RESERVATION_REMINDER: { icon: CalendarClock, tone: "warning", attentionLevel: "warning", actionLabel: "View waiting list" },
+  RESERVATION_EXPIRED: { icon: CalendarClock, tone: "danger", attentionLevel: "urgent", actionLabel: "View waiting list" },
+  RESERVATION_SKIPPED: { icon: CalendarClock, tone: "warning", attentionLevel: "warning", actionLabel: "View waiting list" },
+  LOAN_ISSUED: { icon: BookOpen, tone: "success", attentionLevel: "info", actionLabel: "View loan" },
+  DUE_SOON: { icon: CalendarClock, tone: "warning", attentionLevel: "warning", actionLabel: "View loan" },
+  LOAN_OVERDUE: { icon: Clock3, tone: "danger", attentionLevel: "urgent", actionLabel: "Return book" },
+  PICKUP_REMINDER: { icon: CalendarClock, tone: "warning", attentionLevel: "warning", actionLabel: "View pickup" },
+  OVERDUE_RESTRICTION: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "Return book" },
+  LOAN_RETURNED: { icon: CircleCheck, tone: "success", attentionLevel: "info", actionLabel: "View history" },
+  RENEWAL_APPROVED: { icon: CircleCheck, tone: "success", attentionLevel: "info", actionLabel: "View extensions" },
+  RENEWAL_REJECTED: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "View extensions" },
+  FINE_RECORDED: { icon: WalletCards, tone: "danger", attentionLevel: "urgent", actionLabel: "Pay fine" },
+  FINE_ASSESSED: { icon: WalletCards, tone: "danger", attentionLevel: "urgent", actionLabel: "Pay fine" },
+  FINE_PAYMENT_RECORDED: { icon: WalletCards, tone: "success", attentionLevel: "info", actionLabel: "View fines" },
+  FINE_WAIVED: { icon: WalletCards, tone: "info", attentionLevel: "info", actionLabel: "View fines" },
+  ACCOUNT_SUSPENDED: { icon: CircleX, tone: "danger", attentionLevel: "urgent", actionLabel: "View profile" },
+  ACCOUNT_REACTIVATED: { icon: CircleCheck, tone: "success", attentionLevel: "info", actionLabel: "View profile" },
+  EMAIL_VERIFICATION_REQUIRED: { icon: Bell, tone: "warning", attentionLevel: "warning", actionLabel: "Verify email" },
+  EMAIL_VERIFIED: { icon: CircleCheck, tone: "success", attentionLevel: "info" },
+  GENERAL: { icon: Bell, tone: "info", attentionLevel: "info" },
 };
 
 export function getNotificationPresentation(type: string): NotificationPresentation {
-  return PRESENTATION[type] ?? { icon: Bell, tone: "info" };
+  return PRESENTATION[type] ?? { icon: Bell, tone: "info", attentionLevel: "info" };
 }
 
 export function getNotificationLink(item: Pick<NotificationItem, "type" | "relatedEntityType" | "relatedEntityId">, role: UserRole): string | null {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 
 interface SearchInputProps {
@@ -7,10 +7,11 @@ interface SearchInputProps {
   placeholder?: string;
   label?: string;
   delayMs?: number;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /** Controlled from outside; calls onChange only after the user pauses typing. */
-export default function SearchInput({ value, onChange, placeholder = "Search…", label = "Search", delayMs = 300 }: SearchInputProps) {
+export default function SearchInput({ value, onChange, placeholder = "Search…", label = "Search", delayMs = 300, inputRef }: SearchInputProps) {
   const [text, setText] = useState(value);
   const debounced = useDebounce(text, delayMs);
 
@@ -25,6 +26,7 @@ export default function SearchInput({ value, onChange, placeholder = "Search…"
 
   return (
     <input
+      ref={inputRef}
       className="input grow"
       type="search"
       value={text}

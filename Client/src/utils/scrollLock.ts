@@ -18,9 +18,11 @@ export function acquireScrollLock(): () => void {
     previousOverflow = document.body.style.overflow;
     previousPaddingRight = document.body.style.paddingRight;
 
-    // Compensate for scrollbar shift if a vertical scrollbar is present
+    // Compensate for scrollbar shift only if `scrollbar-gutter: stable` is not already reserving the gutter.
+    const gutterStyle = window.getComputedStyle(document.documentElement).scrollbarGutter;
+    const hasStableGutter = typeof gutterStyle === "string" && gutterStyle.includes("stable");
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    if (scrollbarWidth > 0 && !previousPaddingRight) {
+    if (!hasStableGutter && scrollbarWidth > 0 && !previousPaddingRight) {
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
 

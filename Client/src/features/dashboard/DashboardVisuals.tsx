@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { AdminDashboardData, BookCopyStatus } from "@/types";
-import { ROUTES } from "@/app/routeConfig";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
 import { formatPeso } from "@/utils/formatCurrency";
@@ -66,44 +65,7 @@ const AdminCount = ({ value, currency = false }: { value: number; currency?: boo
   <DashboardNumber value={value} currency={currency} />
 );
 
-export function AdminKpiStrip({ data }: { data: AdminDashboardData }) {
-  const active = Math.max(0, data.activeLoans);
-  const overdue = Math.max(0, data.overdueLoans);
-  const ratio = active > 0 ? Math.min(1, overdue / active) : 0;
-  const totalUsers = Math.max(1, data.totalStudents + data.totalLibrarians);
-  const studentRatio = data.totalStudents / totalUsers;
-  const librarianRatio = data.totalLibrarians / totalUsers;
-
-  return (
-    <div className="admin-dashboard__kpis" role="group" aria-label="Library key performance indicators">
-      <Link className="admin-kpi admin-kpi--active" to={ROUTES.staff.returns}>
-        <span className="admin-kpi__label">Active loans</span>
-        <strong className="admin-kpi__number"><AdminCount value={data.activeLoans} /></strong>
-        <span className="admin-kpi__caption">active circulation</span>
-      </Link>
-      <Link className="admin-kpi admin-kpi--overdue" to={`${ROUTES.staff.returns}?tab=returns`}>
-        <span className="admin-kpi__label">Overdue loans</span>
-        <strong className="admin-kpi__number"><AdminCount value={data.overdueLoans} /></strong>
-        <span className="admin-kpi__caption">{overdue === 0 ? "All clear" : `${Math.round(ratio * 100)}% of active`}</span>
-      </Link>
-      <Link className="admin-kpi admin-kpi--students" to={ROUTES.admin.users}>
-        <span className="admin-kpi__label">Students</span>
-        <strong className="admin-kpi__number"><AdminCount value={data.totalStudents} /></strong>
-        <span className="admin-kpi__caption">{Math.round(studentRatio * 100)}% of users</span>
-      </Link>
-      <Link className="admin-kpi admin-kpi--librarians" to={ROUTES.admin.librarians}>
-        <span className="admin-kpi__label">Librarians</span>
-        <strong className="admin-kpi__number"><AdminCount value={data.totalLibrarians} /></strong>
-        <span className="admin-kpi__caption">{Math.round(librarianRatio * 100)}% staff share</span>
-      </Link>
-      <div className="admin-kpi admin-kpi--cor">
-        <span className="admin-kpi__label">Pending COR</span>
-        <strong className="admin-kpi__number"><AdminCount value={data.pendingCorReviews} /></strong>
-        <Link to={ROUTES.staff.corReview}>Review now <span aria-hidden="true">→</span></Link>
-      </div>
-    </div>
-  );
-}
+export { AdminKpiStrip, AdminKpiStripSkeleton } from "./AdminKpiStrip";
 
 export function AdminMoneyFigure({ amount, to }: { amount: number; to: string }) {
   return (
@@ -517,7 +479,7 @@ export function RankedBars({ books }: { books: AdminDashboardData["popularBooks"
         <div className={`dashboard-ranked-bars__row admin-ranked-row${book.loanCount === 0 ? " is-zero" : ""}`} key={book.bookId} title={`${share}% of the top title's loan count`} style={{ "--i": index } as CSSProperties} role="listitem">
           <span className="dashboard-ranked-bars__rank">{String(index + 1).padStart(2, "0")}</span>
           {book.book?.coverImageUrl
-            ? <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><img className="dashboard-ranked-bars__cover" src={book.book.coverImageUrl} alt="" loading="lazy" /></span>
+            ? <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><img className="dashboard-ranked-bars__cover" src={book.book.coverImageUrl} alt="" width={36} height={54} loading="lazy" decoding="async" /></span>
             : <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><span className={`dashboard-ranked-bars__cover dashboard-ranked-bars__cover--empty admin-ranked-row__cover--tone-${index % 4}`} aria-hidden="true" /></span>}
           <span className="admin-ranked-row__title-wrap">
             <span className="dashboard-ranked-bars__title">{book.title}</span>

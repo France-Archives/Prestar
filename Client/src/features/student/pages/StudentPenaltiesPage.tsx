@@ -1,14 +1,15 @@
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import Money from "@/components/data-display/Money";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import AttentionBanner from "@/components/feedback/AttentionBanner";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
 import EmptyState from "@/components/feedback/EmptyState";
-import InfoBanner from "@/components/feedback/InfoBanner";
 import StatStrip from "@/components/layout/StatStrip";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
+import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as finesService from "@/services/finesService";
 import type { StaffFine } from "@/types";
@@ -20,6 +21,7 @@ import { formatDateTime } from "@/utils/formatDate";
 import { CheckCircle2, WalletCards } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { formatPeso } from "@/utils/formatCurrency";
 
 const POLL_MS = 3000;
 const MAX_TRIES = 10;
@@ -134,13 +136,32 @@ export default function StudentPenaltiesPage() {
             </div>
           )}
           {waiting && !gaveUp && <Alert kind="info"><Spinner size={14} label="Confirming" /> Confirming your payment…</Alert>}
-          {gaveUp && <InfoBanner lead="Not confirmed yet.">We haven't received confirmation from Xendit yet. If you paid, it will show here shortly — refresh this page in a minute.</InfoBanner>}
-          {returned === "done" && !returnedFine && <InfoBanner lead="Checking your payment…">It can take a minute to show. If you paid, refresh this page in a minute.</InfoBanner>}
+          {gaveUp && <Alert kind="info"><strong>Not confirmed yet.</strong> We haven't received confirmation from Xendit yet. If you paid, it will show here shortly — refresh this page in a minute.</Alert>}
+          {returned === "done" && !returnedFine && <Alert kind="info"><strong>Checking your payment…</strong> It can take a minute to show. If you paid, refresh this page in a minute.</Alert>}
           {returned === "cancelled" && <Alert kind="info">Payment cancelled. You can try again or pay in cash.</Alert>}
           {payError && <Alert kind="error">{payError}</Alert>}
-          <InfoBanner lead={online ? "Pay online or in cash" : "Cash payments only"}>{penalties.data.message}</InfoBanner>
+          {penalties.data.totalBalance > 0 ? (
+            <AttentionBanner
+              level="urgent"
+              title={`Unpaid fine balance: ${formatPeso(penalties.data.totalBalance)}`}
+              actionLabel="View my books"
+              actionTo={ROUTES.student.borrowings}
+            >
+              {penalties.data.message || (online ? ONLINE_NOTE : "Pay in cash at the library counter to clear your balance and keep borrowing.")}
+            </AttentionBanner>
+          ) : (
+            <AttentionBanner level="success" title="No unpaid fines" compact>
+              {penalties.data.message || "You have no outstanding penalties."}
+            </AttentionBanner>
+          )}
           <StatStrip label="Penalty balance" items={[
-            { label: "Outstanding balance", value: <Money value={penalties.data.totalBalance} />, hint: "Pay at the library counter", icon: WalletCards, tone: "amber" },
+            {
+              label: "Outstanding balance",
+              value: <Money value={penalties.data.totalBalance} />,
+              hint: online ? "Pay online or at the library counter" : "Pay at the library counter",
+              icon: WalletCards,
+              tone: penalties.data.totalBalance > 0 ? "red" : "green",
+            },
           ]} />
           {penalties.data.fines.length === 0 ? (
             <EmptyState title="No current penalties." />

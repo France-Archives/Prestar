@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { ALLOWED_DURATION_DAYS, type AllowedDurationDays, type BookSummary, type UUID } from "@/types";
 
@@ -64,23 +64,35 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
   useEffect(() => write(list.owner, list.items), [list]);
 
   const { items } = list;
-  const setItems = (change: (current: BorrowListItem[]) => BorrowListItem[]) =>
-    setList((current) => ({ ...current, items: change(current.items) }));
+  const setItems = useCallback((change: (current: BorrowListItem[]) => BorrowListItem[]) =>
+    setList((current) => ({ ...current, items: change(current.items) })), []);
 
-  const addBook = (book: BookSummary) => {
-    if (items.some((item) => item.book.id === book.id)) return false;
-    setItems((current) => [...current, { book, requestedDurationDays: 7 }]);
-    return true;
-  };
+  const addBook = useCallback((book: BookSummary) => {
+    let added = false;
+    setList((current) => {
+      if (current.items.some((item) => item.book.id === book.id)) return current;
+      added = true;
+      return { ...current, items: [...current.items, { book, requestedDurationDays: 7 }] };
+    });
+    return added;
+  }, []);
 
-  const updateItem: BorrowListContextValue["updateItem"] = (bookId, updates) => {
+  const updateItem: BorrowListContextValue["updateItem"] = useCallback((bookId, updates) => {
     setItems((current) => current.map((item) => item.book.id === bookId ? { ...item, ...updates } : item));
-  };
+  }, [setItems]);
 
-  const removeItem = (bookId: UUID) => setItems((current) => current.filter((item) => item.book.id !== bookId));
-  const clear = () => setItems(() => []);
+  const removeItem = useCallback((bookId: UUID) => {
+    setItems((current) => current.filter((item) => item.book.id !== bookId));
+  }, [setItems]);
 
-  return <BorrowListContext.Provider value={{ items, addBook, updateItem, removeItem, clear }}>{children}</BorrowListContext.Provider>;
+  const clear = useCallback(() => setItems(() => []), [setItems]);
+
+  const value = useMemo<BorrowListContextValue>(
+    () => ({ items, addBook, updateItem, removeItem, clear }),
+    [items, addBook, updateItem, removeItem, clear],
+  );
+
+  return <BorrowListContext.Provider value={value}>{children}</BorrowListContext.Provider>;
 }
 
 export function useBorrowList(): BorrowListContextValue {

@@ -2,6 +2,7 @@ import { useRef, useState, type MouseEvent, type FocusEvent } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { ROUTES } from "@/app/routeConfig";
+import { prefetchRoute } from "@/app/router";
 import { getNavSections } from "@/app/navConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { useAsync } from "@/hooks/useAsync";
@@ -46,9 +47,15 @@ export default function Sidebar({ collapsed, drawerOpen, isDesktop, onCloseDrawe
     setTip({ label, top: r.top + r.height / 2, left: r.right + 10 });
   };
   const hideTip = () => setTip(null);
-  const tipHandlers = (label: string) => ({
-    onMouseEnter: (e: MouseEvent<HTMLElement>) => showTip(label, e.currentTarget),
-    onFocus: (e: FocusEvent<HTMLElement>) => showTip(label, e.currentTarget),
+  const tipHandlers = (label: string, to?: string) => ({
+    onMouseEnter: (e: MouseEvent<HTMLElement>) => {
+      if (to) prefetchRoute(to);
+      showTip(label, e.currentTarget);
+    },
+    onFocus: (e: FocusEvent<HTMLElement>) => {
+      if (to) prefetchRoute(to);
+      showTip(label, e.currentTarget);
+    },
     onMouseLeave: hideTip,
     onBlur: hideTip,
   });
@@ -84,7 +91,7 @@ export default function Sidebar({ collapsed, drawerOpen, isDesktop, onCloseDrawe
                         to={item.to}
                         aria-label={collapsed && isDesktop ? item.label : undefined}
                         className={({ isActive }) => `app-nav-item${isActive ? " is-active" : ""}`}
-                        {...tipHandlers(item.label)}
+                        {...tipHandlers(item.label, item.to)}
                       >
                         <Icon className="app-nav-icon" strokeWidth={1.9} aria-hidden="true" />
                         <span className="app-nav-label">{item.label}</span>

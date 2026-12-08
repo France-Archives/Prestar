@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Menu, X } from "lucide-react";
 import logoSrc from "@/assets/images/prestar-logo.png";
+import "@/styles/public-navbar.css";
 import { ROUTES, homePathFor } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { acquireScrollLock } from "@/utils/scrollLock";
@@ -15,12 +16,22 @@ export default function PublicNavbar() {
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 10);
+    let rafId = 0;
+    const sync = () => {
+      rafId = 0;
+      const next = window.scrollY > 10;
+      setScrolled((prev) => (prev === next ? prev : next));
     };
-    handleScroll();
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(sync);
+    };
+    sync();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);

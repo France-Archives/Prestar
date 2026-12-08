@@ -69,7 +69,7 @@ describe("student penalties page", () => {
     expect(screen.getByText(/Outstanding balance/i)).toBeTruthy();
     expect(screen.getByText("Damaged book")).toBeTruthy();
     expect(screen.getByText("Algorithms")).toBeTruthy();
-    expect(screen.getByText(/unpaid/i)).toBeTruthy();
+    expect(screen.getByText("Unpaid")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Date" })).toBeTruthy();
   });
 
@@ -129,7 +129,7 @@ describe("student penalties page", () => {
     cleanup();
     getMyPenalties.mockResolvedValue({ fines: [penalty], totalBalance: 200, message: "Cash only." });
     renderPage();
-    expect(await screen.findByText("Cash payments only")).toBeTruthy();
+    expect(await screen.findByText("Pay at the library counter")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pay online|Continue payment/ })).toBeNull();
   });
 

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routeConfig";
 import logoSrc from "@/assets/images/prestar-logo.png";
+import "@/styles/auth.css";
 
 interface AuthLayoutProps {
   title: string;
@@ -23,7 +24,7 @@ export default function AuthLayout({ title, subtitle, children, footer, classNam
       <header className="auth-top">
         <Link to={ROUTES.home} aria-label="PRESTAR home" className="auth-top__brand">
           <span className="app-brand-art" style={{ "--h": "3rem" } as CSSProperties}>
-            <img src={logoSrc} alt="" />
+            <img src={logoSrc} alt="" width={125} height={57} decoding="async" />
           </span>
         </Link>
         <Link to={ROUTES.home} className="link-btn">Home</Link>

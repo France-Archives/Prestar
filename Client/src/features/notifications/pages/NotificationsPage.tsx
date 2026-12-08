@@ -100,6 +100,7 @@ export default function NotificationsPage() {
               total={meta.total}
               onPrev={() => setPage(Math.max(1, page - 1))}
               onNext={() => setPage(Math.min(totalPages, page + 1))}
+              onPageChange={setPage}
             />
           )}
           {confirmAll && (

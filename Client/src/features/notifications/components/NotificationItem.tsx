@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { NotificationItem as Item, UserRole } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 import { getNotificationLink, getNotificationPresentation } from "./notificationPresentation";
+import "@/components/feedback/AttentionBanner.css";
 
 function relativeTime(value: string): string {
   const timestamp = new Date(value).getTime();
@@ -40,14 +41,23 @@ interface NotificationItemProps {
 export default function NotificationItem({ item, role, onRead, readBusy = false }: NotificationItemProps) {
   const unread = item.readAt === null;
   const link = getNotificationLink(item, role);
-  const Icon = getNotificationPresentation(item.type).icon;
+  const presentation = getNotificationPresentation(item.type);
+  const Icon = presentation.icon;
+  const highlightLevel = unread && presentation.attentionLevel !== "info" ? presentation.attentionLevel : null;
+  const levelClass = highlightLevel ? ` notification-item--${highlightLevel}` : "";
+
   return (
-    <li className={`notification-item${unread ? " is-unread" : ""}`}>
+    <li className={`notification-item${unread ? " is-unread" : ""}${levelClass}`}>
       <span className="notification-item__icon" aria-hidden="true"><Icon size={20} /></span>
       <div className="notification-item__content">
         <div className="notification-item__heading">
           <h3 className="notification-item__title">
             {unread && <span className="notification-item__unread-dot" aria-label="Unread" />}
+            {highlightLevel && (
+              <span className={`notification-item__level-tag notification-item__level-tag--${highlightLevel}`}>
+                {highlightLevel === "urgent" ? "Action required" : "Needs attention"}
+              </span>
+            )}
             {item.title}
           </h3>
           <time className="notification-item__time" dateTime={item.createdAt} title={formatDate(item.createdAt)}>
@@ -58,12 +68,23 @@ export default function NotificationItem({ item, role, onRead, readBusy = false 
       </div>
       <div className="notification-item__actions">
         {link && (
-          <Link to={link} className="btn btn-secondary btn-sm" onClick={() => unread && onRead(item.id)}>
-            View
+          <Link
+            to={link}
+            className={`btn btn-sm ${highlightLevel === "urgent" ? "btn-danger" : highlightLevel === "warning" ? "btn-primary" : "btn-secondary"}`}
+            onClick={() => unread && onRead(item.id)}
+          >
+            {highlightLevel && presentation.actionLabel ? presentation.actionLabel : "View"}
           </Link>
         )}
         {unread && (
-          <button type="button" className="notification-item__read" onClick={() => onRead(item.id)} disabled={readBusy} aria-label="Mark notification as read" title={readBusy ? "Marking as read" : "Mark as read"}>
+          <button
+            type="button"
+            className="notification-item__read"
+            onClick={() => onRead(item.id)}
+            disabled={readBusy}
+            aria-label="Mark notification as read"
+            title={readBusy ? "Marking as read" : "Mark as read"}
+          >
             <Check size={18} aria-hidden="true" />
           </button>
         )}
