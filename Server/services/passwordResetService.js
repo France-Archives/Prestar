@@ -12,16 +12,18 @@ const OTP_EXPIRY_MS   = 10 * 60 * 1000;  // 10 minutes
 const COOLDOWN_MS     = 2  * 60 * 1000;  // 2 minutes
 const MAX_OTP_COUNT   = 3;
 const OTP_WINDOW_MS   = 24 * 60 * 60 * 1000;
-const MAX_ATTEMPTS    = 5;
-const RESET_PURPOSE   = "password_reset";
+const MAX_ATTEMPTS          = 5;
+const RESET_TOKEN_EXPIRY_MS = 10 * 60 * 1000;  // 10 minutes
+const RESET_PURPOSE         = "password_reset";
 
 // ─── Error ────────────────────────────────────────────────────────────────────
 
 export class PasswordResetError extends Error {
-  constructor(status, message) {
+  constructor(status, message, meta = undefined) {
     super(message);
-    this.name  = "PasswordResetError";
+    this.name   = "PasswordResetError";
     this.status = status;
+    if (meta !== undefined) this.meta = meta;
   }
 }
 
@@ -29,6 +31,18 @@ export class PasswordResetError extends Error {
 
 function isResetOtp(record) {
   return record?.signup_payload?.purpose === RESET_PURPOSE;
+}
+
+function hashResetToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  const bufA = Buffer.from(a, "hex");
+  const bufB = Buffer.from(b, "hex");
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function snapshotOtp(record) {
@@ -121,11 +135,12 @@ export async function issueResetCode(email, overrides = {}) {
     const previous  = snapshotOtp(existingOtp);
 
     await existingOtp.update({
-      otp_hash:     otpHashed,
-      expires_at:   new Date(currentTime.getTime() + OTP_EXPIRY_MS),
-      attempts:     0,
-      resend_count: nextCount,
-      last_sent_at: currentTime,
+      otp_hash:       otpHashed,
+      signup_payload: { purpose: RESET_PURPOSE },
+      expires_at:     new Date(currentTime.getTime() + OTP_EXPIRY_MS),
+      attempts:       0,
+      resend_count:   nextCount,
+      last_sent_at:   currentTime,
       ...(windowExpired ? { created_at: currentTime } : {}),
     });
 
@@ -167,10 +182,10 @@ export async function issueResetCode(email, overrides = {}) {
 }
 
 /**
- * Step 2 — Verify OTP and set the new password atomically.
+ * Step 2 — Verify the 6-digit reset OTP and issue a short-lived (10 min), single-use reset token.
+ * Uses the same generic 400 error for unknown emails to prevent account enumeration.
  */
-export async function verifyAndResetPassword(emailInput, otpInput, newPassword, overrides = {}) {
-  const UserModel     = overrides.UserModel     ?? User;
+export async function verifyResetCode(emailInput, otpInput, overrides = {}) {
   const EmailOtpModel = overrides.EmailOtpModel ?? EmailOtp;
   const database      = overrides.database      ?? sequelize;
   const now           = overrides.now           ?? (() => new Date());
@@ -178,8 +193,90 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
   const email   = String(emailInput ?? "").trim().toLowerCase();
   const otpCode = String(otpInput   ?? "").trim();
 
-  if (!email || !otpCode || !newPassword) {
-    throw new PasswordResetError(400, "Email, OTP, and new password are required.");
+  if (!email || !/^\d{6}$/.test(otpCode)) {
+    throw new PasswordResetError(400, "Invalid or expired reset code.");
+  }
+
+  const outcome = await database.transaction(async (t) => {
+    const otpRecord = await EmailOtpModel.findOne({
+      where: { email },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!otpRecord || !isResetOtp(otpRecord)) {
+      return { error: new PasswordResetError(400, "Invalid or expired reset code.") };
+    }
+    if (otpRecord.signup_payload?.reset_token_hash) {
+      return { error: new PasswordResetError(400, "Invalid or expired reset code.") };
+    }
+    if (now() > new Date(otpRecord.expires_at)) {
+      return { error: new PasswordResetError(400, "Invalid or expired reset code.") };
+    }
+    if (otpRecord.attempts >= MAX_ATTEMPTS) {
+      return {
+        error: new PasswordResetError(
+          400,
+          "Too many failed attempts. Please request a new code.",
+          { remainingAttempts: 0 },
+        ),
+      };
+    }
+
+    const codeMatches = await bcrypt.compare(otpCode, otpRecord.otp_hash);
+    if (!codeMatches) {
+      const nextAttempts = (otpRecord.attempts ?? 0) + 1;
+      await otpRecord.increment("attempts", { by: 1, transaction: t });
+      const remainingAttempts = Math.max(0, MAX_ATTEMPTS - nextAttempts);
+      const message = remainingAttempts === 0
+        ? "Too many failed attempts. Please request a new code."
+        : `Invalid code. ${remainingAttempts} ${remainingAttempts === 1 ? "try" : "tries"} left.`;
+      return { error: new PasswordResetError(400, message, { remainingAttempts }) };
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const tokenExpiresAt = new Date(now().getTime() + RESET_TOKEN_EXPIRY_MS);
+    // Invalidate the 6-digit OTP hash so the same code cannot mint another token.
+    const invalidatedOtpHash = `used:${crypto.randomBytes(16).toString("hex")}`;
+
+    await otpRecord.update(
+      {
+        otp_hash: invalidatedOtpHash,
+        signup_payload: {
+          purpose: RESET_PURPOSE,
+          reset_token_hash: hashResetToken(resetToken),
+          reset_token_expires_at: tokenExpiresAt.toISOString(),
+        },
+      },
+      { transaction: t },
+    );
+
+    return {
+      result: {
+        resetToken,
+        expiresInSeconds: RESET_TOKEN_EXPIRY_MS / 1000,
+      },
+    };
+  });
+
+  if (outcome.error) throw outcome.error;
+  return outcome.result;
+}
+
+/**
+ * Step 3 — Consume the single-use reset token and set the new password atomically.
+ */
+export async function verifyAndResetPassword(emailInput, resetTokenInput, newPassword, overrides = {}) {
+  const UserModel     = overrides.UserModel     ?? User;
+  const EmailOtpModel = overrides.EmailOtpModel ?? EmailOtp;
+  const database      = overrides.database      ?? sequelize;
+  const now           = overrides.now           ?? (() => new Date());
+
+  const email      = String(emailInput      ?? "").trim().toLowerCase();
+  const resetToken = String(resetTokenInput ?? "").trim();
+
+  if (!email || !resetToken || !newPassword) {
+    throw new PasswordResetError(400, "Email, reset token, and new password are required.");
   }
   const passwordError = passwordPolicyError(newPassword);
   if (passwordError) {
@@ -194,23 +291,24 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
         lock: t.LOCK.UPDATE,
       });
 
-      if (!otpRecord || !isResetOtp(otpRecord)) {
-        throw new PasswordResetError(404, "No password reset request found for this email.");
-      }
-      if (now() > new Date(otpRecord.expires_at)) {
-        throw new PasswordResetError(400, "The reset code has expired. Please request a new one.");
-      }
-      if (otpRecord.attempts >= MAX_ATTEMPTS) {
-        throw new PasswordResetError(400, "Too many failed attempts. Please request a new reset code.");
+      const storedHash = otpRecord?.signup_payload?.reset_token_hash;
+      const storedExpires = otpRecord?.signup_payload?.reset_token_expires_at;
+
+      if (
+        !otpRecord
+        || !isResetOtp(otpRecord)
+        || !storedHash
+        || !storedExpires
+        || now() > new Date(storedExpires)
+        || !timingSafeEqualHex(hashResetToken(resetToken), storedHash)
+      ) {
+        throw new PasswordResetError(
+          400,
+          "Your reset session has expired. Please request a new code.",
+          { sessionExpired: true },
+        );
       }
 
-      const codeMatches = await bcrypt.compare(otpCode, otpRecord.otp_hash);
-      if (!codeMatches) {
-        await otpRecord.increment("attempts", { by: 1, transaction: t });
-        return { error: new PasswordResetError(400, "Invalid reset code.") };
-      }
-
-      // Find the user (with password_hash)
       const user = await UserModel.unscoped().findOne({
         where: { email },
         attributes: ["user_id", "status", "role"],
@@ -218,7 +316,12 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
         lock: t.LOCK.UPDATE,
       });
       if (!canSignIn(user)) {
-        throw new PasswordResetError(404, "Account not found or is inactive.");
+        await otpRecord.destroy({ transaction: t });
+        throw new PasswordResetError(
+          400,
+          "Your reset session has expired. Please request a new code.",
+          { sessionExpired: true },
+        );
       }
 
       const newHash = await bcrypt.hash(newPassword, PASSWORD_COST);

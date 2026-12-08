@@ -12,6 +12,8 @@ import type {
   UpdateInterestsRequest,
   UpdateProfileRequest,
   VerifyEmailRequest,
+  VerifyResetCodeRequest,
+  VerifyResetCodeResult,
 } from "@/types";
 import { isPermission } from "@/types";
 import { apiClient, apiGet, apiPatch, apiPost, apiPut } from "@/services/apiClient";
@@ -184,6 +186,16 @@ export async function forgotPassword(req: ForgotPasswordRequest): Promise<Forgot
       email: response.data.email,
       cooldownSeconds: response.data.cooldown_seconds,
     };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** A6b POST /auth/verify-reset-code */
+export async function verifyResetCode(req: VerifyResetCodeRequest): Promise<VerifyResetCodeResult> {
+  try {
+    const response = await apiClient.post<VerifyResetCodeResult>("/auth/verify-reset-code", req);
+    return response.data;
   } catch (error) {
     throw toApiError(error);
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import { CheckCircle2, MailCheck } from "lucide-react";
@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/useToast";
 import AuthLayout from "@/layouts/AuthLayout";
 import * as authService from "@/services/authService";
 import { ApiError, describeError } from "@/utils/errors";
+import OtpInput from "../components/OtpInput";
 
 interface PendingState {
   email?: string;
@@ -76,7 +77,7 @@ export default function VerificationPendingPage() {
   const toast = useToast();
   const reducedMotion = Boolean(useReducedMotion());
   const pendingEmail = state.email?.trim() || (user && !user.emailVerified ? user.email : "");
-  const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -90,7 +91,6 @@ export default function VerificationPendingPage() {
     return Math.max(fromState, fromStorage);
   });
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const cooldown = resendUntil > nowMs ? Math.ceil((resendUntil - nowMs) / 1000) : 0;
 
@@ -113,8 +113,7 @@ export default function VerificationPendingPage() {
     && (!state.email || user.email.toLowerCase() === state.email.toLowerCase()),
   );
 
-  const code = digits.join("");
-  const isComplete = digits.every((d) => d.length === 1);
+  const isComplete = code.length === OTP_LENGTH;
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -128,71 +127,6 @@ export default function VerificationPendingPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [cooldown, resendUntil, pendingEmail]);
-
-  const setDigitAt = (index: number, raw: string) => {
-    const cleaned = raw.replace(/\D/g, "");
-    setVerificationError(null);
-
-    if (cleaned.length > 1) {
-      // Handle autofill or multi-character input
-      const next = [...digits];
-      const start = cleaned.length >= OTP_LENGTH ? 0 : index;
-      for (let i = 0; i < cleaned.length && start + i < OTP_LENGTH; i++) {
-        next[start + i] = cleaned[i];
-      }
-      setDigits(next);
-      const focusIdx = Math.min(OTP_LENGTH - 1, start + cleaned.length);
-      inputRefs.current[focusIdx]?.focus();
-      return;
-    }
-
-    const next = [...digits];
-    next[index] = cleaned;
-    setDigits(next);
-    if (cleaned && index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace") {
-      if (digits[index]) {
-        e.preventDefault();
-        const next = [...digits];
-        next[index] = "";
-        setDigits(next);
-        setVerificationError(null);
-      } else if (index > 0) {
-        e.preventDefault();
-        const next = [...digits];
-        next[index - 1] = "";
-        setDigits(next);
-        setVerificationError(null);
-        inputRefs.current[index - 1]?.focus();
-      }
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      e.preventDefault();
-      inputRefs.current[index - 1]?.focus();
-    } else if (e.key === "ArrowRight" && index < OTP_LENGTH - 1) {
-      e.preventDefault();
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handlePaste = (index: number, e: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
-    if (!pasted) return;
-    e.preventDefault();
-    const next = [...digits];
-    const start = pasted.length >= OTP_LENGTH ? 0 : index;
-    for (let i = 0; i < pasted.length && start + i < OTP_LENGTH; i++) {
-      next[start + i] = pasted[i];
-    }
-    setDigits(next);
-    setVerificationError(null);
-    const focusIdx = Math.min(OTP_LENGTH - 1, start + pasted.length - 1);
-    inputRefs.current[focusIdx]?.focus();
-  };
 
   useEffect(() => {
     if (!verified) return;
@@ -244,8 +178,7 @@ export default function VerificationPendingPage() {
       setCodeLocked(false);
       setResendLimitReached(false);
       setVerificationError(null);
-      setDigits(Array(OTP_LENGTH).fill(""));
-      inputRefs.current[0]?.focus();
+      setCode("");
       toast.success("Verification code resent. Check your inbox.");
     } catch (e) {
       const msg = describeError(e);
@@ -323,33 +256,18 @@ export default function VerificationPendingPage() {
             </p>
 
             <form className="stack" onSubmit={verify} noValidate>
-              <div
-                key={shakeKey}
-                className={`auth-otp-group${shakeKey > 0 && verificationError ? " is-shaking" : ""}`}
-                role="group"
-                aria-label="6-digit verification code"
-              >
-                {digits.map((digit, index) => (
-                  <input
-                    key={index}
-                    ref={(node) => { inputRefs.current[index] = node; }}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete={index === 0 ? "one-time-code" : "off"}
-                    maxLength={OTP_LENGTH}
-                    value={digit}
-                    disabled={verifying}
-                    aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
-                    aria-invalid={Boolean(verificationError) || undefined}
-                    className={`input auth-otp-box${verificationError ? " is-invalid" : ""}`}
-                    onChange={(event) => setDigitAt(index, event.target.value)}
-                    onKeyDown={(event) => handleKeyDown(index, event)}
-                    onPaste={(event) => handlePaste(index, event)}
-                    onFocus={(event) => event.currentTarget.select()}
-                  />
-                ))}
-              </div>
+              <OtpInput
+                length={OTP_LENGTH}
+                value={code}
+                onChange={(next) => {
+                  setCode(next);
+                  setVerificationError(null);
+                }}
+                disabled={verifying}
+                invalid={Boolean(verificationError)}
+                shakeKey={shakeKey}
+                ariaLabel="6-digit verification code"
+              />
 
               <p className="auth-verify__expiry">Code expires in 5 minutes.</p>
 

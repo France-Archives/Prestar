@@ -124,9 +124,17 @@ export interface ResendVerificationRequest {
 export interface ForgotPasswordRequest {
   email: string;
 }
-export interface ResetPasswordRequest {
+export interface VerifyResetCodeRequest {
   email: string;
   otp: string;
+}
+export interface VerifyResetCodeResult {
+  resetToken: string;
+  expiresInSeconds: number;
+}
+export interface ResetPasswordRequest {
+  email: string;
+  resetToken: string;
   password: string;
   confirmPassword: string;
 }

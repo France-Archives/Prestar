@@ -26,6 +26,7 @@ import {
 import {
   forgotPasswordHandler,
   resetPasswordHandler,
+  verifyResetCodeHandler,
 } from "../controllers/passwordResetController.js";
 import {
   forgotPasswordLimiter,
@@ -52,7 +53,8 @@ router.delete("/me/avatar", authMiddleware, deleteAvatar);
 router.get("/avatar/:userId", authMiddleware, getAvatar);
 
 // Password reset (unauthenticated)
-router.post("/forgot-password", forgotPasswordLimiter, forgotPasswordHandler);
-router.post("/reset-password",  resetPasswordLimiter,  resetPasswordHandler);
+router.post("/forgot-password",   forgotPasswordLimiter, forgotPasswordHandler);
+router.post("/verify-reset-code", resetPasswordLimiter,  verifyResetCodeHandler);
+router.post("/reset-password",    resetPasswordLimiter,  resetPasswordHandler);
 
 export default router;

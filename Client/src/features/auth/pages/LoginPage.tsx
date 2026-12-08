@@ -6,7 +6,9 @@ import LoginForm from "../components/LoginForm";
 
 export default function LoginPage() {
   const location = useLocation();
-  const notice = (location.state as { notice?: unknown } | null)?.notice;
+  const state = (location.state as { notice?: unknown; email?: unknown } | null) ?? null;
+  const notice = state?.notice;
+  const initialEmail = typeof state?.email === "string" ? state.email.trim() : "";
   return (
     <AuthLayout
       title="Log in to PRESTAR"
@@ -18,7 +20,7 @@ export default function LoginPage() {
       }
     >
       {typeof notice === "string" && <Alert kind="ok">{notice}</Alert>}
-      <LoginForm />
+      <LoginForm initialEmail={initialEmail} focusPassword={Boolean(initialEmail)} />
     </AuthLayout>
   );
 }
