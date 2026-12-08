@@ -105,7 +105,11 @@ export function toApiError(e: unknown): ApiError {
       const data = ax.response?.data;
       const envelope = isRecord(data) ? data : undefined;
       const body = envelope?.error;
-      if (typeof body === "string") return new ApiError(isErrorCode(envelope?.code) ? envelope.code : errorCodeForStatus(status), body, status);
+      if (typeof body === "string") {
+        const details = isRecord(envelope?.details) ? envelope.details : envelope;
+        const requestId = typeof envelope?.requestId === "string" ? envelope.requestId : undefined;
+        return new ApiError(isErrorCode(envelope?.code) ? envelope.code : errorCodeForStatus(status), body, status, details, requestId);
+      }
       if (isRecord(body)) {
         const code = isErrorCode(body.code) ? body.code : errorCodeForStatus(status);
         const message = typeof body.message === "string" ? body.message : FALLBACK[code] ?? FALLBACK.UNKNOWN!;

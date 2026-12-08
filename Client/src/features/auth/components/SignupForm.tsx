@@ -84,7 +84,14 @@ export default function SignupForm() {
         termsAccepted: v.consent,
         privacyPolicyAccepted: v.consent,
       });
-      navigate(ROUTES.verificationPending, { state: { email: res.email } });
+      const cooldownSec = res.cooldownSeconds ?? 60;
+      const resendUntil = Date.now() + cooldownSec * 1000;
+      try {
+        sessionStorage.setItem(`prestar:otp-cooldown:${res.email.toLowerCase()}`, String(resendUntil));
+      } catch {
+        // ignore storage restrictions
+      }
+      navigate(ROUTES.verificationPending, { state: { email: res.email, resendUntil } });
     } catch (err) {
       setFormError(describeError(err));
       throw err;
