@@ -107,6 +107,16 @@ describe("ManageBooksPage live list states", () => {
     expect(screen.getAllByRole("button", { name: "Edit" }).length).toBeGreaterThan(0);
   });
 
+  it("never shows the book price (it stays in the database)", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { role: "LIBRARIAN" } as unknown as ReturnType<typeof useAuth>["user"],
+    } as ReturnType<typeof useAuth>);
+    vi.mocked(booksService.listBooksForStaff).mockResolvedValue({ data: [record], meta: { page: 1, pageSize: 10, total: 1 } });
+    renderPage();
+    await screen.findAllByText("Systems Thinking");
+    expect(document.body.textContent).not.toMatch(/150(\.00)?/);
+  });
+
   it("filters by category and submits paginated searches to the service", async () => {
     renderPage();
     const category = screen.getByRole("combobox", { name: "Filter by category" });

@@ -15,7 +15,6 @@ import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
 import type { BookDetail } from "@/types";
-import { formatPeso } from "@/utils/formatCurrency";
 import { can } from "@/utils/permissions";
 import BookForm from "../components/BookForm";
 import BookCopiesPanel from "../components/BookCopiesPanel";
@@ -125,7 +124,7 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
       key: "title",
       header: "Title",
       mobilePrimary: true,
-      render: (book) => <><b>{book.title}</b>{book.price && <small className="book-list-price">{formatPeso(Number(book.price))}</small>}</>,
+      render: (book) => <b>{book.title}</b>,
     },
     { key: "authors", header: "Author", render: (book) => book.authors.map((author) => author.name).join(", ") || "—" },
     { key: "isbn", header: "ISBN", render: (book) => book.isbn || "—" },
@@ -219,7 +218,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
                       <div><dt>Category</dt><dd>{book.category?.name ?? "—"}</dd></div>
                       <div><dt>Copies</dt><dd>{book.availability.availableCopies} / {book.availability.totalUsableCopies}</dd></div>
                     </dl>
-                    {book.price && <p className="book-list-price">{formatPeso(Number(book.price))}</p>}
                     {renderActions(book)}
                   </div>
                 </article>

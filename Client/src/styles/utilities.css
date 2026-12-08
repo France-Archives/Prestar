@@ -1601,12 +1601,6 @@ div.card:has(> .table-wrap) {
   color: var(--color-muted);
   font-size: 0.75rem;
 }
-.book-list-price {
-  display: block;
-  margin-top: 3px;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
 .book-copy-status {
   display: grid;
   justify-items: start;
