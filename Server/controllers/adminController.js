@@ -354,6 +354,9 @@ export async function updateUserStatusHandler(req, res, next) {
  * GET /api/admin/students/:studentId
  * Composed student details for Admin: profile, COR, loans, reservations, fines, live penalty check
  */
+// DATEONLY columns come back as strings, so convert through Date.
+const isoOrNull = (value) => (value == null ? null : new Date(value).toISOString());
+
 export async function getAdminStudentDetailsHandler(req, res, next) {
   try {
     const studentId = req.params.studentId;
@@ -381,7 +384,7 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       StudentVerification.findAll({
         where: { user_id: userId },
         include: [{ model: AcademicTerm, as: "term" }],
-        order: [["created_at", "DESC"]],
+        order: [["submitted_at", "DESC"]],
       }),
       BorrowedBook.findAll({
         include: [
@@ -399,7 +402,7 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       Reservation.findAll({
         where: { user_id: userId },
         include: [{ model: Book, as: "book" }],
-        order: [["created_at", "DESC"]],
+        order: [["reservation_date", "DESC"]],
       }),
       Penalty.findAll({
         include: [
@@ -434,12 +437,12 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       email: user.email,
       role: roleUpper,
       accountStatus,
-      emailVerifiedAt: user.email_verified ? user.updated_at.toISOString() : null,
+      emailVerifiedAt: user.email_verified ? isoOrNull(user.updated_at) : null,
       displayName: `${user.first_name} ${user.last_name}`.trim(),
       studentId: String(student.user_id),
       studentNumber: student.student_number,
       employeeNumber: null,
-      createdAt: user.created_at.toISOString(),
+      createdAt: isoOrNull(user.created_at),
     };
 
     const mappedProfile = {
@@ -463,10 +466,10 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       status: v.status.toUpperCase(),
       rejectionReason: v.remarks,
       originalFileName: displayProofName(v.proof_file),
-      submittedAt: v.created_at.toISOString(),
-      reviewedAt: v.reviewed_at ? v.reviewed_at.toISOString() : null,
-      effectiveFrom: v.valid_from ? v.valid_from.toISOString() : null,
-      validUntil: v.valid_until ? v.valid_until.toISOString() : null,
+      submittedAt: isoOrNull(v.submitted_at),
+      reviewedAt: isoOrNull(v.reviewed_at),
+      effectiveFrom: isoOrNull(v.valid_from),
+      validUntil: isoOrNull(v.valid_until),
     }));
 
     const mappedLoans = loans.map((l) => ({
@@ -476,9 +479,9 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       copyId: String(l.copy_id),
       copyBarcode: l.copy?.accession_no || "",
       status: l.status === "Borrowed" ? "ACTIVE" : l.status.toUpperCase(),
-      borrowedAt: l.borrow_date.toISOString(),
-      dueAt: l.due_date.toISOString(),
-      returnedAt: l.returned_at ? l.returned_at.toISOString() : null,
+      borrowedAt: isoOrNull(l.borrow_date),
+      dueAt: isoOrNull(l.due_date),
+      returnedAt: isoOrNull(l.returned_at),
       renewedCount: l.renewed_count || 0,
     }));
 
@@ -488,8 +491,8 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       bookTitle: r.book?.title || "Unknown title",
       requestedDurationDays: 3,
       status: r.status === "Waiting" ? "WAITING" : r.status.toUpperCase(),
-      reservedAt: r.created_at.toISOString(),
-      pickupDeadline: r.expires_at ? r.expires_at.toISOString() : null,
+      reservedAt: isoOrNull(r.reservation_date),
+      pickupDeadline: isoOrNull(r.expires_at),
       offeredCopyId: null,
     }));
 
@@ -505,7 +508,7 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       paidAmount: Number(p.amount) - Number(p.balance),
       balance: Number(p.balance),
       status: p.status === "Unpaid" ? "UNPAID" : p.status === "Paid" ? "PAID" : "WAIVED",
-      recordedAt: p.created_at.toISOString(),
+      recordedAt: isoOrNull(p.created_at),
       student: {
         id: String(student.user_id),
         userId: String(student.user_id),
@@ -521,7 +524,7 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
         isbn: p.borrow?.book?.isbn || null,
       },
       notes: p.reason || null,
-      waivedAt: p.waived_at ? p.waived_at.toISOString() : null,
+      waivedAt: isoOrNull(p.waived_at),
       waivedBy: p.waived_by ? String(p.waived_by) : null,
       waiveRemarks: p.waive_remarks || null,
     }));
