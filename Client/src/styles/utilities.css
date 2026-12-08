@@ -563,9 +563,6 @@ div.card:has(> .table-wrap) {
 .tab:hover {
   color: var(--color-forest);
 }
-.tab:hover::after {
-  transform: scaleX(0.5);
-}
 .tab[aria-selected="true"] {
   color: var(--color-forest-deep);
 }

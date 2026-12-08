@@ -4,13 +4,13 @@ interface CategoryFilterProps {
   categories: CategorySummary[];
   value: string;
   onChange: (categoryId: string) => void;
+  className?: string;
 }
 
-export default function CategoryFilter({ categories, value, onChange }: CategoryFilterProps) {
+export default function CategoryFilter({ categories, value, onChange, className }: CategoryFilterProps) {
   return (
     <select
-      className="select"
-      style={{ width: "auto" }}
+      className={className ? `select ${className}` : "select"}
       aria-label="Category"
       value={value}
       onChange={(event) => onChange(event.currentTarget.value)}

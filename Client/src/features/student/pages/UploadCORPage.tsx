@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { Calendar, Lock, ShieldCheck } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -54,7 +55,7 @@ export default function UploadCORPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!file) return setFileError(source === "camera" ? "Take a photo first." : "Choose a file.");
+    if (!file) return setFileError(source === "camera" ? "Take a photo first." : "Choose an image file.");
     const problem = validateCorFile(file);
     setFileError(problem);
     if (problem) return;
@@ -80,27 +81,57 @@ export default function UploadCORPage() {
   };
 
   return (
-    <div className="page" style={{ maxWidth: 760 }}>
-      <PageHero title="Submit COR" description="Take a realtime photo of your Certificate of Registration using your camera. Only genuine captured images (JPG, PNG, WebP) are accepted for verification." leading={<BackButton fallback={ROUTES.student.cor} />} compact />
-      <Card>
-        <form className="stack" onSubmit={submit} noValidate>
-          <Alert kind="info">Your captured COR photo will be securely uploaded and stored in private storage for library staff review.</Alert>
-          <Alert kind="info">A photo is a submission. Library staff still review every COR, and you can borrow books once approved.</Alert>
-          {uploadLocked ? (
-            <Alert kind="info">Your COR for this term is already approved. You can submit a new one next term.</Alert>
-          ) : activeTermVerification?.status === "PENDING" ? (
-            <Alert kind="info">Your COR for this term is waiting for review. Submitting a new photo replaces it.</Alert>
-          ) : activeTerm ? (
-            <Alert kind="info">Your submission is assigned to the current academic term. Current term: {activeTerm.name}.</Alert>
-          ) : (
-            <Alert kind="warn">There is no active academic term, so a COR cannot be submitted right now.</Alert>
-          )}
+    <div className="page">
+      <div>
+        <BackButton fallback={ROUTES.student.cor} />
+      </div>
+      <PageHero
+        title="Submit COR"
+        description="Add a clear photo of your Certificate of Registration."
+        compact
+      />
 
-          {formError && <Alert kind="error">{formError}</Alert>}
+      <div className="cor-upload-shell">
+        <div className="card cor-upload-meta">
+          <div className="cor-upload-meta__item">
+            <Calendar size={16} aria-hidden="true" />
+            <span>{activeTerm ? activeTerm.name : "No active academic term"}</span>
+          </div>
+          <div className="cor-upload-meta__item">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>Staff review every COR before you can borrow</span>
+          </div>
+          <div className="cor-upload-meta__item">
+            <Lock size={16} aria-hidden="true" />
+            <span>Stored privately</span>
+          </div>
+        </div>
 
-          {!uploadLocked && activeTerm && (
-            <>
-              <Tabs<Source> tabs={[{ key: "camera", label: "Camera Photo" }, { key: "file", label: "Upload Image" }]} active={source} onChange={switchSource} />
+        {uploadLocked ? (
+          <Alert kind="info">Your COR for this term is already approved. You can submit a new one next term.</Alert>
+        ) : !activeTerm ? (
+          <Alert kind="warn">There is no active academic term, so a COR cannot be submitted right now.</Alert>
+        ) : (
+          <Card>
+            <form className="stack" onSubmit={submit} noValidate>
+              {activeTermVerification?.status === "PENDING" && (
+                <Alert kind="info">Your COR for this term is waiting for review. Submitting a new photo replaces it.</Alert>
+              )}
+
+              {formError && <Alert kind="error">{formError}</Alert>}
+
+              <div className="cor-upload-tabs">
+                <Tabs<Source>
+                  variant="pills"
+                  ariaLabel="COR photo source"
+                  tabs={[
+                    { key: "camera", label: "Camera" },
+                    { key: "file", label: "Upload" },
+                  ]}
+                  active={source}
+                  onChange={switchSource}
+                />
+              </div>
 
               {source === "camera" ? (
                 <>
@@ -114,17 +145,31 @@ export default function UploadCORPage() {
                   {fileError && <Alert kind="error">{fileError}</Alert>}
                 </>
               ) : (
-                <FileUpload label="COR image" file={file} onChange={(f) => { setFile(f); setFileError(null); }} error={fileError} hint="Only genuine captured images (JPG, PNG, WebP) up to 10MB are accepted. PDFs are not allowed." />
+                <FileUpload
+                  label="COR image"
+                  file={file}
+                  onChange={(f) => {
+                    setFile(f);
+                    setFileError(null);
+                  }}
+                  error={fileError}
+                  hint="Upload a clear photo from your device (JPG, PNG, or WebP, up to 10 MB). PDFs are not allowed."
+                />
               )}
 
-              <div className="row-actions">
-                <Button type="submit" disabled={busy || !chosen}>Submit COR</Button>
-                <Button variant="ghost" onClick={() => navigate(ROUTES.student.cor)} disabled={busy}>Cancel</Button>
+              <div className="cor-upload-actions">
+                <Button variant="ghost" onClick={() => navigate(ROUTES.student.cor)} disabled={busy}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy || !chosen || !file} loading={busy}>
+                  {busy ? "Submitting…" : "Submit COR"}
+                </Button>
               </div>
-            </>
-          )}
-        </form>
-      </Card>
+            </form>
+          </Card>
+        )}
+      </div>
+
       {confirming && (
         <ConfirmDialog
           title="Submit this COR?"

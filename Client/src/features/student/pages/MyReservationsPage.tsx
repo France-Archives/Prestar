@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Users } from "lucide-react";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
@@ -52,15 +53,22 @@ export function MyReservationsPanel() {
 
   return (
     <div className="stack">
-      <Tabs<Tab> tabs={[{ key: "active", label: "Active", count: active.length }, { key: "closed", label: "Closed", count: closed.length }]} active={tab} onChange={setTab} />
+      <Tabs<Tab>
+        variant="pills"
+        ariaLabel="Filter waiting list"
+        tabs={[{ key: "active", label: "Active", count: active.length }, { key: "closed", label: "Closed", count: closed.length }]}
+        active={tab}
+        onChange={setTab}
+      />
       {list.loading ? (
         <LoadingState rows={3} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : shown.length === 0 ? (
         <EmptyState
-          title={searching ? "No reservations match your search" : "No reservations here"}
-          text={searching ? "Clear the search box or check the other tab." : "Reserve a book when every copy is out."}
+          icon={<Users />}
+          title={searching ? "No reservations match your search" : tab === "active" ? "You're not on any waiting list" : "No closed reservations"}
+          text={searching ? "Clear the search box or check the other filter." : "Reserve a book when every copy is out."}
           action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Browse books</Link>}
         />
       ) : (

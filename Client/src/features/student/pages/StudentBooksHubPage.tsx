@@ -15,7 +15,7 @@ const TAB_CONFIG: { key: StudentBookTab; label: string }[] = [
   { key: "loans", label: "Active loans" },
   { key: "requests", label: "Requests" },
   { key: "waiting", label: "Waiting list" },
-  { key: "renewals", label: "Extensions" },
+  { key: "renewals", label: "Renewals" },
   { key: "history", label: "History" },
 ];
 
@@ -37,7 +37,7 @@ export default function StudentBooksHubPage() {
   };
 
   return (
-    <div className="page">
+    <div className="page student-books-page">
       <PageHero
        
         title="My books"

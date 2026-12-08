@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState, type 
 import type { Interest, LoginRequest, SessionUser, UpdateInterestsRequest } from "@/types";
 import * as authService from "@/services/authService";
 import { UNAUTHENTICATED_EVENT } from "@/services/apiClient";
+import { clearBookCatalogSnapshot } from "@/features/books/catalogSnapshot";
 
 import { normalizeUserRole } from "@/utils/permissions";
 import { describeError } from "@/utils/errors";
@@ -114,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onUnauthenticated = () => {
       seq.current++;
+      clearBookCatalogSnapshot();
       apply(null);
     };
     window.addEventListener(UNAUTHENTICATED_EVENT, onUnauthenticated);
@@ -135,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await authService.logout();
     } finally {
       seq.current++;
+      clearBookCatalogSnapshot();
       apply(null);
     }
   }, [apply]);

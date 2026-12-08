@@ -1,144 +1,264 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Button from "@/components/common/Button";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
-import Pagination from "@/components/data-display/Pagination";
 import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
 import { useSearchTerm } from "@/hooks/useSearchTerm";
 import * as booksService from "@/services/booksService";
-import type { BookListParams } from "@/types";
+import type { BookListParams, BookSummary } from "@/types";
+import { describeError } from "@/utils/errors";
+import {
+  getBookCatalogSnapshot,
+  setBookCatalogSnapshot,
+  updateBookCatalogScrollY,
+  type CatalogSnapshot,
+} from "../catalogSnapshot";
 import BookFilters, { type BookFilterValues } from "../components/BookFilters";
 import BookGrid from "../components/BookGrid";
-import { computeShelfLayout } from "../components/BookShelf";
 
-const ROWS_PER_PAGE = 2;
+const PAGE_SIZE = 24;
 
-function columnsForWidth(width: number): number {
-  return computeShelfLayout(width).perRow;
+function canRestoreSnapshot(urlSearch: string): CatalogSnapshot | null {
+  const saved = getBookCatalogSnapshot();
+  if (!saved) return null;
+  if (urlSearch && urlSearch !== saved.search) return null;
+  return saved;
 }
 
 export default function BookCatalogPage() {
-  const catalogRef = useRef<HTMLDivElement>(null);
-  const columnsRef = useRef(6);
-  const [columns, setColumns] = useState(6);
-  const [columnsReady, setColumnsReady] = useState(false);
-  const pageSize = columns * ROWS_PER_PAGE;
-  const pageSizeRef = useRef(pageSize);
+  const [urlSearch, setSearch] = useSearchTerm();
+  const initialRestoreRef = useRef<CatalogSnapshot | null>(canRestoreSnapshot(urlSearch));
+  const restored = initialRestoreRef.current;
 
-  // The search text lives in the URL (?q=): typing in the navbar box OR the box below updates the same value.
-  const [search, setSearch] = useSearchTerm();
-  const searchRef = useRef(search);
-  searchRef.current = search;
-  const [filters, setFilters] = useState<Pick<BookFilterValues, "categoryId" | "availability">>({ categoryId: "", availability: "" });
+  const [filters, setFilters] = useState<Pick<BookFilterValues, "categoryId" | "availability">>(() => ({
+    categoryId: restored?.categoryId ?? "",
+    availability: restored?.availability ?? "",
+  }));
+  const [loadedBooks, setLoadedBooks] = useState<BookSummary[]>(() => restored?.books ?? []);
+  const [total, setTotal] = useState<number>(() => restored?.total ?? 0);
+  const [page, setPage] = useState<number>(() => restored?.page ?? 1);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(() => Boolean(restored));
+  const [loading, setLoading] = useState<boolean>(() => !restored);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // A new search always starts at page 1 (derived, so no extra request with the old page number).
-  const [pageState, setPageState] = useState({ page: 1, search });
-  const page = pageState.search === search ? pageState.page : 1;
-  const pageRef = useRef(page);
-  pageRef.current = page;
-  pageSizeRef.current = pageSize;
-  const setPage = (p: number) => {
-    pageRef.current = p;
-    setPageState({ page: p, search });
-  };
+  const [restoringSearch, setRestoringSearch] = useState(() => Boolean(restored?.search && !urlSearch));
+  const search = restoringSearch && restored ? restored.search : urlSearch;
+  const requestSeqRef = useRef(0);
+  const skipFirstFetchRef = useRef(Boolean(restored));
+  const scrollYRef = useRef(restored?.scrollY ?? 0);
 
+  // If we restored a search query that was cleared from the URL on Back navigation, sync ?q= back to the URL.
+  useEffect(() => {
+    if (!restoringSearch || !restored?.search) return;
+    setSearch(restored.search);
+    setRestoringSearch(false);
+    // Only run once on mount for restoration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Restore scroll position after returning from a book page.
   useLayoutEffect(() => {
-    const element = catalogRef.current;
-    if (!element) return;
-
-    let rafId = 0;
-    const updateColumns = (width: number) => {
-      const nextColumns = columnsForWidth(width);
-      if (nextColumns === columnsRef.current) return;
-
-      const firstVisibleIndex = (pageRef.current - 1) * pageSizeRef.current;
-      const nextPage = Math.floor(firstVisibleIndex / (nextColumns * ROWS_PER_PAGE)) + 1;
-      columnsRef.current = nextColumns;
-      pageSizeRef.current = nextColumns * ROWS_PER_PAGE;
-      pageRef.current = nextPage;
-      setColumns(nextColumns);
-      setPageState((current) => (
-        current.search === searchRef.current && current.page === nextPage
-          ? current
-          : { page: nextPage, search: searchRef.current }
-      ));
-    };
-
-    const measure = () => {
-      rafId = 0;
-      if (element.clientWidth > 0) updateColumns(element.clientWidth);
-    };
-
-    updateColumns(element.clientWidth);
-    setColumnsReady(true);
-    const observer = new ResizeObserver(() => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(measure);
+    if (!restored || restored.scrollY <= 0) return;
+    const targetY = restored.scrollY;
+    const rafId = window.requestAnimationFrame(() => {
+      window.scrollTo(0, targetY);
     });
-    observer.observe(element);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [restored]);
 
+  // Background-refresh all restored pages so availability and book details stay fresh without losing scroll or filters.
+  useEffect(() => {
+    if (!restored) return;
+    const seq = ++requestSeqRef.current;
+    const { search: q, categoryId, availability, page: restoredPageCount } = restored;
+
+    void (async () => {
+      try {
+        const pageNumbers = Array.from({ length: Math.max(1, restoredPageCount) }, (_, i) => i + 1);
+        const results = await Promise.all(
+          pageNumbers.map((p) =>
+            booksService.listBooks({
+              search: q.trim() || undefined,
+              categoryId: categoryId || undefined,
+              availability: (availability || undefined) as BookListParams["availability"],
+              page: p,
+              pageSize: PAGE_SIZE,
+            }),
+          ),
+        );
+        if (seq !== requestSeqRef.current) return;
+
+        const seen = new Set<string>();
+        const merged: BookSummary[] = [];
+        for (const res of results) {
+          for (const book of res.data) {
+            if (seen.has(book.id)) continue;
+            seen.add(book.id);
+            merged.push(book);
+          }
+        }
+        const latestTotal = results[results.length - 1]?.meta.total ?? merged.length;
+        const effectivePages = Math.max(1, Math.min(restoredPageCount, Math.ceil(latestTotal / PAGE_SIZE) || 1));
+
+        setLoadedBooks(merged);
+        setTotal(latestTotal);
+        setPage(effectivePages);
+        setBookCatalogSnapshot({
+          search: q,
+          categoryId,
+          availability,
+          books: merged,
+          total: latestTotal,
+          page: effectivePages,
+          scrollY: scrollYRef.current,
+        });
+      } catch {
+        // Keep the already-displayed restored catalog if the silent background refresh fails.
+      }
+    })();
+    // Only run once on mount when restoring a saved snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Track latest scroll position for snapshot restoration.
+  useEffect(() => {
+    const onScroll = () => {
+      scrollYRef.current = window.scrollY;
+      updateBookCatalogScrollY(window.scrollY);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      observer.disconnect();
+      scrollYRef.current = window.scrollY;
+      updateBookCatalogScrollY(window.scrollY);
+      window.removeEventListener("scroll", onScroll);
     };
   }, []);
 
   const categories = useAsync(() => booksService.listCategories(), []);
-  const books = useAsync(
-    () =>
-      booksService.listBooks({
+
+  const fetchFirstPage = useCallback(async (querySearch: string, categoryId: string, availability: "" | "AVAILABLE" | "UNAVAILABLE") => {
+    const seq = ++requestSeqRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await booksService.listBooks({
+        search: querySearch.trim() || undefined,
+        categoryId: categoryId || undefined,
+        availability: (availability || undefined) as BookListParams["availability"],
+        page: 1,
+        pageSize: PAGE_SIZE,
+      });
+      if (seq !== requestSeqRef.current) return;
+      setLoadedBooks(res.data);
+      setTotal(res.meta.total);
+      setPage(1);
+      setHasLoaded(true);
+      setBookCatalogSnapshot({
+        search: querySearch,
+        categoryId,
+        availability,
+        books: res.data,
+        total: res.meta.total,
+        page: 1,
+        scrollY: window.scrollY,
+      });
+    } catch (e) {
+      if (seq !== requestSeqRef.current) return;
+      setError(describeError(e));
+    } finally {
+      if (seq === requestSeqRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (skipFirstFetchRef.current) {
+      skipFirstFetchRef.current = false;
+      return;
+    }
+    void fetchFirstPage(search, filters.categoryId, filters.availability);
+  }, [search, filters.categoryId, filters.availability, fetchFirstPage]);
+
+  const loadMore = async () => {
+    if (loadingMore || loading || loadedBooks.length >= total) return;
+    const nextPage = page + 1;
+    const seq = ++requestSeqRef.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const res = await booksService.listBooks({
         search: search.trim() || undefined,
         categoryId: filters.categoryId || undefined,
         availability: (filters.availability || undefined) as BookListParams["availability"],
-        page,
-        pageSize,
-      }),
-    [search, filters.categoryId, filters.availability, page, pageSize],
-    columnsReady,
-  );
-
-  const change = (next: BookFilterValues) => {
-    if (next.search !== search) setSearch(next.search); // "Clear filters" also clears the search
-    setFilters({ categoryId: next.categoryId, availability: next.availability });
-    setPage(1);
+        page: nextPage,
+        pageSize: PAGE_SIZE,
+      });
+      if (seq !== requestSeqRef.current) return;
+      setLoadedBooks((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        const merged = [...prev, ...res.data.filter((b) => !seen.has(b.id))];
+        setBookCatalogSnapshot({
+          search,
+          categoryId: filters.categoryId,
+          availability: filters.availability,
+          books: merged,
+          total: res.meta.total,
+          page: nextPage,
+          scrollY: scrollYRef.current,
+        });
+        return merged;
+      });
+      setTotal(res.meta.total);
+      setPage(nextPage);
+    } catch (e) {
+      if (seq !== requestSeqRef.current) return;
+      setError(describeError(e));
+    } finally {
+      if (seq === requestSeqRef.current) setLoadingMore(false);
+    }
   };
 
-  // Keep the previous page's books mounted during background pageSize refetches so books leave/return smoothly on sidebar toggle.
-  const lastDataRef = useRef(books.data);
-  if (books.data) lastDataRef.current = books.data;
-  const activeData = books.data ?? lastDataRef.current;
-  const meta = activeData?.meta;
-  const totalPages = meta ? Math.max(1, Math.ceil(meta.total / pageSize)) : 1;
-  const visibleBooks = (activeData?.data ?? []).slice(0, pageSize);
+  const change = (next: BookFilterValues) => {
+    initialRestoreRef.current = null;
+    if (next.search !== search) setSearch(next.search); // "Clear filters" also clears the search
+    setFilters({ categoryId: next.categoryId, availability: next.availability });
+  };
 
   return (
     <div className="page">
       <PageHero title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." compact />
-      <BookFilters values={{ search, ...filters }} categories={categories.data ?? []} onChange={change} />
-      <div ref={catalogRef} style={{ marginTop: 14 }}>
-        {books.loading && !activeData ? (
+      <BookFilters
+        values={{ search, ...filters }}
+        categories={categories.data ?? []}
+        totalCount={hasLoaded ? total : undefined}
+        onChange={change}
+      />
+      <div style={{ marginTop: 14 }}>
+        {loading && !hasLoaded ? (
           <LoadingState rows={3} />
-        ) : books.error && !activeData ? (
-          <ErrorState message={books.error} onRetry={() => void books.reload()} />
+        ) : error && !hasLoaded ? (
+          <ErrorState message={error} onRetry={() => void fetchFirstPage(search, filters.categoryId, filters.availability)} />
         ) : (
           <>
             <h2 className="sr-only">Results</h2>
-            <p className="subtle" style={{ marginBottom: 10 }}>
-              {meta?.total ?? 0} {meta?.total === 1 ? "book" : "books"}
-            </p>
-            <BookGrid books={visibleBooks} />
-            {meta && (
-              <div className="book-catalog__pager">
-                <Pagination
-                  page={meta.page}
-                  totalPages={totalPages}
-                  from={meta.total === 0 ? 0 : (meta.page - 1) * pageSize + 1}
-                  to={Math.min(meta.total, meta.page * pageSize)}
-                  total={meta.total}
-                  onPrev={() => setPage(Math.max(1, page - 1))}
-                  onNext={() => setPage(Math.min(totalPages, page + 1))}
-                  onPageChange={setPage}
-                />
+            <BookGrid books={loadedBooks} />
+            {error && <ErrorState message={error} onRetry={() => void loadMore()} />}
+            {total > 0 && (
+              <div className="book-catalog__more">
+                <p className="subtle">
+                  Showing {loadedBooks.length} of {total}
+                </p>
+                {loadedBooks.length < total && (
+                  <Button
+                    variant="ghost"
+                    loading={loadingMore}
+                    disabled={loadingMore}
+                    onClick={() => void loadMore()}
+                  >
+                    {loadingMore ? "Loading…" : "Load more"}
+                  </Button>
+                )}
               </div>
             )}
           </>

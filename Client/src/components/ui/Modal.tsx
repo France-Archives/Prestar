@@ -13,7 +13,7 @@ interface ModalProps {
   className?: string;
   descriptionId?: string;
   role?: "dialog" | "alertdialog";
-  initialFocus?: "cancel" | "confirm";
+  initialFocus?: "cancel" | "confirm" | "dialog";
   closeBlocked?: boolean;
   /** Dim + blur backdrop with a pop-in animation (used by the book details popup). */
   cinema?: boolean;
@@ -54,9 +54,11 @@ export default function Modal({
       const style = window.getComputedStyle(element);
       return !element.closest("[hidden]") && style.visibility !== "hidden" && style.display !== "none";
     });
-    const preferredFocus = initialFocus
-      ? dialog?.querySelector<HTMLElement>(`[data-modal-focus="${initialFocus}"]:not([disabled])`)
-      : null;
+    const preferredFocus = initialFocus === "dialog"
+      ? dialog
+      : initialFocus
+        ? dialog?.querySelector<HTMLElement>(`[data-modal-focus="${initialFocus}"]:not([disabled])`)
+        : null;
     (preferredFocus ?? getFocusable()[0] ?? dialog)?.focus();
     const onKey = (e: KeyboardEvent) => {
       const overlays = document.querySelectorAll(".dialog-overlay");

@@ -93,9 +93,14 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
       {current && (
         <div className="library-code">
           {qr?.code === current.code && (
-            <img className="library-code__qr" src={qr.url} width={200} height={200} alt={`QR code for library code ${current.code}`} />
+            <div className="library-code__qr-frame">
+              <img className="library-code__qr" src={qr.url} width={240} height={240} alt={`QR code for library code ${current.code}`} />
+            </div>
           )}
-          <p className="library-code__text">{current.code}</p>
+          <div className="library-code__code-group">
+            <span className="library-code__label">Or give this code</span>
+            <p className="library-code__text">{current.code}</p>
+          </div>
         </div>
       )}
       {error && (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { Camera, Minus, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Camera, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import Button from "@/components/common/Button";
@@ -301,28 +301,12 @@ export default function ProfilePhotoModal({
     <>
       <Modal
         title="Profile photo"
-        size="form"
+        subtitle="Choose a clear photo of yourself."
+        size="confirm"
+        initialFocus="dialog"
         onClose={busy ? () => undefined : onClose}
         closeBlocked={busy}
-        className="profile-modal"
-        footer={
-          <div className="profile-modal-foot">
-            <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-            {loaded && (
-              <Button
-                type="button"
-                variant="primary"
-                disabled={busy}
-                loading={busy}
-                onClick={() => setConfirmUpload(true)}
-              >
-                {busy ? "Saving..." : "Save photo"}
-              </Button>
-            )}
-          </div>
-        }
+        className="profile-modal profile-modal--photo"
       >
         <input
           ref={uploadInputRef}
@@ -353,12 +337,21 @@ export default function ProfilePhotoModal({
 
         {!loaded ? (
           <div className="profile-photo-choose">
-            <ProfileAvatar name={name} photoUrl={photoUrl} size="lg" />
-            <p className="subtle">JPG, PNG, or WebP up to 5 MB. Cropped to a 512×512 square (max 2 MB uploaded).</p>
+            <ProfileAvatar name={name} photoUrl={photoUrl} size="lg" className="profile-photo-avatar" />
+            <div className="profile-photo-hints">
+              <p>JPG, PNG or WebP, up to 5 MB.</p>
+              <p>We&apos;ll crop it to a square.</p>
+            </div>
             <div className="profile-photo-actions">
-              <Button type="button" variant="primary" onClick={() => uploadInputRef.current?.click()} disabled={busy}>
+              <Button
+                type="button"
+                variant="primary"
+                className="profile-photo-primary"
+                onClick={() => uploadInputRef.current?.click()}
+                disabled={busy}
+              >
                 <Upload size={16} aria-hidden="true" />
-                Upload photo
+                {photoUrl ? "Change photo" : "Upload photo"}
               </Button>
               <Button
                 type="button"
@@ -371,11 +364,23 @@ export default function ProfilePhotoModal({
                 Take photo
               </Button>
               {photoUrl && (
-                <Button type="button" variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy}>
-                  <Trash2 size={16} aria-hidden="true" />
+                <button
+                  type="button"
+                  className="profile-photo-text-btn profile-photo-text-btn--danger"
+                  onClick={() => setConfirmRemove(true)}
+                  disabled={busy}
+                >
                   Remove photo
-                </Button>
+                </button>
               )}
+              <button
+                type="button"
+                className="profile-photo-text-btn"
+                onClick={onClose}
+                disabled={busy}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         ) : (
@@ -439,10 +444,33 @@ export default function ProfilePhotoModal({
               </Button>
             </div>
 
-            <div className="profile-crop-secondary">
-              <Button type="button" variant="secondary" size="sm" onClick={() => uploadInputRef.current?.click()} disabled={busy}>
-                Choose another photo
+            <div className="profile-photo-actions">
+              <Button
+                type="button"
+                variant="primary"
+                className="profile-photo-primary"
+                disabled={busy}
+                loading={busy}
+                onClick={() => setConfirmUpload(true)}
+              >
+                {busy ? "Saving…" : "Save photo"}
               </Button>
+              <button
+                type="button"
+                className="profile-photo-text-btn"
+                onClick={() => uploadInputRef.current?.click()}
+                disabled={busy}
+              >
+                Choose another photo
+              </button>
+              <button
+                type="button"
+                className="profile-photo-text-btn"
+                onClick={onClose}
+                disabled={busy}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         )}

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
@@ -32,9 +34,21 @@ export function RenewalRequestsPanel() {
   if (list.loading) return <LoadingState rows={3} />;
   if (list.error) return <ErrorState message={list.error} onRetry={() => void list.reload()} />;
 
+  if (rows.length === 0) {
+    const searching = Boolean(q.trim());
+    return (
+      <EmptyState
+        icon={<RefreshCw />}
+        title={searching ? "No renewals match your search" : "No renewals yet"}
+        text={searching ? "Clear the search box to see all your renewals." : "Use the Renew button on an active loan to request more time."}
+        action={<Link to={`${ROUTES.student.borrowings}?tab=loans`} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>View active loans</Link>}
+      />
+    );
+  }
+
   return (
     <div className="card">
-      <DataTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} empty={q.trim() ? "No renewals match your search." : "No renewals yet."} />
+      <DataTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} empty="No renewals yet." />
     </div>
   );
 }

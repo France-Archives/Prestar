@@ -1,8 +1,12 @@
+import { Link } from "react-router-dom";
+import { History } from "lucide-react";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
+import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { matchesSearch, useSearchTerm } from "@/hooks/useSearchTerm";
 import * as borrowingService from "@/services/borrowingService";
@@ -30,9 +34,21 @@ export function BorrowingHistoryPanel() {
   if (list.loading) return <LoadingState rows={3} />;
   if (list.error) return <ErrorState message={list.error} onRetry={() => void list.reload()} />;
 
+  if (rows.length === 0) {
+    const searching = Boolean(q.trim());
+    return (
+      <EmptyState
+        icon={<History />}
+        title={searching ? "No past loans match your search" : "No past loans yet"}
+        text={searching ? "Clear the search box to see all your past loans." : "Returned and completed loans will appear here."}
+        action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Browse books</Link>}
+      />
+    );
+  }
+
   return (
     <div className="card">
-      <DataTable columns={COLUMNS} rows={rows} rowKey={(l) => l.id} empty={q.trim() ? "No past loans match your search." : "No past loans yet."} />
+      <DataTable columns={COLUMNS} rows={rows} rowKey={(l) => l.id} empty="No past loans yet." />
     </div>
   );
 }

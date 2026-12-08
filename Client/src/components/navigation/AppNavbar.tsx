@@ -133,23 +133,6 @@ function PageSearchProxy({
   );
 }
 
-/** State (c): disabled search bar keeping the header layout stable on pages with nothing to search. */
-function DisabledSearch({ placeholder }: { placeholder: string }) {
-  return (
-    <div className="app-search app-search--disabled" role="search">
-      <Search className="app-search-icon" aria-hidden="true" />
-      <input
-        type="search"
-        disabled
-        aria-disabled="true"
-        value=""
-        placeholder={placeholder}
-        aria-label={placeholder}
-      />
-    </div>
-  );
-}
-
 export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMenu }: AppNavbarProps) {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
@@ -277,35 +260,23 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
           )}
         </div>
 
-        {/* Center cell: Centered relative to whole page width — always present across all roles */}
+        {/* Center cell: Centered relative to whole page width; hidden on pages with nothing to search */}
         <div className="app-header__center">
-          {isDesktop ? (
+          {effectiveConfig.state === "c" ? null : isDesktop ? (
             effectiveConfig.state === "a" ? (
               effectiveConfig.mode === "live" ? (
                 <LiveSearch key={path} placeholder={effectiveConfig.placeholder} inputRef={desktopSearchRef} shortcutLabel={shortcutLabel} />
               ) : (
                 <CatalogSearch key={path} placeholder={effectiveConfig.placeholder} inputRef={desktopSearchRef} shortcutLabel={shortcutLabel} />
               )
-            ) : effectiveConfig.state === "b" ? (
+            ) : (
               <PageSearchProxy
                 key={path}
                 placeholder={effectiveConfig.placeholder}
                 shortcutLabel={shortcutLabel}
                 onFocusPageSearch={focusInPageSearch}
               />
-            ) : (
-              <DisabledSearch placeholder={effectiveConfig.placeholder} />
             )
-          ) : effectiveConfig.state === "c" ? (
-            <button
-              type="button"
-              className="app-header__icon-btn app-header__icon-btn--disabled"
-              disabled
-              aria-disabled="true"
-              aria-label={effectiveConfig.placeholder}
-            >
-              <Search size={20} strokeWidth={1.8} aria-hidden="true" />
-            </button>
           ) : (
             <button
               type="button"

@@ -1,6 +1,5 @@
 import Button from "@/components/common/Button";
 import type { CategorySummary } from "@/types";
-import BookSearch from "./BookSearch";
 import CategoryFilter from "./CategoryFilter";
 
 export interface BookFilterValues {
@@ -12,18 +11,28 @@ export interface BookFilterValues {
 interface BookFiltersProps {
   values: BookFilterValues;
   categories: CategorySummary[];
+  totalCount?: number;
   onChange: (next: BookFilterValues) => void;
 }
 
-export default function BookFilters({ values, categories, onChange }: BookFiltersProps) {
-  const dirty = Boolean(values.search || values.categoryId || values.availability);
+export default function BookFilters({ values, categories, totalCount, onChange }: BookFiltersProps) {
+  const dirty = Boolean(values.search.trim() || values.categoryId || values.availability);
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div className="toolbar" style={{ margin: 0 }}>
-        <BookSearch value={values.search} onChange={(search) => onChange({ ...values, search })} />
+    <div className="catalog-toolbar">
+      <p className="subtle catalog-toolbar__count">
+        {totalCount !== undefined ? `${totalCount} ${totalCount === 1 ? "book" : "books"}` : ""}
+      </p>
+      <div className="catalog-toolbar__controls">
+        {categories.length > 0 && (
+          <CategoryFilter
+            className="catalog-toolbar__select"
+            categories={categories}
+            value={values.categoryId}
+            onChange={(categoryId) => onChange({ ...values, categoryId })}
+          />
+        )}
         <select
-          className="select"
-          style={{ width: "auto" }}
+          className="select catalog-toolbar__select"
           aria-label="Availability"
           value={values.availability}
           onChange={(e) => onChange({ ...values, availability: e.target.value as BookFilterValues["availability"] })}
@@ -32,13 +41,12 @@ export default function BookFilters({ values, categories, onChange }: BookFilter
           <option value="AVAILABLE">Available now</option>
           <option value="UNAVAILABLE">Not available</option>
         </select>
-        <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => onChange({ search: "", categoryId: "", availability: "" })}>
-          Clear filters
-        </Button>
+        {dirty && (
+          <Button variant="ghost" size="sm" onClick={() => onChange({ search: "", categoryId: "", availability: "" })}>
+            Clear filters
+          </Button>
+        )}
       </div>
-      {categories.length > 0 && (
-        <CategoryFilter categories={categories} value={values.categoryId} onChange={(categoryId) => onChange({ ...values, categoryId })} />
-      )}
     </div>
   );
 }

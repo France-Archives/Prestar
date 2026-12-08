@@ -37,13 +37,21 @@ export default function StudentVerificationPage() {
     }
   };
 
+  const historyRows = history.data ?? [];
+  const hasValid = historyRows.some((c) => Boolean(c.effectiveFrom && c.validUntil));
+  const hasReason = historyRows.some((c) => Boolean(c.rejectionReason?.trim()));
+
   const columns: Column<CorVerification>[] = [
     { key: "termName", header: "Term" },
     { key: "originalFileName", header: "File" },
     { key: "submittedAt", header: "Submitted", render: (c) => formatDate(c.submittedAt) },
     { key: "status", header: "Status", render: (c) => <StatusBadge status={c.status} /> },
-    { key: "validity", header: "Valid", render: (c) => (c.effectiveFrom && c.validUntil ? `${formatDate(c.effectiveFrom)} – ${formatDate(c.validUntil)}` : "—") },
-    { key: "rejectionReason", header: "Reason", render: (c) => c.rejectionReason ?? "—" },
+    ...(hasValid
+      ? [{ key: "validity", header: "Valid", render: (c: CorVerification) => (c.effectiveFrom && c.validUntil ? `${formatDate(c.effectiveFrom)} – ${formatDate(c.validUntil)}` : "—") }]
+      : []),
+    ...(hasReason
+      ? [{ key: "rejectionReason", header: "Reason", render: (c: CorVerification) => c.rejectionReason ?? "—" }]
+      : []),
     {
       key: "actions",
       header: "",
@@ -100,14 +108,21 @@ export default function StudentVerificationPage() {
                     "Upload a valid COR for this term to borrow, reserve, or renew books. Existing loans and due dates are not changed."
                   )}
                 </AttentionBanner>
-              ) : isPending || isNotYetEffective ? (
+              ) : isPending ? (
                 <AttentionBanner
                   level="warning"
-                  title={isPending ? "COR pending staff review" : "COR not yet effective"}
+                  title="Waiting for staff review"
                 >
-                  {isPending
-                    ? "You already submitted your COR for this term. New borrowing unlocks once staff approve it; existing loans are not affected."
-                    : "Your approved COR applies to an upcoming term and is not active yet."}
+                  {cor.currentTerm
+                    ? `${cor.currentTerm.name} · You can borrow once it's approved.`
+                    : "You can borrow once it's approved."}
+                </AttentionBanner>
+              ) : isNotYetEffective ? (
+                <AttentionBanner
+                  level="warning"
+                  title="COR not yet effective"
+                >
+                  Your approved COR applies to an upcoming term and is not active yet.
                 </AttentionBanner>
               ) : (
                 <AttentionBanner
@@ -120,13 +135,64 @@ export default function StudentVerificationPage() {
                     : "Your registration is approved. You can borrow, reserve, and renew books."}
                 </AttentionBanner>
               )}
-              <CORStatusCard cor={cor} />
+              {!isPending && <CORStatusCard cor={cor} />}
             </>
           );
         })()}
         <h2>Submission history</h2>
-        {history.loading ? <LoadingState rows={3} /> : history.error ? <ErrorState message={history.error} onRetry={() => void history.reload()} /> : (
-          <div className="card"><DataTable columns={columns} rows={history.data ?? []} rowKey={(c) => c.id} empty="No COR submitted yet." /></div>
+        {history.loading ? (
+          <LoadingState rows={3} />
+        ) : history.error ? (
+          <ErrorState message={history.error} onRetry={() => void history.reload()} />
+        ) : (
+          <>
+            <div className="card cor-history-table">
+              <DataTable columns={columns} rows={historyRows} rowKey={(c) => c.id} empty="No COR submitted yet." />
+            </div>
+            <div className="cor-history-cards">
+              {historyRows.length === 0 ? (
+                <div className="card card-pad">
+                  <p className="subtle" style={{ margin: 0, textAlign: "center" }}>No COR submitted yet.</p>
+                </div>
+              ) : (
+                historyRows.map((c) => (
+                  <article key={c.id} className="card card-pad cor-history-card">
+                    <div className="cor-history-card__top">
+                      <strong>{c.termName}</strong>
+                      <StatusBadge status={c.status} />
+                    </div>
+                    <dl className="cor-history-card__meta">
+                      <div>
+                        <dt>File</dt>
+                        <dd>{c.originalFileName}</dd>
+                      </div>
+                      <div>
+                        <dt>Submitted</dt>
+                        <dd>{formatDate(c.submittedAt)}</dd>
+                      </div>
+                      {hasValid && (
+                        <div>
+                          <dt>Valid</dt>
+                          <dd>{c.effectiveFrom && c.validUntil ? `${formatDate(c.effectiveFrom)} – ${formatDate(c.validUntil)}` : "—"}</dd>
+                        </div>
+                      )}
+                      {hasReason && (
+                        <div>
+                          <dt>Reason</dt>
+                          <dd>{c.rejectionReason ?? "—"}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    <div className="cor-history-card__actions">
+                      <Button size="sm" variant="ghost" onClick={() => void viewDoc(c)} loading={loadingDocId === c.id}>
+                        View photo
+                      </Button>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+          </>
         )}
       </div>
 

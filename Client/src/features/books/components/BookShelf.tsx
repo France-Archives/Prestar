@@ -43,9 +43,15 @@ export interface ShelfLayoutMetrics {
 }
 
 export function computeShelfLayout(width: number): ShelfLayoutMetrics {
-  // Old cover width & perRow thresholds: 124px (<480), 140px (480-1100), 156px (>1100).
-  const cw = width < 480 ? 124 : width > 1100 ? 156 : 140;
-  const perRow = Math.max(1, Math.floor((width - SHELF_SIDE_PAD + SHELF_GAP) / (cw + SHELF_GAP)));
+  // Mobile (<480px): always 2 columns per shelf row, shrinking cover width if needed so there is no sideways scroll.
+  if (width < 480) {
+    const perRow = 2;
+    const available = Math.max(160, width - SHELF_SIDE_PAD - SHELF_GAP);
+    const cw = Math.min(124, Math.floor(available / perRow));
+    return { cw, perRow };
+  }
+  const cw = width > 1100 ? 156 : 140;
+  const perRow = Math.max(2, Math.floor((width - SHELF_SIDE_PAD + SHELF_GAP) / (cw + SHELF_GAP)));
   return { cw, perRow };
 }
 
