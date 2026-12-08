@@ -9,14 +9,12 @@ import * as booksService from "@/services/booksService";
 import type { BookListParams } from "@/types";
 import BookFilters, { type BookFilterValues } from "../components/BookFilters";
 import BookGrid from "../components/BookGrid";
+import { computeShelfLayout } from "../components/BookShelf";
 
 const ROWS_PER_PAGE = 2;
-const SHELF_GAP = 16;
-const SHELF_SIDE_PAD = 32;
 
 function columnsForWidth(width: number): number {
-  const columnWidth = width < 480 ? 124 : width > 1100 ? 156 : 140;
-  return Math.max(1, Math.floor((width - SHELF_SIDE_PAD + SHELF_GAP) / (columnWidth + SHELF_GAP)));
+  return computeShelfLayout(width).perRow;
 }
 
 export default function BookCatalogPage() {
@@ -48,7 +46,7 @@ export default function BookCatalogPage() {
     const element = catalogRef.current;
     if (!element) return;
 
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let rafId = 0;
     const updateColumns = (width: number) => {
       const nextColumns = columnsForWidth(width);
       if (nextColumns === columnsRef.current) return;
@@ -66,16 +64,21 @@ export default function BookCatalogPage() {
       ));
     };
 
+    const measure = () => {
+      rafId = 0;
+      if (element.clientWidth > 0) updateColumns(element.clientWidth);
+    };
+
     updateColumns(element.clientWidth);
     setColumnsReady(true);
-    const observer = new ResizeObserver(([entry]) => {
-      if (timeout) clearTimeout(timeout);
-      timeout = setTimeout(() => updateColumns(entry.contentRect.width), 100);
+    const observer = new ResizeObserver(() => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(measure);
     });
     observer.observe(element);
 
     return () => {
-      if (timeout) clearTimeout(timeout);
+      if (rafId) window.cancelAnimationFrame(rafId);
       observer.disconnect();
     };
   }, []);
@@ -100,17 +103,22 @@ export default function BookCatalogPage() {
     setPage(1);
   };
 
-  const meta = books.data?.meta;
+  // Keep the previous page's books mounted during background pageSize refetches so books leave/return smoothly on sidebar toggle.
+  const lastDataRef = useRef(books.data);
+  if (books.data) lastDataRef.current = books.data;
+  const activeData = books.data ?? lastDataRef.current;
+  const meta = activeData?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / pageSize)) : 1;
+  const visibleBooks = (activeData?.data ?? []).slice(0, pageSize);
 
   return (
     <div className="page">
       <PageHero title="Find books" description="Search the collection. Request an available book or reserve one when every copy is out." compact />
       <BookFilters values={{ search, ...filters }} categories={categories.data ?? []} onChange={change} />
       <div ref={catalogRef} style={{ marginTop: 14 }}>
-        {books.loading ? (
+        {books.loading && !activeData ? (
           <LoadingState rows={3} />
-        ) : books.error ? (
+        ) : books.error && !activeData ? (
           <ErrorState message={books.error} onRetry={() => void books.reload()} />
         ) : (
           <>
@@ -118,7 +126,7 @@ export default function BookCatalogPage() {
             <p className="subtle" style={{ marginBottom: 10 }}>
               {meta?.total ?? 0} {meta?.total === 1 ? "book" : "books"}
             </p>
-            <BookGrid books={books.data?.data ?? []} />
+            <BookGrid books={visibleBooks} />
             {meta && (
               <div className="book-catalog__pager">
                 <Pagination

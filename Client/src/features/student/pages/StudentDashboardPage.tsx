@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertOctagon, AlertTriangle } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -13,7 +13,8 @@ import { daysUntil, formatDate } from "@/utils/formatDate";
 import * as booksService from "@/services/booksService";
 import * as borrowingService from "@/services/borrowingService";
 import * as reportsService from "@/services/reportsService";
-import BookGrid from "@/features/books/components/BookGrid";
+import BookGrid, { fillShelfToCompleteRows } from "@/features/books/components/BookGrid";
+import { useShelfLayout } from "@/features/books/components/BookShelf";
 import PageHero from "@/components/layout/PageHero";
 import DeskCodeButton from "../components/DeskCodeButton";
 import RecommendedBooks from "../components/RecommendedBooks";
@@ -52,11 +53,14 @@ function Section({ title, note, action, children }: { title: string; note?: stri
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const reducedMotion = Boolean(useReducedMotion());
+  const [shelfHostEl, setShelfHostEl] = useState<HTMLDivElement | null>(null);
+  const { perRow } = useShelfLayout(shelfHostEl);
   const dash = useAsync(() => reportsService.getStudentDashboard(), []);
   // Titles and pickup deadlines for books held at the desk (the dashboard summary only has ids).
   const requests = useAsync(() => borrowingService.listMyBorrowingRequests({ status: "APPROVED" }), []);
+  // Request enough real books once to fill 1-2 complete rows and top up partial shelves across 320px-1920px without refetching on sidebar toggle.
   const catalog = useAsync(
-    () => booksService.listBooks({ pageSize: 6 }),
+    () => booksService.listBooks({ pageSize: 36 }),
     [],
   );
 
@@ -194,7 +198,15 @@ export default function StudentDashboardPage() {
     const book = p.book ?? byId.get(p.bookId);
     return book ? [{ book, loans: p.loanCount }] : [];
   });
+  const popularBooks = popular.map((p) => p.book);
+  const mostBorrowedShelf = fillShelfToCompleteRows(popularBooks, books, perRow);
   const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} {loans === 1 ? "loan" : "loans"}</span>]));
+  const browseTarget = books.length >= perRow * 2
+    ? perRow * 2
+    : books.length >= perRow
+      ? perRow
+      : books.length;
+  const browseBooks = books.slice(0, browseTarget);
 
   return (
     <div className="page">
@@ -222,7 +234,7 @@ export default function StudentDashboardPage() {
                 className={`slim-alert slim-alert--${item.level}`}
                 initial={reducedMotion ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 <span className="slim-alert__icon" aria-hidden="true">
                   <Icon size={17} strokeWidth={2.1} />
@@ -244,38 +256,48 @@ export default function StudentDashboardPage() {
         </div>
       )}
 
-      {d.mostBorrowed.length > 0 && (
-        <Section
-          title="Most borrowed this week"
-          note="What other students are reading right now."
-          action={<Link to={ROUTES.student.books} className="link-btn">View all</Link>}
-        >
-          {popular.length > 0 && <BookGrid layout="shelf" ranked books={popular.map((p) => p.book)} meta={popularMeta} />}
+      <div ref={setShelfHostEl}>
+        {d.mostBorrowed.length > 0 && (
+          <Section
+            title="Most borrowed this week"
+            note="What other students are reading right now."
+            action={<Link to={ROUTES.student.books} className="link-btn">View all</Link>}
+          >
+            {mostBorrowedShelf.length > 0 && (
+              <BookGrid
+                layout="shelf"
+                ranked
+                rankedCount={popularBooks.length}
+                books={mostBorrowedShelf}
+                meta={popularMeta}
+              />
+            )}
+          </Section>
+        )}
+
+        <Section title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
+          {d.recommended?.length === 0 ? (
+            <p className="subtle your-books__empty">No books match your interests yet. Try adding more topics.</p>
+          ) : (
+            <RecommendedBooks books={d.recommended ?? null} fillerBooks={books} perRow={perRow} />
+          )}
         </Section>
-      )}
 
-      <Section title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
-        {d.recommended?.length === 0 ? (
-          <p className="subtle your-books__empty">No books match your interests yet. Try adding more topics.</p>
-        ) : (
-          <RecommendedBooks books={d.recommended?.slice(0, 6) ?? null} />
-        )}
-      </Section>
-
-      <Section
-        title="Browse books"
-        action={<Link to={S.books} className="link-btn">View all</Link>}
-      >
-        {catalog.loading ? (
-          <LoadingState rows={2} />
-        ) : catalog.error ? (
-          <ErrorState message={catalog.error} onRetry={() => void catalog.reload()} />
-        ) : books.length === 0 ? (
-          <EmptyState title="No books are currently available." text="Visit the catalog again later." />
-        ) : (
-          <BookGrid books={books.slice(0, 6)} />
-        )}
-      </Section>
+        <Section
+          title="Browse books"
+          action={<Link to={S.books} className="link-btn">View all</Link>}
+        >
+          {catalog.loading ? (
+            <LoadingState rows={2} />
+          ) : catalog.error ? (
+            <ErrorState message={catalog.error} onRetry={() => void catalog.reload()} />
+          ) : books.length === 0 ? (
+            <EmptyState title="No books are currently available." text="Visit the catalog again later." />
+          ) : (
+            <BookGrid books={browseBooks} />
+          )}
+        </Section>
+      </div>
     </div>
   );
 }

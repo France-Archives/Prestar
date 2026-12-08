@@ -23,7 +23,15 @@ export default function BookCover({ src, title, author, className = "" }: BookCo
   if (src && !failed) {
     return (
       <div className={`book-cover ${className}`}>
-        <img src={src} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailed(true)} />
+        <img
+          src={src}
+          alt={`Cover of ${title}`}
+          width={200}
+          height={300}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
       </div>
     );
   }

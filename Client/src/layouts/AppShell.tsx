@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { homePathFor } from "@/app/routeConfig";
 import Alert from "@/components/feedback/Alert";
@@ -31,6 +31,8 @@ export default function AppShell() {
     }
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerAnimating, setDrawerAnimating] = useState(false);
+  const prevDrawerRef = useRef(drawerOpen);
 
   useEffect(() => {
     if (!user) return;
@@ -51,6 +53,17 @@ export default function AppShell() {
       /* the choice just will not survive a refresh */
     }
   }, [collapsed, user?.id]);
+
+  // Apply will-change: transform on the mobile drawer only while it is actively sliding.
+  useEffect(() => {
+    if (prevDrawerRef.current === drawerOpen) return;
+    prevDrawerRef.current = drawerOpen;
+    if (isDesktop) return;
+
+    setDrawerAnimating(true);
+    const timer = window.setTimeout(() => setDrawerAnimating(false), 260);
+    return () => window.clearTimeout(timer);
+  }, [drawerOpen, isDesktop]);
 
   // Leaving a page or growing to desktop width closes the mobile drawer, and resets dangling locks.
   useEffect(() => {
@@ -78,7 +91,12 @@ export default function AppShell() {
   const home = homePathFor(user);
 
   return (
-    <div className="app-shell" data-collapsed={collapsed} data-drawer={drawerOpen ? "open" : "closed"}>
+    <div
+      className="app-shell"
+      data-collapsed={collapsed}
+      data-drawer={drawerOpen ? "open" : "closed"}
+      data-drawer-animating={drawerAnimating ? "true" : undefined}
+    >
       <AppNavbar
         collapsed={collapsed}
         drawerOpen={drawerOpen}

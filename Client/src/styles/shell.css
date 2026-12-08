@@ -83,8 +83,8 @@
   border: none;
   cursor: pointer;
   transition:
-    background var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    background var(--dur-fast) var(--ease-out-expo),
+    transform var(--dur-fast) var(--ease-out-expo);
 }
 .app-header__burger:hover {
   background: color-mix(in srgb, var(--color-mist) 70%, transparent);
@@ -190,7 +190,7 @@
   transform: translateY(-50%);
   color: var(--color-muted);
   pointer-events: none;
-  transition: color var(--dur-fast);
+  transition: color var(--dur-fast) var(--ease-out-expo);
 }
 .app-search:focus-within .app-search-icon {
   color: var(--color-green);
@@ -206,9 +206,9 @@
   border-radius: 12px;
   box-shadow: 0 4px 14px -10px rgba(7, 53, 44, 0.25);
   transition:
-    border-color var(--dur-fast),
-    box-shadow var(--dur) var(--ease),
-    background var(--dur-fast);
+    border-color var(--dur-fast) var(--ease-out-expo),
+    box-shadow var(--dur) var(--ease-out-expo),
+    background var(--dur-fast) var(--ease-out-expo);
 }
 @media (max-width: 767.98px), (pointer: coarse) {
   .app-search input {
@@ -262,8 +262,8 @@
   cursor: pointer;
   text-decoration: none;
   transition:
-    background var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    background var(--dur-fast) var(--ease-out-expo),
+    transform var(--dur-fast) var(--ease-out-expo);
 }
 .app-header__icon-btn:hover {
   background: var(--color-mist);
@@ -308,8 +308,8 @@
   border-radius: var(--radius-control);
   color: var(--color-forest);
   transition:
-    background var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    background var(--dur-fast) var(--ease-out-expo),
+    transform var(--dur-fast) var(--ease-out-expo);
 }
 .app-iconbtn:hover {
   background: color-mix(in srgb, var(--color-mist) 70%, transparent);
@@ -344,21 +344,12 @@
   z-index: 0;
   top: -80px;
   left: -100px;
-  width: 220px;
-  height: 220px;
+  width: 260px;
+  height: 260px;
   border-radius: 50%;
-  background: #2fae86;
-  filter: blur(40px);
-  opacity: 0.28;
-  transform: translate(0, 0) scale(1);
-  animation: sidebar-glow-drift 8s ease-in-out infinite alternate;
+  background: radial-gradient(circle, rgba(47, 174, 134, 0.24) 0%, rgba(47, 174, 134, 0) 70%);
   content: "";
   pointer-events: none;
-}
-@keyframes sidebar-glow-drift {
-  to {
-    transform: translate(90px, 40px) scale(1.15);
-  }
 }
 @media (max-width: 767.98px) {
   .app-sidebar {
@@ -374,6 +365,9 @@
     transition:
       transform var(--dur-slow) var(--ease-out-expo),
       visibility 0s linear var(--dur-slow);
+  }
+  .app-shell[data-drawer-animating="true"] .app-sidebar {
+    will-change: transform;
   }
   .app-shell[data-drawer="open"] .app-sidebar {
     transform: none;
@@ -444,7 +438,11 @@
   text-align: left;
   white-space: nowrap;
   text-decoration: none;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform 200ms var(--ease-out-expo), opacity 180ms ease;
+  transition:
+    background var(--dur-fast) var(--ease-out-expo),
+    color var(--dur-fast) var(--ease-out-expo),
+    transform var(--dur) var(--ease-out-expo),
+    opacity var(--dur) var(--ease-out-expo);
 }
 .app-nav-item::before {
   position: absolute;
@@ -458,7 +456,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%) scaleY(0.35);
-  transition: transform 220ms var(--ease-out-expo), opacity 180ms ease;
+  transition: transform var(--dur) var(--ease-out-expo), opacity var(--dur) var(--ease-out-expo);
 }
 .app-nav-item:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -485,7 +483,7 @@
   width: 1.25rem;
   height: 1.25rem;
   color: var(--color-cream);
-  transition: transform var(--dur-fast) var(--ease-out-expo), opacity var(--dur-fast);
+  transition: transform var(--dur-fast) var(--ease-out-expo), opacity var(--dur-fast) var(--ease-out-expo);
 }
 .app-nav-item:hover .app-nav-icon {
   color: #9fe0c2;
@@ -645,6 +643,7 @@
 .app-main .back-btn svg {
   width: 1.125rem;
   height: 1.125rem;
+  transition: transform var(--dur-fast) var(--ease-out-expo);
 }
 .app-main .back-btn:hover svg {
   transform: translateX(-2px);
