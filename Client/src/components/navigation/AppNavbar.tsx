@@ -170,13 +170,25 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
       setHasPageInput(false);
       return;
     }
-    const check = () => setHasPageInput(Boolean(findInPageSearchInput()));
+    let timer = 0;
+    const check = () => {
+      timer = 0;
+      const found = Boolean(findInPageSearchInput());
+      setHasPageInput((prev) => (prev === found ? prev : found));
+    };
+    const scheduleCheck = () => {
+      if (timer) return;
+      timer = window.setTimeout(check, 100);
+    };
     check();
     const main = document.querySelector(".app-main");
     if (!main) return;
-    const observer = new MutationObserver(check);
+    const observer = new MutationObserver(scheduleCheck);
     observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden", "class"] });
-    return () => observer.disconnect();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      observer.disconnect();
+    };
   }, [routeConfig.state, pathname, search]);
 
   const effectiveConfig = routeConfig.state === "b" && !hasPageInput
@@ -257,7 +269,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
           </button>
           <Link to={homePathFor(user)} className="app-header__brand" aria-label="PRESTAR home">
             <span className="app-brand-art">
-              <img src={logoSrc} alt="" />
+              <img src={logoSrc} alt="" width={125} height={57} decoding="async" />
             </span>
           </Link>
           {!isStudent && (

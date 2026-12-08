@@ -170,6 +170,7 @@ function ReportTable<T extends ReportRow>({
         total={filtered.length}
         onPrev={() => setPage((current) => Math.max(1, current - 1))}
         onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+        onPageChange={setPage}
       />
     </>
   );
@@ -398,7 +399,7 @@ export default function ReportsPage() {
                 return (
                   <li className="reports-ranking__row" key={book.bookId}>
                     <span className="reports-ranking__rank" aria-label={`Rank ${index + 1}`}>{index + 1}</span>
-                    {book.coverImageUrl ? <img className="reports-ranking__cover" src={book.coverImageUrl} alt="" /> : <span className="reports-ranking__cover reports-ranking__cover--empty" aria-hidden="true">—</span>}
+                    {book.coverImageUrl ? <img className="reports-ranking__cover" src={book.coverImageUrl} alt="" width={40} height={60} loading="lazy" decoding="async" /> : <span className="reports-ranking__cover reports-ranking__cover--empty" aria-hidden="true">—</span>}
                     <div className="reports-ranking__details">
                       <span className="reports-ranking__title" tabIndex={0} title={book.title}>{book.title}</span>
                       <div className="reports-ranking__bar" role="img" aria-label={`${Math.round(share * 100)} percent of the displayed top total`}>

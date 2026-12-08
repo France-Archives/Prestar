@@ -77,7 +77,7 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
       render: (copy: ShelfCopy) => <label className="shelf-row-check"><input type="checkbox" aria-label={`Select ${copy.accessionNo}`} checked={selected.includes(copy.id)} onChange={(event) => setSelected((items) => event.target.checked ? [...items, copy.id] : items.filter((id) => id !== copy.id))} /><span className="sr-only">Select {copy.accessionNo}</span></label>,
     }] : []),
     { key: "cover", header: "Cover", headerClassName: "table-column-heading-sr-only", className: "shelf-cover-cell", render: (copy) => copy.book.coverImageUrl
-      ? <img className="book-list-cover shelf-table-cover" src={copy.book.coverImageUrl} alt="" loading="lazy" />
+      ? <img className="book-list-cover shelf-table-cover" src={copy.book.coverImageUrl} alt="" width={40} height={60} loading="lazy" decoding="async" />
       : <span className="book-list-cover shelf-table-cover book-list-cover--empty" aria-label="No cover">—</span> },
     { key: "title", header: "Book", mobilePrimary: true, render: (copy) => <div className="row-title"><b>{copy.book.title}</b><small>{copy.book.author || "Author unavailable"}</small></div> },
     { key: "accessionNo", header: "Accession no.", className: "shelf-accession-cell", render: (copy) => copy.accessionNo },
@@ -177,7 +177,7 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
             </div>}
           </div>
           {copies.loading ? <LoadingState rows={4} /> : copies.error ? <ErrorState message={copies.error} onRetry={() => void copies.reload()} /> : <div className="card"><DataTable columns={columns} rows={rows} rowKey={(copy) => copy.id} empty="No physical copies match." /></div>}
-          {pagination && <Pagination page={pagination.page} totalPages={totalPages} from={pagination.total ? (page - 1) * pagination.limit + 1 : 0} to={Math.min(pagination.total, page * pagination.limit)} total={pagination.total} onPrev={() => setPage(Math.max(1, page - 1))} onNext={() => setPage(Math.min(totalPages, page + 1))} />}
+          {pagination && <Pagination page={pagination.page} totalPages={totalPages} from={pagination.total ? (page - 1) * pagination.limit + 1 : 0} to={Math.min(pagination.total, page * pagination.limit)} total={pagination.total} onPrev={() => setPage(Math.max(1, page - 1))} onNext={() => setPage(Math.min(totalPages, page + 1))} onPageChange={setPage} />}
         </section>
       </div>
       {canMove && selected.length > 0 && <div className="shelf-selection-bar" role="region" aria-label="Selected copies actions">

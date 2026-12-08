@@ -173,6 +173,39 @@ const adminRoutes: RouteObject[] = [
   gated("ROLE_MANAGE", [{ path: "roles", element: el(P.Roles) }]),
 ];
 
+const PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  [ROUTES.student.dashboard]: () => import("@/features/student/pages/StudentDashboardPage"),
+  [ROUTES.student.books]: () => import("@/features/books/pages/BookCatalogPage"),
+  [ROUTES.student.borrowings]: () => import("@/features/student/pages/StudentBooksHubPage"),
+  [ROUTES.student.cor]: () => import("@/features/student/pages/StudentVerificationPage"),
+  [ROUTES.student.penalties]: () => import("@/features/student/pages/StudentPenaltiesPage"),
+  [ROUTES.staff.dashboard]: () => import("@/features/librarian/pages/LibrarianDashboardPage"),
+  [ROUTES.staff.requests]: () => import("@/features/librarian/pages/StaffRequestsHubPage"),
+  [ROUTES.staff.returns]: () => import("@/features/librarian/pages/StaffCirculationHubPage"),
+  [ROUTES.staff.fines]: () => import("@/features/librarian/pages/StaffFinesHubPage"),
+  [ROUTES.staff.corReview]: () => import("@/features/librarian/pages/CORReviewPage"),
+  [ROUTES.staff.books]: () => import("@/features/librarian/pages/StaffBooksHubPage"),
+  [ROUTES.admin.dashboard]: () => import("@/features/admin/pages/AdminDashboardPage"),
+  [ROUTES.admin.circulation]: () => import("@/features/admin/pages/CirculationOverviewPage"),
+  [ROUTES.admin.reports]: () => import("@/features/admin/pages/ReportsPage"),
+  [ROUTES.admin.auditLogs]: () => import("@/features/admin/pages/AuditLogsPage"),
+  [ROUTES.admin.users]: () => import("@/features/admin/pages/UserManagementPage"),
+};
+
+const prefetchedPaths = new Set<string>();
+
+/** Warm up a lazy route chunk once on sidebar link hover/focus so navigation feels instant. */
+export function prefetchRoute(to: string): void {
+  const path = to.split(/[?#]/, 1)[0];
+  if (prefetchedPaths.has(path)) return;
+  const loader = PREFETCHERS[path];
+  if (!loader) return;
+  prefetchedPaths.add(path);
+  void loader().catch(() => {
+    prefetchedPaths.delete(path);
+  });
+}
+
 export const router = createBrowserRouter([
   {
     element: <Outlet />,

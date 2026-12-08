@@ -52,7 +52,7 @@ describe("student penalties page", () => {
     expect(screen.getByText(/Outstanding balance/i)).toBeTruthy();
     expect(screen.getByText("Damaged book")).toBeTruthy();
     expect(screen.getByText("Algorithms")).toBeTruthy();
-    expect(screen.getByText(/unpaid/i)).toBeTruthy();
+    expect(screen.getByText("Unpaid")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Date" })).toBeTruthy();
   });
 

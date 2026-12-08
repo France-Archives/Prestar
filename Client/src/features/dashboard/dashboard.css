@@ -698,7 +698,7 @@
 .admin-activity-chart__point { stroke: var(--color-paper); stroke-width: 2; }
 .admin-activity-chart__point--issued { fill: var(--color-reading-green); }
 .admin-activity-chart__point--returns { fill: var(--color-reading-amber); }
-.admin-activity-chart__latest { fill: none; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: admin-latest-pulse 2s ease-out infinite; }
+.admin-activity-chart__latest { fill: none; stroke-width: 2; transform-box: fill-box; transform-origin: center; }
 .admin-activity-chart__latest--issued { stroke: var(--color-reading-green); }
 .admin-activity-chart__latest--returns { stroke: var(--color-reading-amber); animation-delay: 0.45s; }
 .admin-activity-chart__tooltip rect { fill: var(--color-reading-forest); }
@@ -1702,7 +1702,7 @@
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: admin-latest-pulse 1.7s ease-out infinite;
+  animation: none;
 }
 .admin-dashboard .admin-activity-chart__selected-point--issued .admin-activity-chart__halo { stroke: var(--color-reading-green); }
 .admin-dashboard .admin-activity-chart__selected-point--returns .admin-activity-chart__halo { stroke: var(--color-reading-amber); }
@@ -1712,7 +1712,7 @@
   animation: dashboard-area-wipe 900ms var(--ease-out-expo) 1.2s both;
 }
 .admin-dashboard .admin-activity-chart__line { transition: opacity 260ms ease; }
-.admin-dashboard .admin-activity-chart.is-idle .admin-activity-chart__line { animation: dashboard-idle 2.8s ease-in-out infinite alternate; }
+.admin-dashboard .admin-activity-chart.is-idle .admin-activity-chart__line { opacity: 0.85; }
 .admin-dashboard .admin-chart-toggle { position: relative; }
 .admin-dashboard .admin-chart-toggle { width: 190px; }
 .admin-dashboard .admin-chart-toggle button { flex: 1; }
@@ -1913,11 +1913,8 @@
 .librarian-dashboard__queue-pulse b { margin-left: auto; color: var(--color-heading); font-variant-numeric: tabular-nums; }
 .librarian-dashboard__queue-track { display: block; height: 5px; overflow: hidden; border-radius: 999px; background: var(--color-line-soft); }
 .librarian-dashboard__queue-track > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--color-reading-forest); transform: scaleX(var(--bar-progress)); transform-origin: left center; animation: dashboard-bar-sweep 720ms var(--ease-out-expo) calc(var(--i, 0) * 65ms) both; }
-@keyframes dashboard-spark-rise { to { transform: scaleY(1); } }
-@keyframes dashboard-ring-draw { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
 @keyframes dashboard-area-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dashboard-area-wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes dashboard-donut-draw { from { stroke-dashoffset: var(--segment-start); } to { stroke-dashoffset: var(--segment-end); } }
 @keyframes dashboard-ranked-in { to { opacity: 1; transform: translateY(0); } }
 @keyframes dashboard-ranked-in-quiet { to { opacity: 0.56; transform: translateY(0); } }
 @keyframes dashboard-bar-sweep { from { transform: scaleX(0); } to { transform: scaleX(var(--bar-progress)); } }

@@ -479,7 +479,7 @@ export function RankedBars({ books }: { books: AdminDashboardData["popularBooks"
         <div className={`dashboard-ranked-bars__row admin-ranked-row${book.loanCount === 0 ? " is-zero" : ""}`} key={book.bookId} title={`${share}% of the top title's loan count`} style={{ "--i": index } as CSSProperties} role="listitem">
           <span className="dashboard-ranked-bars__rank">{String(index + 1).padStart(2, "0")}</span>
           {book.book?.coverImageUrl
-            ? <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><img className="dashboard-ranked-bars__cover" src={book.book.coverImageUrl} alt="" loading="lazy" /></span>
+            ? <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><img className="dashboard-ranked-bars__cover" src={book.book.coverImageUrl} alt="" width={36} height={54} loading="lazy" decoding="async" /></span>
             : <span className={`admin-ranked-row__cover-wrap admin-ranked-row__medal-${index < 3 ? index + 1 : "none"}`}><span className={`dashboard-ranked-bars__cover dashboard-ranked-bars__cover--empty admin-ranked-row__cover--tone-${index % 4}`} aria-hidden="true" /></span>}
           <span className="admin-ranked-row__title-wrap">
             <span className="dashboard-ranked-bars__title">{book.title}</span>

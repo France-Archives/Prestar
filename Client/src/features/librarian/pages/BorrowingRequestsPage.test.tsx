@@ -33,7 +33,7 @@ describe("BorrowingRequestsPanel", () => {
     await screen.findByText("Book 1");
     expect(svc.listStaffBorrowingRequests).toHaveBeenCalledTimes(1);
     expect(lastCall()).toEqual({ status: undefined, search: undefined, page: 1, pageSize: 15 });
-    expect(screen.getByText("1–15 of 40")).toBeTruthy();
+    expect(screen.getByText(/1–15 of 40/)).toBeTruthy();
   });
 
   it("asks the server for the next page and goes back to page 1 when the status filter changes", async () => {

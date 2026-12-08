@@ -83,6 +83,7 @@ export default function DataTable<T>({ columns, rows, rowKey, empty = "Nothing t
         total={rows.length}
         onPrev={pg.prev}
         onNext={pg.next}
+        onPageChange={pg.setPage}
       />
     </>
   );

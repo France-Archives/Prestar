@@ -16,6 +16,37 @@ interface BookGridProps {
   ranked?: boolean;
   /** When ranked is true, limit rank badges to the first N real ranked books (unranked fillers get no badge). */
   rankedCount?: number;
+  /** Render all books on a single horizontally scrollable shelf row. */
+  scrollable?: boolean;
+  /** Accessible label for the scrollable shelf region. */
+  shelfLabel?: string;
+}
+
+/**
+ * Keeps `primary` books first (deduplicated) and appends real, available (`availableCopies > 0`),
+ * non-duplicate books from `candidates` until `targetCount` books are reached (or candidates run out).
+ */
+export function fillShelfToTarget(
+  primary: BookSummary[],
+  candidates: BookSummary[],
+  targetCount: number,
+): BookSummary[] {
+  const seen = new Set<string>();
+  const result: BookSummary[] = [];
+  for (const book of primary) {
+    if (seen.has(book.id)) continue;
+    seen.add(book.id);
+    result.push(book);
+  }
+  if (result.length === 0 || targetCount <= result.length) return result;
+
+  for (const candidate of candidates) {
+    if (result.length >= targetCount) break;
+    if (candidate.availability.availableCopies <= 0 || seen.has(candidate.id)) continue;
+    seen.add(candidate.id);
+    result.push(candidate);
+  }
+  return result;
 }
 
 /**
@@ -55,6 +86,8 @@ export default function BookGrid({
   meta,
   ranked = false,
   rankedCount,
+  scrollable = false,
+  shelfLabel,
 }: BookGridProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   if (books.length === 0) return <EmptyState title={emptyText} text="Try different words or clear the filters." />;
@@ -83,6 +116,8 @@ export default function BookGrid({
         layout={layout}
         selectedId={openId}
         onSelect={(i) => setOpenId(i.id)}
+        scrollable={scrollable}
+        shelfLabel={shelfLabel}
       />
       {open && <BookDetailsModal bookId={open.id} title={open.title} onClose={() => setOpenId(null)} />}
     </>

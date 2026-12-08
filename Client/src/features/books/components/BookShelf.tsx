@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import BookCard from "./BookCard";
 import BookCover from "./BookCover";
@@ -22,6 +23,10 @@ interface BookShelfProps {
   selectedId?: string | null;
   /** "shelf" stands the books on wooden planks. "row" is one horizontal strip, "grid" wraps responsively. */
   layout?: "grid" | "row" | "shelf";
+  /** When true, renders all items on one horizontally scrollable shelf row instead of wrapping into multiple rows. */
+  scrollable?: boolean;
+  /** Accessible label for the scrollable shelf region. */
+  shelfLabel?: string;
 }
 
 export const SHELF_GAP = 16;
@@ -83,13 +88,157 @@ export function useShelfLayout(el: HTMLElement | null, initialWidth = 960): Shel
   return metrics;
 }
 
-export default function BookShelf({ items, onSelect, selectedId = null, layout = "shelf" }: BookShelfProps) {
+export default function BookShelf({
+  items,
+  onSelect,
+  selectedId = null,
+  layout = "shelf",
+  scrollable = false,
+  shelfLabel = "Book shelf",
+}: BookShelfProps) {
   const [wrapEl, setWrapEl] = useState<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{ active: boolean; moved: boolean; startX: number; startScrollLeft: number }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+  const suppressClickRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const { cw, perRow } = useShelfLayout(layout === "shelf" ? wrapEl : null);
   const reducedMotion = Boolean(useReducedMotion());
   const [reservedHeight, setReservedHeight] = useState<number | undefined>(undefined);
   const prevPerRowRef = useRef<number>(perRow);
   const lastHeightRef = useRef<number>(0);
+
+  const syncScrollEdges = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el || !scrollable) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < maxScroll - 2);
+  }, [scrollable]);
+
+  useEffect(() => {
+    if (layout !== "shelf" || !scrollable) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncScrollEdges();
+      });
+    };
+
+    syncScrollEdges();
+    el.addEventListener("scroll", scheduleSync, { passive: true });
+    // Shift+wheel horizontal scroll requires a non-passive listener in Chromium; normal vertical wheel
+    // and native two-finger horizontal trackpad swipes (deltaX) pass through untouched.
+    const onWheel = (e: globalThis.WheelEvent) => {
+      if (!e.shiftKey || e.deltaX !== 0 || e.deltaY === 0) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    const ro = new ResizeObserver(scheduleSync);
+    ro.observe(el);
+
+    return () => {
+      el.removeEventListener("scroll", scheduleSync);
+      el.removeEventListener("wheel", onWheel);
+      ro.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [layout, scrollable, items.length, perRow, cw, syncScrollEdges]);
+
+  const scrollByAmount = useCallback(
+    (delta: number) => {
+      const el = scrollerRef.current;
+      if (!el) return;
+      el.scrollBy({ left: delta, behavior: reducedMotion ? "auto" : "smooth" });
+    },
+    [reducedMotion],
+  );
+
+  const handlePageScroll = (direction: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = Math.max(cw + SHELF_GAP, Math.round(el.clientWidth * 0.85));
+    scrollByAmount(direction * step);
+  };
+
+  const handleScrollerKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      scrollByAmount(cw + SHELF_GAP);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      scrollByAmount(-(cw + SHELF_GAP));
+    }
+  };
+
+  const handleMouseDown = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+
+    const onMouseMove = (moveEvent: globalThis.MouseEvent) => {
+      const state = dragStateRef.current;
+      if (!state.active) return;
+      const dx = moveEvent.clientX - state.startX;
+      if (!state.moved && Math.abs(dx) > 5) {
+        state.moved = true;
+        setDragging(true);
+      }
+      if (state.moved) {
+        moveEvent.preventDefault();
+        el.scrollLeft = state.startScrollLeft - dx;
+      }
+    };
+
+    const onMouseUp = () => {
+      const wasDrag = dragStateRef.current.moved;
+      dragStateRef.current.active = false;
+      dragStateRef.current.moved = false;
+      setDragging(false);
+      if (wasDrag) {
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
+
+  const handleClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
 
   // Reserve shelf height briefly when perRow changes so rows below do not jump while books exit/enter.
   useEffect(() => {
@@ -170,6 +319,145 @@ export default function BookShelf({ items, onSelect, selectedId = null, layout =
   const layoutTransition = reducedMotion
     ? { duration: 0 }
     : { duration: GLIDE_DURATION, ease: SHELF_EASE };
+
+  if (scrollable) {
+    const totalSlots = Math.max(perRow, items.length);
+    const rowLen = items.length;
+    // DEV NOTE (horizontal shelf scrolling requirements):
+    // 1. Every ancestor (.dash-section, .bshelf-scroll-shell, .bshelf-scroller) must keep `min-width: 0; max-width: 100%`
+    //    and no `overflow: hidden` clipping above `.bshelf-scroller`.
+    // 2. `.bshelf.bshelf--scroll` (plus its stage/books/labels) must stay `width: max-content; min-width: 100%`
+    //    AFTER `.bshelf { width: 100% }` in polish.css so `scrollWidth > clientWidth` and the plank scrolls with the books.
+    return (
+      <div
+        ref={setWrapEl}
+        className="bshelf-scroll-shell"
+        data-more-left={canScrollLeft ? "true" : undefined}
+        data-more-right={canScrollRight ? "true" : undefined}
+        style={reservedHeight ? { minHeight: `${reservedHeight}px` } : undefined}
+      >
+        <div className="bshelf-scroll-backdrop-hint bshelf-scroll-backdrop-hint--left" aria-hidden="true" />
+        <div className="bshelf-scroll-backdrop-hint bshelf-scroll-backdrop-hint--right" aria-hidden="true" />
+        <button
+          type="button"
+          className="bshelf-arrow bshelf-arrow--prev"
+          aria-label="Scroll books left"
+          aria-disabled={!canScrollLeft}
+          disabled={!canScrollLeft}
+          onClick={() => handlePageScroll(-1)}
+        >
+          <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="bshelf-arrow bshelf-arrow--next"
+          aria-label="Scroll books right"
+          aria-disabled={!canScrollRight}
+          disabled={!canScrollRight}
+          onClick={() => handlePageScroll(1)}
+        >
+          <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <div
+          ref={scrollerRef}
+          className={`bshelf-scroller${dragging ? " is-dragging" : ""}`}
+          role="region"
+          aria-label={shelfLabel}
+          tabIndex={0}
+          onKeyDown={handleScrollerKeyDown}
+          onMouseDown={handleMouseDown}
+          onClickCapture={handleClickCapture}
+        >
+          <div
+            className="bshelf bshelf--scroll"
+            style={{
+              "--cw": `${cw}px`,
+              "--gap": `${SHELF_GAP}px`,
+              "--n": perRow,
+              "--total": totalSlots,
+            } as CSSProperties}
+          >
+            <div className="bshelf__stage">
+              <ul className="bshelf__books">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {items.map((item, idx) => {
+                    const enterDelay = reducedMotion ? 0 : Math.max(0, idx - prevPerRowRef.current) * STAGGER_STEP;
+                    const exitDelay = reducedMotion ? 0 : Math.max(0, rowLen - 1 - idx) * STAGGER_STEP;
+                    return (
+                      <motion.li
+                        key={item.id}
+                        layout={reducedMotion ? false : "position"}
+                        initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+                        animate={{
+                          opacity: 1,
+                          scale: 1,
+                          transition: reducedMotion
+                            ? { duration: 0 }
+                            : { duration: FADE_DURATION, delay: enterDelay, ease: SHELF_EASE },
+                        }}
+                        exit={
+                          reducedMotion
+                            ? { opacity: 0, transition: { duration: 0 } }
+                            : {
+                                opacity: 0,
+                                scale: 0.96,
+                                transition: { duration: FADE_DURATION, delay: exitDelay, ease: SHELF_EASE },
+                              }
+                        }
+                        transition={{ layout: layoutTransition }}
+                        className={`bshelf__slot${selectedId === item.id ? " is-selected" : ""}`}
+                      >
+                        {cover(item)}
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
+              </ul>
+              <div className="bshelf__plank" aria-hidden="true" />
+              <div className="bshelf__front" aria-hidden="true" />
+            </div>
+            <ul className="bshelf__labels">
+              <AnimatePresence initial={false} mode="popLayout">
+                {items.map((item, idx) => {
+                  const enterDelay = reducedMotion ? 0 : Math.max(0, idx - prevPerRowRef.current) * STAGGER_STEP;
+                  const exitDelay = reducedMotion ? 0 : Math.max(0, rowLen - 1 - idx) * STAGGER_STEP;
+                  return (
+                    <motion.li
+                      key={item.id}
+                      layout={reducedMotion ? false : "position"}
+                      initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                        transition: reducedMotion
+                          ? { duration: 0 }
+                          : { duration: FADE_DURATION, delay: enterDelay, ease: SHELF_EASE },
+                      }}
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0, transition: { duration: 0 } }
+                          : {
+                              opacity: 0,
+                              scale: 0.96,
+                              transition: { duration: FADE_DURATION, delay: exitDelay, ease: SHELF_EASE },
+                            }
+                      }
+                      transition={{ layout: layoutTransition }}
+                      className="book-card__meta"
+                    >
+                      <h3 title={item.title}>{item.title}</h3>
+                      {item.subtitle && <p>{item.subtitle}</p>}
+                      {item.caption}
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

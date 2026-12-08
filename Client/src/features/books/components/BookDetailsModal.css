@@ -79,16 +79,13 @@
 
 .bk-modal__shelf::after {
   position: absolute;
-  top: 8%;
+  top: 4%;
   left: 50%;
-  width: 150px;
-  height: 150px;
+  width: 240px;
+  height: 240px;
   border-radius: 50%;
-  background: var(--book-modal-warm-glow);
-  filter: blur(38px);
-  opacity: 0.38;
+  background: radial-gradient(circle, color-mix(in srgb, var(--book-modal-warm-glow) 34%, transparent) 0%, transparent 68%);
   transform: translate(-50%, -18%);
-  animation: bk-gold-drift 11s ease-in-out 1.4s infinite alternate;
   content: "";
   pointer-events: none;
 }
@@ -97,29 +94,23 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 230px;
-  height: 230px;
+  width: 320px;
+  height: 320px;
   border-radius: 50%;
-  background: var(--book-modal-green-glow);
-  filter: blur(38px);
-  opacity: 0.5;
+  background: radial-gradient(circle, color-mix(in srgb, var(--book-modal-green-glow) 42%, transparent) 0%, transparent 70%);
   transform: translate(-50%, -55%);
-  animation: bk-mint-drift 9s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
 .bk-modal__floor {
   position: absolute;
-  bottom: 25%;
+  bottom: 24%;
   left: 50%;
-  width: 170px;
-  height: 26px;
+  width: 196px;
+  height: 34px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--book-modal-forest) 72%, transparent);
-  filter: blur(12px);
-  opacity: 0.72;
-  transform: translateX(-50%) scale(1);
-  animation: bk-floor-float 4.2s ease-in-out infinite;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--book-modal-forest) 68%, transparent) 0%, transparent 72%);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -140,9 +131,9 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
+  opacity: 0.45;
   content: "";
   pointer-events: none;
-  animation: bk-dust-twinkle 3.4s ease-in-out infinite;
 }
 
 .bk-modal__book-stage::before {
@@ -166,7 +157,6 @@
 .bk-modal__book-float {
   width: 150px;
   height: 222px;
-  animation: bk-book-float 4.2s ease-in-out infinite;
 }
 
 .bk-modal__book {
@@ -391,8 +381,7 @@
   flex: 0 0 auto;
   border-radius: 50%;
   background: #9fe0c2;
-  box-shadow: 0 0 0 0 rgba(159, 224, 194, 0.58);
-  animation: bk-availability-pulse 2s ease-out infinite;
+  box-shadow: 0 0 0 3px rgba(159, 224, 194, 0.24);
 }
 
 .bk-modal__availability-count {
@@ -563,13 +552,7 @@
 }
 
 .bk-modal .bk-action__buttons .bk-modal__action-button::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.55) 50%, transparent 75%);
-  content: "";
-  transform: translateX(-120%);
-  animation: bk-button-shimmer 3.5s ease-in-out infinite;
-  pointer-events: none;
+  display: none;
 }
 
 .bk-modal .bk-action__buttons .bk-modal__action-button.is-added {

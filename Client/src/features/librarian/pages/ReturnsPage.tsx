@@ -164,6 +164,7 @@ export function ReturnsPanel() {
             total={closedMeta.total}
             onPrev={() => setPage(Math.max(1, page - 1))}
             onNext={() => setPage(Math.min(closedPages, page + 1))}
+            onPageChange={setPage}
           />}
         </div>
       )}

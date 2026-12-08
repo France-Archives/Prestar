@@ -33,10 +33,8 @@
   top: 0;
   z-index: 45;
   height: var(--header-h);
-  background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
-  -webkit-backdrop-filter: saturate(1.3) blur(14px);
-  backdrop-filter: saturate(1.3) blur(14px);
-  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+  background: var(--color-canvas);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
 }
 .app-header__inner {
   display: grid;

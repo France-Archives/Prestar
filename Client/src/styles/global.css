@@ -128,8 +128,3 @@
     transform: none;
   }
 }
-@keyframes pulse-soft {
-  50% {
-    opacity: 0.55;
-  }
-}

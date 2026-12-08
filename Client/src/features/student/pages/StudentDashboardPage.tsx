@@ -13,7 +13,7 @@ import { daysUntil, formatDate } from "@/utils/formatDate";
 import * as booksService from "@/services/booksService";
 import * as borrowingService from "@/services/borrowingService";
 import * as reportsService from "@/services/reportsService";
-import BookGrid, { fillShelfToCompleteRows } from "@/features/books/components/BookGrid";
+import BookGrid, { fillShelfToTarget } from "@/features/books/components/BookGrid";
 import { useShelfLayout } from "@/features/books/components/BookShelf";
 import PageHero from "@/components/layout/PageHero";
 import DeskCodeButton from "../components/DeskCodeButton";
@@ -21,6 +21,9 @@ import RecommendedBooks from "../components/RecommendedBooks";
 import "@/components/feedback/AttentionBanner.css";
 
 const S = ROUTES.student;
+const SCROLL_SHELF_TARGET = 24;
+const BROWSE_SHELF_LIMIT = 28;
+const CATALOG_FETCH_SIZE = 40;
 
 interface SlimAlertItem {
   id: string;
@@ -58,9 +61,9 @@ export default function StudentDashboardPage() {
   const dash = useAsync(() => reportsService.getStudentDashboard(), []);
   // Titles and pickup deadlines for books held at the desk (the dashboard summary only has ids).
   const requests = useAsync(() => borrowingService.listMyBorrowingRequests({ status: "APPROVED" }), []);
-  // Request enough real books once to fill 1-2 complete rows and top up partial shelves across 320px-1920px without refetching on sidebar toggle.
+  // Request enough real books once to supply scrollable ~24-28 book shelves without re-fetching on scroll or sidebar toggle.
   const catalog = useAsync(
-    () => booksService.listBooks({ pageSize: 36 }),
+    () => booksService.listBooks({ pageSize: CATALOG_FETCH_SIZE }),
     [],
   );
 
@@ -199,14 +202,9 @@ export default function StudentDashboardPage() {
     return book ? [{ book, loans: p.loanCount }] : [];
   });
   const popularBooks = popular.map((p) => p.book);
-  const mostBorrowedShelf = fillShelfToCompleteRows(popularBooks, books, perRow);
+  const mostBorrowedShelf = fillShelfToTarget(popularBooks, books, Math.max(perRow, SCROLL_SHELF_TARGET));
   const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} {loans === 1 ? "loan" : "loans"}</span>]));
-  const browseTarget = books.length >= perRow * 2
-    ? perRow * 2
-    : books.length >= perRow
-      ? perRow
-      : books.length;
-  const browseBooks = books.slice(0, browseTarget);
+  const browseBooks = books.slice(0, Math.max(perRow, BROWSE_SHELF_LIMIT));
 
   return (
     <div className="page">
@@ -270,6 +268,8 @@ export default function StudentDashboardPage() {
                 rankedCount={popularBooks.length}
                 books={mostBorrowedShelf}
                 meta={popularMeta}
+                scrollable
+                shelfLabel="Most borrowed this week"
               />
             )}
           </Section>
@@ -279,7 +279,13 @@ export default function StudentDashboardPage() {
           {d.recommended?.length === 0 ? (
             <p className="subtle your-books__empty">No books match your interests yet. Try adding more topics.</p>
           ) : (
-            <RecommendedBooks books={d.recommended ?? null} fillerBooks={books} perRow={perRow} />
+            <RecommendedBooks
+              books={d.recommended ?? null}
+              fillerBooks={books}
+              perRow={perRow}
+              targetCount={SCROLL_SHELF_TARGET}
+              scrollable
+            />
           )}
         </Section>
 
@@ -294,7 +300,7 @@ export default function StudentDashboardPage() {
           ) : books.length === 0 ? (
             <EmptyState title="No books are currently available." text="Visit the catalog again later." />
           ) : (
-            <BookGrid books={browseBooks} />
+            <BookGrid books={browseBooks} scrollable shelfLabel="Browse books" />
           )}
         </Section>
       </div>
