@@ -48,9 +48,22 @@ The API listens on `PORT` (default 3000).
 | `LIBRARY_TZ` | No | IANA time zone of the library (default `Asia/Manila`). Every "today" decision (due dates, overdue and its grace period, renewals, suspensions, COR validity, due-soon/overdue notices, report day boundaries) uses the calendar day in this zone, and each database session is set to it, so `CURRENT_DATE` agrees. |
 | `FRONTEND_ORIGINS` | No | Comma-separated origins allowed by CORS (default `http://localhost:5173,http://127.0.0.1:5173`) |
 | `TRUST_PROXY` | No | Number of reverse proxies in front of the API (default `1`), or an Express "trust proxy" value. Set `0` when clients reach the API directly, so they cannot fake their IP with `X-Forwarded-For` and dodge the rate limits. |
-| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | For book covers | Supabase Storage for cover images (bucket defaults to `book-covers`) |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_USER` | For email and file storage | Gmail API (OAuth2) credentials and the sender address, used for signup codes, password reset and notices. The same account's Google Drive stores COR photos and book covers, so the refresh token needs the `gmail.send` and `drive.file` scopes. |
+| `SERVER_PUBLIC_URL` | No | Public base URL of the API (for example `https://api.example.com`), used in book cover links when the website and the API are on different origins |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | Migration only | Old cover storage. Only read by the one-time `npm run migrate:drive`; remove after it. Bucket defaults to `book-covers`. |
 | `MAX_ACTIVE_BORROWS`, `MAX_COPIES_PER_BOOK`, `PICKUP_WINDOW_DAYS`, `RESERVATION_HOLD_DAYS`, `OVERDUE_GRACE_DAYS`, `RENEWAL_LIMIT`, `LOST_BOOK_FINE_DEFAULT`, `DAMAGE_FINE_MINOR`, `DAMAGE_FINE_MAJOR`, `MAX_REQUEST_DAYS`, `DEFAULT_LOAN_DAYS` | No | Default borrowing limits. Values saved by an administrator in Settings take precedence. |
+
+### Files on Google Drive
+
+COR photos and book covers are stored in the email account's Google Drive, in `Prestar/COR` and `Prestar/Covers` (created automatically). The files stay private; the server serves them.
+
+- `npm run drive:check` uploads, reads and deletes a test file to confirm Drive works.
+- While the Google app is in Testing mode, the refresh token expires every 7 days. Uploads then fail with a "File storage is unavailable" message. Get a new token in the OAuth Playground, update `GMAIL_REFRESH_TOKEN`, restart the server and run `npm run drive:check`.
+- Moving old files (once):
+  1. Back up the database, `Server/storage/cor` and the Supabase bucket.
+  2. `npm run migrate:drive:dry` shows what would move. It changes nothing.
+  3. `npm run migrate:drive` moves the files. Old copies are deleted only after the database points to Drive. It is safe to run again.
+  4. Remove the `SUPABASE_*` variables.
 
 ### Database migrations
 

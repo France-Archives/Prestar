@@ -2,10 +2,9 @@
 // Staff are told when a COR enters the review queue, not on every re-upload of a Pending one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { AcademicTerm, Notification, Student, StudentVerification, User } from "../models/index.js";
 import generateToken from "../utils/generateToken.js";
-import { resolveCorFilePath } from "../utils/fileStorage.js";
+import { deleteFromDrive, parseDriveRef } from "../utils/driveStorage.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import app from "../app.js";
 
@@ -64,7 +63,7 @@ test("COR re-uploads do not re-notify staff", async (t) => {
   const vid = first.json.id;
 
   t.after(async () => {
-    for (const f of files) await fs.promises.unlink(resolveCorFilePath(f)).catch(() => {});
+    for (const f of files) if (parseDriveRef(f)) await deleteFromDrive(parseDriveRef(f));
     await StudentVerification.destroy({ where: { user_id: made } });
     await Notification.destroy({ where: { user_id: made } });
     await Student.destroy({ where: { user_id: made } });

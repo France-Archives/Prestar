@@ -86,8 +86,9 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | GET | /api/books/top | Login | | Most borrowed books |
 | GET | /api/books/archived | CATALOG_MANAGE | | Archived books |
 | GET | /api/books/:id | Login | | Book details |
+| GET | /api/books/:id/cover | Public | | The book's cover image, streamed from Google Drive (404 if the book has no Drive cover) |
 | GET | /api/books/:id/copies | Login | /api/shelf-locator/books/:bookId/copies | Copies of a book |
-| POST | /api/books | CATALOG_MANAGE | | Create a book; optional cover image (multipart, JPEG/PNG/WebP, 5 MB) |
+| POST | /api/books | CATALOG_MANAGE | | Create a book; optional cover image (multipart, JPEG/PNG/WebP, 5 MB). A cover link in the request must be an http(s) URL or this API's own cover URL. `coverImageUrl` in responses may be an API URL (`/api/books/:id/cover?v=...`, prefixed with `SERVER_PUBLIC_URL` when set). |
 | PATCH | /api/books/:id | CATALOG_MANAGE | PUT | Edit a book, or archive/restore it (`isArchived`). A title with active loans, pickups or reservations cannot be archived. |
 | POST | /api/books/:id/copies | CATALOG_MANAGE | | Add 1 to 50 copies (`count`, `condition`, `shelfLocation`); accession numbers are generated |
 | PATCH | /api/books/copies/:copyId/status | CATALOG_MANAGE | | Set a copy to Available, Maintenance or Withdrawn, and/or its condition (Good, Damaged). Reserved, Borrowed and Withdrawn copies are locked; withdrawal is permanent. A copy made Available is offered to the reservation queue. |

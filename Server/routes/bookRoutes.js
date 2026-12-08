@@ -6,6 +6,7 @@ import {
   createBookHandler,
   getAuthorsHandler,
   getBook,
+  getBookCover,
   getBooks,
   getCategoriesHandler,
   getPublicCovers,
@@ -37,6 +38,8 @@ const catalogManage = requirePermission("CATALOG_MANAGE");
 
 // The landing page shows a few real covers before anyone signs in.
 router.get("/covers", getPublicCovers);
+// Cover image bytes (the files stay private on Drive); before authMiddleware so <img> works.
+router.get("/:id/cover", validateBookId, getBookCover);
 
 router.use(authMiddleware);
 

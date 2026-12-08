@@ -42,6 +42,21 @@ export function validateBookId(req, res, next) {
   return next();
 }
 
+const OWN_COVER_URL = /^(?:https?:\/\/[^\s]+)?\/api\/books\/\d+\/cover(?:\?[^\s]*)?$/;
+
+// Only null, "", an http(s) link or this API's own cover URL. "drive:..." must never come from a user.
+function badCover(body) {
+  for (const key of ["coverImageUrl", "cover_image"]) {
+    const v = body?.[key];
+    if (v === undefined || v === null || v === "") continue;
+    const ok = typeof v === "string" && v.length <= 2048 && (/^https?:\/\/\S+$/i.test(v.trim()) || OWN_COVER_URL.test(v.trim()));
+    if (!ok) return true;
+  }
+  return false;
+}
+
+const COVER_ERROR = "Cover image must be an http(s) link.";
+
 export function validateCreateBook(req, res, next) {
   const { title, isbn, publicationYear, year_published, price } = req.body || {};
 
@@ -73,6 +88,8 @@ export function validateCreateBook(req, res, next) {
       return res.status(400).json({ error: "Price must be a non-negative number." });
     }
   }
+
+  if (badCover(req.body)) return res.status(400).json({ error: COVER_ERROR });
 
   return next();
 }
@@ -109,6 +126,8 @@ export function validateUpdateBook(req, res, next) {
       return res.status(400).json({ error: "Price must be a non-negative number." });
     }
   }
+
+  if (badCover(req.body)) return res.status(400).json({ error: COVER_ERROR });
 
   return next();
 }

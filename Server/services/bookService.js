@@ -1,4 +1,5 @@
 // Server/services/bookService.js
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { Op, QueryTypes } from "sequelize";
 import {
   Author,
@@ -50,7 +51,7 @@ export function formatBookRow(row, availableCopiesOverride) {
     language: plain.language || null,
     price: plain.price || null,
     status: plain.status,
-    coverImageUrl: plain.cover_image || null,
+    coverImageUrl: toCoverUrl(plain.book_id, plain.cover_image),
     author: author
       ? {
           id: author.author_id,
@@ -230,7 +231,7 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
       loanCount: row.loan_count,
       isbn: row.isbn || null,
       description: row.description || null,
-      coverImageUrl: row.cover_image || null,
+      coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
       author: authorName
         ? {
             id: row.author_id,

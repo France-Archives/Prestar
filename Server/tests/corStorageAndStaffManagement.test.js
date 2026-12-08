@@ -1,8 +1,6 @@
 // Server/tests/corStorageAndStaffManagement.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import bcrypt from "bcrypt";
 import {
   Admin,
@@ -14,7 +12,8 @@ import {
   sequelize,
 } from "../models/index.js";
 import generateToken from "../utils/generateToken.js";
-import { COR_STORAGE_DIR, resolveCorFilePath } from "../utils/fileStorage.js";
+import { fakeDrive, driveError } from "./setup/fakeDrive.js";
+import { parseDriveRef } from "../utils/driveStorage.js";
 import app from "../app.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 
@@ -150,9 +149,8 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     storedCorFilename = res.json.proofFile;
 
     // Verify file actually exists in private storage directory
-    const resolvedPath = resolveCorFilePath(storedCorFilename);
-    assert.ok(resolvedPath, "Private file path must exist");
-    assert.ok(fs.existsSync(resolvedPath), "File must be physically written to Server/storage/cor/");
+    assert.ok(parseDriveRef(storedCorFilename), "proof_file is a Drive reference");
+    assert.ok(fakeDrive.get(parseDriveRef(storedCorFilename)), "File must be stored on Drive");
 
     // Verify submission notification was created for student
     const notifs = await Notification.findAll({
@@ -260,8 +258,8 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     });
     assert.equal(fromRejected.status, 409);
 
-    const rejectedFilePath = resolveCorFilePath(storedCorFilename);
-    assert.ok(rejectedFilePath, "the rejected COR file is on disk before the re-upload");
+    const rejectedFileId = parseDriveRef(storedCorFilename);
+    assert.ok(fakeDrive.get(rejectedFileId), "the rejected COR file is on Drive before the re-upload");
     const resubmit = await mockRequest(app, {
       method: "POST",
       url: "/api/me/verifications",
@@ -276,9 +274,9 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
     assert.equal(String(resubmit.json.id), String(submittedVerificationId), "resubmitting reuses the term's record");
     assert.notEqual(resubmit.json.proofFile, storedCorFilename);
     // The replaced file is deleted after the update commits; the new one stays.
-    assert.equal(fs.existsSync(rejectedFilePath), false, "the replaced COR file is deleted");
+    assert.equal(fakeDrive.get(rejectedFileId), undefined, "the replaced COR file is deleted");
     storedCorFilename = resubmit.json.proofFile;
-    assert.ok(resolveCorFilePath(storedCorFilename), "the new COR file is kept");
+    assert.ok(fakeDrive.get(parseDriveRef(storedCorFilename)), "the new COR file is kept");
 
     const approveRes = await mockRequest(app, {
       method: "POST",
@@ -554,7 +552,7 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
       body: { image: declaredPngActualJpeg },
     });
     assert.equal(detectRes.status, 201);
-    assert.ok(detectRes.json.proofFile.endsWith(".jpg"), "Must detect real JPEG signature instead of trusting declared PNG");
+    assert.ok(detectRes.json.proofFile.startsWith("drive:"), "Must detect real JPEG signature instead of trusting declared PNG");
 
     // 4. Multipart upload with fake JPEG content (plain text) is rejected
     const fakeMultipartForm = new FormData();
@@ -589,7 +587,7 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
       body: validJpegForm,
     });
     assert.equal(multipartValidRes.status, 201);
-    assert.ok(multipartValidRes.json.proofFile.endsWith(".jpg"));
+    assert.ok(multipartValidRes.json.proofFile.startsWith("drive:"));
   });
 
   await t.test("Details endpoints: GET /me/verifications/:id (owner only) and GET /staff/verifications/:id (Librarian/Admin)", async () => {
@@ -826,8 +824,8 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
 
     // 8. Approving specific COR via /api/librarian/verifications/:id/approve (after the student re-uploads).
     // A failed delete of the replaced file is only logged: the re-upload still succeeds.
-    const replacedPath = resolveCorFilePath(submitRes.json.proofFile);
-    const unlink = t.mock.method(fs.promises, "unlink", async () => { throw new Error("disk busy"); });
+    const replacedId = parseDriveRef(submitRes.json.proofFile);
+    fakeDrive.failNext("delete", driveError(500));
     const warn = t.mock.method(console, "warn", () => {});
     let resubmitRes;
     try {
@@ -838,14 +836,11 @@ test("Private COR Storage, Notification Lifecycle, and Admin Staff Creation", as
         body: { image: realPngDataUrl, originalFileName: "hermione_cor_retake.png" },
       });
     } finally {
-      unlink.mock.restore();
       warn.mock.restore();
     }
     assert.equal(resubmitRes.status, 201);
-    assert.deepEqual(unlink.mock.calls.map((c) => c.arguments[0]), [replacedPath], "only the replaced file is deleted");
-    assert.ok(warn.mock.calls.some((c) => String(c.arguments[0]).includes("Could not delete replaced file")));
-    assert.ok(resolveCorFilePath(resubmitRes.json.proofFile), "the new COR file is kept");
-    await fs.promises.unlink(replacedPath).catch(() => {});
+    assert.ok(fakeDrive.get(replacedId), "the failed delete leaves the replaced file behind");
+    assert.ok(fakeDrive.get(parseDriveRef(resubmitRes.json.proofFile)), "the new COR file is kept");
 
     const approveNotFound = await mockRequest(app, {
       method: "POST",

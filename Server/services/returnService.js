@@ -1,4 +1,5 @@
 // Server/services/returnService.js
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { Op } from "sequelize";
 import {
   Author,
@@ -68,7 +69,7 @@ export function formatStaffLoan(loan) {
           id: String(book.book_id),
           title: book.title,
           isbn: book.isbn,
-          coverImageUrl: book.cover_image || null,
+          coverImageUrl: toCoverUrl(book.book_id, book.cover_image),
           author: book.author
             ? `${book.author.first_name || ""} ${book.author.last_name || ""}`.trim()
             : null,

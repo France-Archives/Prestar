@@ -1,3 +1,4 @@
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { Op, QueryTypes } from "sequelize";
 import {
   BorrowedBook,
@@ -198,6 +199,6 @@ export async function getPopularBooksReport({ from, to, limit } = {}) {
     bookId: String(row.book_id),
     title: row.title,
     loanCount: row.loan_count,
-    coverImageUrl: row.cover_image || null,
+    coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
   }));
 }

@@ -21,6 +21,7 @@ import { assignRoles } from "../services/rbacService.js";
 import withActor from "../utils/withActor.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
+import { displayProofName } from "../utils/fileStorage.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const namePattern = /^\p{L}[\p{L}\s'.-]*$/u;
@@ -461,7 +462,7 @@ export async function getAdminStudentDetailsHandler(req, res, next) {
       termName: v.term?.name || "",
       status: v.status.toUpperCase(),
       rejectionReason: v.remarks,
-      originalFileName: v.proof_file || "",
+      originalFileName: displayProofName(v.proof_file),
       submittedAt: v.created_at.toISOString(),
       reviewedAt: v.reviewed_at ? v.reviewed_at.toISOString() : null,
       effectiveFrom: v.valid_from ? v.valid_from.toISOString() : null,

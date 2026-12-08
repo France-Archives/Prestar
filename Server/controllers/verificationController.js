@@ -1,6 +1,5 @@
 // Server/controllers/verificationController.js
-import fs from "node:fs";
-import path from "node:path";
+import crypto from "node:crypto";
 import { Op } from "sequelize";
 import {
   approveStudentVerification,
@@ -14,12 +13,8 @@ import {
 import { AcademicTerm, Student, StudentVerification, User, sequelize } from "../models/index.js";
 import { createNotification } from "../services/notificationService.js";
 import { loadAccess } from "../middleware/roleMiddleware.js";
-import {
-  detectMimeType,
-  resolveCorFilePath,
-  saveBase64CorImage,
-  verifyDiskFileSignature,
-} from "../utils/fileStorage.js";
+import { detectFileSignature, displayProofName, parseCorDataUrl } from "../utils/fileStorage.js";
+import { deleteFromDrive, downloadFromDrive, parseDriveRef, toDriveRef, uploadToDrive } from "../utils/driveStorage.js";
 
 /**
  * GET /api/academic-terms
@@ -50,7 +45,7 @@ export async function getMyVerifications(req, res, next) {
       const base = formatVerification(v);
       return {
         ...base,
-        originalFileName: v.proof_file,
+        originalFileName: displayProofName(v.proof_file),
         proofFile: v.proof_file,
       };
     });
@@ -84,7 +79,7 @@ export async function getMyVerificationDetails(req, res, next) {
     const base = formatVerification(verification);
     return res.status(200).json({
       ...base,
-      originalFileName: verification.proof_file,
+      originalFileName: displayProofName(verification.proof_file),
       proofFile: verification.proof_file,
     });
   } catch (error) {
@@ -99,8 +94,8 @@ export async function getMyVerificationDetails(req, res, next) {
 export async function submitVerification(req, res, next) {
   try {
     const userId = req.user.id;
-    let storedFileName = null;
     let originalFileName = "cor_proof.jpg";
+    let upload; // { buffer, mimeType, ext }
 
     const candidateData =
       req.body?.image ||
@@ -112,36 +107,24 @@ export async function submitVerification(req, res, next) {
       typeof candidateData === "string" &&
       candidateData.startsWith("data:image/");
 
-    // 1. Check if uploaded via multer (multipart/form-data)
+    // 1. Uploaded via multer (multipart/form-data, memory storage)
     if (req.file) {
-      if (req.file.size === 0) {
+      if (!req.file.buffer?.length) {
         return res.status(400).json({ error: "Uploaded file cannot be empty." });
       }
-      if (req.file.path) {
-        const signature = await verifyDiskFileSignature(req.file.path);
-        if (!signature) {
-          try {
-            if (fs.existsSync(req.file.path)) {
-              await fs.promises.unlink(req.file.path);
-            }
-          } catch (_) {}
-          return res.status(400).json({
-            error: "Invalid file content. Real file signature does not match allowed image types (JPEG, PNG, WebP).",
-          });
-        }
+      const signature = detectFileSignature(req.file.buffer);
+      if (!signature) {
+        return res.status(400).json({
+          error: "Invalid file content. Real file signature does not match allowed image types (JPEG, PNG, WebP).",
+        });
       }
-      storedFileName = req.file.filename;
+      upload = { buffer: req.file.buffer, ...signature };
       originalFileName = req.file.originalname;
     }
-    // 2. Check if sent as base64 / data URL (e.g. from camera capture)
+    // 2. Sent as base64 / data URL (e.g. from camera capture)
     else if (isDataUrl) {
-      const saved = await saveBase64CorImage(
-        userId,
-        candidateData,
-        req.body?.originalFileName || "camera_cor.jpg"
-      );
-      storedFileName = saved.filename;
-      originalFileName = saved.originalName;
+      upload = parseCorDataUrl(candidateData);
+      originalFileName = req.body?.originalFileName || "camera_cor.jpg";
     }
     // 3. Reject empty or invalid submissions
     else {
@@ -153,7 +136,6 @@ export async function submitVerification(req, res, next) {
     // COR always attaches to the admin-managed Active term
     const term = await getActiveTerm();
     if (!term) {
-      await fs.promises.unlink(resolveCorFilePath(storedFileName)).catch(() => {});
       return res.status(409).json({ error: "There is no active academic term yet. Please try again once the library opens the term." });
     }
 
@@ -165,51 +147,74 @@ export async function submitVerification(req, res, next) {
       },
     });
 
+    const alreadyApproved = () => res.status(409).json({
+      error: `Your COR for ${term.term_name || "this term"} is already approved. You can upload a new one next term.`,
+    });
+    // Cheap pre-check so an approved COR never costs a Drive upload (the row lock below is the real guard).
+    if (verification?.status === "Approved") return alreadyApproved();
+
+    let newId;
+    try {
+      newId = await uploadToDrive({
+        buffer: upload.buffer,
+        name: `cor_${userId}_${Date.now()}_${crypto.randomBytes(8).toString("hex")}${upload.ext}`,
+        mimeType: upload.mimeType,
+        folder: "COR",
+      });
+    } catch (uploadErr) {
+      if (uploadErr.status === 502 || uploadErr.status === 503) {
+        return res.status(uploadErr.status).json({ error: uploadErr.message });
+      }
+      throw uploadErr;
+    }
+    const storedFileName = toDriveRef(newId);
+
     // A re-upload of a COR that is still Pending is already in the review queue: staff were told once.
     let alreadyQueued = false;
-    if (verification) {
-      // Row lock: a COR approved while this upload was in flight is never reset to Pending, and
-      // the file replaced is exactly the one this update overwrote (even with concurrent uploads).
-      let replacedFile = null;
-      const replaced = await sequelize.transaction(async (transaction) => {
-        const locked = await StudentVerification.findByPk(verification.verification_id, { transaction, lock: transaction.LOCK.UPDATE });
-        if (locked.status === "Approved") return null;
-        replacedFile = locked.proof_file;
-        alreadyQueued = locked.status === "Pending";
-        return locked.update({
+    let replacedFile = null;
+    try {
+      if (verification) {
+        // Row lock: a COR approved while this upload was in flight is never reset to Pending, and
+        // the file replaced is exactly the one this update overwrote (even with concurrent uploads).
+        const replaced = await sequelize.transaction(async (transaction) => {
+          const locked = await StudentVerification.findByPk(verification.verification_id, { transaction, lock: transaction.LOCK.UPDATE });
+          if (locked.status === "Approved") return null;
+          replacedFile = locked.proof_file;
+          alreadyQueued = locked.status === "Pending";
+          return locked.update({
+            proof_file: storedFileName,
+            status: "Pending",
+            submitted_at: new Date(),
+            reviewed_by: null,
+            reviewed_at: null,
+            valid_from: null,
+            valid_until: null,
+            remarks: null,
+          }, { transaction });
+        });
+        if (!replaced) {
+          await deleteFromDrive(newId);
+          return alreadyApproved();
+        }
+        verification = replaced;
+      } else {
+        verification = await StudentVerification.create({
+          user_id: userId,
+          term_id: term.term_id,
           proof_file: storedFileName,
           status: "Pending",
           submitted_at: new Date(),
-          reviewed_by: null,
-          reviewed_at: null,
-          valid_from: null,
-          valid_until: null,
-          remarks: null,
-        }, { transaction });
-      });
-      if (!replaced) {
-        await fs.promises.unlink(resolveCorFilePath(storedFileName)).catch(() => {});
-        return res.status(409).json({
-          error: `Your COR for ${term.term_name || "this term"} is already approved. You can upload a new one next term.`,
         });
       }
-      verification = replaced;
-      // After commit: the old document is no longer referenced. A failed delete only leaves a stray file.
-      if (replacedFile && replacedFile !== storedFileName) {
-        const oldPath = resolveCorFilePath(replacedFile);
-        if (oldPath) {
-          await fs.promises.unlink(oldPath).catch((err) => console.warn(`[COR] Could not delete replaced file ${replacedFile}:`, err.message));
-        }
-      }
-    } else {
-      verification = await StudentVerification.create({
-        user_id: userId,
-        term_id: term.term_id,
-        proof_file: storedFileName,
-        status: "Pending",
-        submitted_at: new Date(),
-      });
+    } catch (dbErr) {
+      await deleteFromDrive(newId); // no orphan on Drive
+      throw dbErr;
     }
+
+    // After commit: the old document is no longer referenced. A legacy (non-Drive) value is left alone;
+    // deleteFromDrive never throws, a failure only leaves a stray file.
+    const oldId = parseDriveRef(replacedFile);
+    if (oldId && oldId !== newId) await deleteFromDrive(oldId);
 
     // Create notification for student
     try {
@@ -304,7 +309,7 @@ export function formatStaffVerification(verification) {
 
   return {
     ...base,
-    originalFileName: v.proof_file,
+    originalFileName: displayProofName(v.proof_file),
     proofFile: v.proof_file,
     student: studentUser
       ? {
@@ -540,23 +545,26 @@ export async function streamVerificationDocument(req, res, next) {
       return res.status(403).json({ error: "You are not authorized to view this document." });
     }
 
-    const filePath = resolveCorFilePath(verification.proof_file);
-    if (!filePath) {
-      return res.status(404).json({
-        error: "Document file not found in storage.",
-        fileName: verification.proof_file,
-      });
+    const notFound = () => res.status(404).json({ error: "Document file not found in storage." });
+    const fileId = parseDriveRef(verification.proof_file);
+    if (!fileId) return notFound();
+
+    let buffer;
+    try {
+      buffer = await downloadFromDrive(fileId);
+    } catch (driveErr) {
+      if (driveErr.status === 502 || driveErr.status === 503) {
+        return res.status(driveErr.status).json({ error: driveErr.message });
+      }
+      throw driveErr;
     }
+    const signature = buffer && detectFileSignature(buffer);
+    if (!signature) return notFound();
 
-    const mimeType = detectMimeType(filePath);
-    res.setHeader("Content-Type", mimeType);
-    res.setHeader("Content-Disposition", `inline; filename="${path.basename(filePath)}"`);
+    res.setHeader("Content-Type", signature.mimeType);
+    res.setHeader("Content-Disposition", `inline; filename="cor-${verification.verification_id}${signature.ext}"`);
     res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate");
-
-    const fileStream = fs.createReadStream(filePath);
-    // Without this, a file that vanishes or can't be read emits an unhandled 'error' and crashes the server.
-    fileStream.on("error", (error) => (res.headersSent ? res.destroy(error) : next(error)));
-    fileStream.pipe(res);
+    return res.end(buffer);
   } catch (error) {
     return next(error);
   }

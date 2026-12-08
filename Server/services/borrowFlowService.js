@@ -1,4 +1,5 @@
 // Server/services/borrowFlowService.js
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { Op, QueryTypes, UniqueConstraintError } from "sequelize";
 import {
   Author,
@@ -1582,7 +1583,7 @@ export async function listMyBorrowedBooks(userId, { status }) {
       book: {
         id: loan.book?.book_id,
         title: loan.book?.title,
-        coverImageUrl: loan.book?.cover_image || null,
+        coverImageUrl: toCoverUrl(loan.book?.book_id, loan.book?.cover_image),
         author: loan.book?.author
           ? `${loan.book.author.first_name} ${loan.book.author.last_name}`
           : null,

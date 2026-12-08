@@ -1,4 +1,5 @@
 // Server/services/shelfLocatorService.js
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { Op, QueryTypes } from "sequelize";
 import {
   Author,
@@ -83,7 +84,7 @@ export function formatCopyItem(copy) {
           bookId: Number(book.book_id),
           title: book.title,
           isbn: book.isbn,
-          coverImageUrl: book.cover_image || null,
+          coverImageUrl: toCoverUrl(book.book_id, book.cover_image),
           publisher: book.publisher || null,
           publicationYear: book.year_published || null,
           status: book.status,
@@ -317,7 +318,7 @@ export async function getBooksWithShelfCopies({
       bookId: Number(plain.book_id),
       title: plain.title,
       isbn: plain.isbn,
-      coverImageUrl: plain.cover_image || null,
+      coverImageUrl: toCoverUrl(plain.book_id, plain.cover_image),
       publisher: plain.publisher || null,
       publicationYear: plain.year_published || null,
       category: plain.category
@@ -473,7 +474,7 @@ export async function getBookCopies(bookId) {
       bookId: Number(book.book_id),
       title: book.title,
       isbn: book.isbn,
-      coverImageUrl: book.cover_image || null,
+      coverImageUrl: toCoverUrl(book.book_id, book.cover_image),
       publisher: book.publisher || null,
       category: book.category ? book.category.category_name : null,
       author: authorName,
