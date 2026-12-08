@@ -4,6 +4,7 @@ import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface ModalProps {
   title: string;
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -20,6 +21,7 @@ interface ModalProps {
 
 export default function Modal({
   title,
+  subtitle,
   onClose,
   children,
   footer,
@@ -105,7 +107,10 @@ export default function Modal({
         tabIndex={-1}
       >
         <div className="dialog-head">
-          <h2 id={titleId}>{title}</h2>
+          <div className="dialog-head__text">
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p className="dialog-subtitle">{subtitle}</p>}
+          </div>
           <button type="button" className="link-btn" onClick={onClose} aria-label="Close dialog" disabled={closeBlocked}>
             ✕
           </button>

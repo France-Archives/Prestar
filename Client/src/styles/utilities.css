@@ -770,73 +770,102 @@ div.card:has(> .table-wrap) {
 
 .interest-selector {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
 }
 .interest-chip {
   display: flex;
+  width: 100%;
   min-width: 0;
-  min-height: 48px;
+  height: 100%;
+  min-height: 54px;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 9px;
+  padding: 10px 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-paper);
+  background: var(--color-cream);
   color: var(--color-forest-deep);
-  font: inherit;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+.interest-chip__icon {
+  flex: 0 0 auto;
+  color: var(--color-amber-ink);
+  transition: color 140ms ease;
+}
+.interest-chip__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.interest-chip__check {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--color-cream);
 }
 .interest-chip:hover:not(:disabled) {
-  border-color: var(--color-green);
-  background: color-mix(in srgb, var(--color-mist) 45%, var(--color-paper));
-  transform: translateY(-1px);
+  border-color: var(--color-forest);
+  background: var(--color-paper);
+}
+.interest-chip:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .interest-chip:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-green) 35%, transparent);
+  outline: 2px solid var(--color-amber);
   outline-offset: 2px;
 }
 .interest-chip.is-selected {
-  border-color: var(--color-green);
-  background: var(--color-mist);
-  box-shadow: inset 0 0 0 1px var(--color-green);
-  color: var(--color-forest-deep);
+  border-color: var(--color-forest);
+  background: var(--color-forest);
+  color: var(--color-cream);
+  font-weight: 600;
 }
-.interest-chip.is-selected svg {
-  flex: 0 0 auto;
-  color: var(--color-green);
+.interest-chip.is-selected:hover:not(:disabled) {
+  border-color: var(--color-forest-deep);
+  background: var(--color-forest-deep);
+  color: var(--color-cream);
+}
+.interest-chip.is-selected .interest-chip__icon {
+  color: var(--color-cream);
 }
 .interest-chip:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .interest-selector-skeleton {
-  max-width: 760px;
-}
-@media (max-width: 900px) {
-  .interest-selector {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  width: 100%;
 }
 @media (max-width: 640px) {
   .interest-selector {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 359.98px) {
   .interest-selector {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .interest-chip {
+  .interest-chip,
+  .interest-chip__icon {
     transition: none;
   }
-  .interest-chip:hover:not(:disabled) {
+  .interest-chip:active:not(:disabled) {
     transform: none;
   }
 }
@@ -873,13 +902,22 @@ div.card:has(> .table-wrap) {
 .dialog-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 16px 22px;
   border-bottom: 1px solid var(--color-line-soft);
 }
+.dialog-head__text {
+  min-width: 0;
+}
 .dialog-head h2 {
   font-size: 1.25rem;
+}
+.dialog-subtitle {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 .dialog-head .link-btn {
   display: grid;
