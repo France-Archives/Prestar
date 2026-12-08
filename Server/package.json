@@ -13,6 +13,7 @@
     "clean:test-data:dry": "node scripts/cleanTestData.js --dry-run",
     "drive:check": "node scripts/driveCheck.js",
     "xendit:check": "node scripts/xenditCheck.js",
+    "migrate": "node scripts/migrate.js",
     "migrate:drive": "node scripts/migrateToDrive.js",
     "migrate:drive:dry": "node scripts/migrateToDrive.js --dry-run",
     "test:db": "TEST_DB_NAME=${TEST_DB_NAME:-prestar_test} node scripts/createTestDb.js",
@@ -39,5 +40,8 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

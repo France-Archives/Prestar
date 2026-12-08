@@ -81,10 +81,11 @@ COR photos and book covers are stored in the email account's Google Drive, in `P
 
 ### Database migrations
 
-The SQL files in `Server/migrations/` are applied by hand, in file-name order, for example with `psql -d prestar -f migrations/<file>.sql`. Back up the database first.
+`npm run migrate` (in `Server/`) applies the files in `Server/migrations/` that have not run yet, in file-name order, and records each one in the `schema_migrations` table. Back up the database first. It uses `DATABASE_URL` if set, otherwise `DB_*` from `Server/.env`.
 
-- **Fresh database:** apply `20261001_base_schema.sql` (the full production schema) and then every later file in order, **except** `20261007_add_signup_proof_bytea.sql` and `20261008_fix_users_student_id_default.sql`. Those two change tables that the base schema no longer has.
-- **Existing database:** do not apply `20261001_base_schema.sql`. Apply the files you have not applied yet, in order. For a database from before the RBAC release, that is `20261203_rbac.sql`, `20261204_colleges_courses.sql`, `20261205_reservation_request_link.sql`, `20261206_system_settings.sql`, `20261207_single_active_term.sql`, `20261208_circulation_notices.sql`, `20261210_users_token_version_and_lockout.sql`, `20261212_copy_withdrawn_status.sql` and `20261214_void_payments.sql`.
+- **Fresh database:** `npm run migrate` builds everything: the base schema (`20261001_base_schema.sql`) and every later file, except `20261007` and `20261008`, which change tables the base schema no longer has.
+- **Existing database with no history yet** (set up before this command existed): the command refuses to guess. If the database already has every migration, run `npm run migrate -- --baseline` once to record them; otherwise apply the missing files by hand first.
+- After that, run `npm run migrate` whenever a new file is added.
 
 ### First administrator
 
@@ -132,3 +133,13 @@ npm run lint
 npx vitest run
 npm run build
 ```
+
+## Deployment (Render + Vercel)
+
+The server and PostgreSQL run on Render; the client runs on Vercel. Vercel forwards `/api/*` to Render (`Client/vercel.json`), so the browser sees one site: the login cookie stays first-party and no CORS setup is needed.
+
+1. **Render database:** create a PostgreSQL instance. From your computer, run `DATABASE_URL="<External Database URL>" DB_SSL=true npm run migrate` in `Server/`, then `npm run create-admin` against the same database.
+2. **Render web service:** root directory `Server`, build `npm ci`, start `npm start`. Environment: everything in `Server/.env.example`, with `NODE_ENV=production`, `DB_*` from the Render database (Internal), `DB_SSL=true`, `TRUST_PROXY=2` (Vercel, then Render's proxy), `FRONTEND_ORIGINS`, `APP_PUBLIC_URL` and `SERVER_PUBLIC_URL` set to the Vercel address (`https://...`).
+3. **Vercel:** root directory `Client`, framework Vite. Leave `VITE_API_BASE_URL` unset. Put the Render service address in `Client/vercel.json` in place of `YOUR-RENDER-SERVICE`.
+4. **Xendit:** in the dashboard, set the payment-session webhook URL to `https://<vercel address>/api/payments/xendit/webhook` and the callback token to `XENDIT_WEBHOOK_TOKEN`.
+5. Both hosts redeploy on every push to the connected branch. Database changes are not automatic: run `npm run migrate` against the Render database after adding a migration.
