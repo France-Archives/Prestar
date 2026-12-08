@@ -135,6 +135,21 @@ describe("auth hardening (token version, lockout, reset)", () => {
     assert.equal((await login(user.email, "Secret123")).status, 200);
   });
 
+  it("a password reset lifts a failed-login lock, so the new password works at once", async () => {
+    const login = freshLogin();
+    const user = await makeUser("resetlock");
+    for (let i = 0; i < 5; i += 1) await login(user.email, "WrongPass1");
+    assert.ok((await User.unscoped().findByPk(user.user_id)).locked_until, "locked");
+    await EmailOtp.create({
+      email: user.email,
+      otp_hash: await bcrypt.hash("135790", 4),
+      signup_payload: { purpose: "password_reset" },
+      expires_at: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    await verifyAndResetPassword(user.email, "135790", "NewSecret456");
+    assert.equal((await login(user.email, "NewSecret456")).status, 200);
+  });
+
   it("a successful login resets the failure counter", async () => {
     const login = freshLogin();
     const user = await makeUser("resetcount");

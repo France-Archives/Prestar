@@ -223,8 +223,9 @@ export async function verifyAndResetPassword(emailInput, otpInput, newPassword, 
 
       const newHash = await bcrypt.hash(newPassword, PASSWORD_COST);
       // Bumping token_version logs out every session issued before the reset.
+      // The emailed code proves ownership, so it also lifts a failed-login lock.
       await user.update(
-        { password_hash: newHash, token_version: database.literal("token_version + 1") },
+        { password_hash: newHash, token_version: database.literal("token_version + 1"), failed_login_count: 0, locked_until: null },
         { transaction: t },
       );
       await otpRecord.destroy({ transaction: t });
