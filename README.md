@@ -69,7 +69,7 @@ Students can pay a fine with GCash, Maya or card on Xendit's hosted page (Paymen
 
 ### Files on Google Drive
 
-COR photos and book covers are stored in the email account's Google Drive, in `Prestar/COR` and `Prestar/Covers` (created automatically). The files stay private; the server serves them.
+COR photos, book covers and profile photos are stored in the email account's Google Drive, in `Prestar/COR`, `Prestar/Covers` and `Prestar/Avatars` (created automatically). The files stay private; the server serves them. Profile photos are shown only to signed-in users (`GET /api/auth/avatar/:userId`).
 
 - `npm run drive:check` uploads, reads and deletes a test file to confirm Drive works.
 - While the Google app is in Testing mode, the refresh token expires every 7 days. Uploads then fail with a "File storage is unavailable" message. Get a new token in the OAuth Playground, update `GMAIL_REFRESH_TOKEN`, restart the server and run `npm run drive:check`.

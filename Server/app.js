@@ -33,7 +33,6 @@ import {
   updateMyInterestsHandler,
   getRecommendedBooksHandler,
 } from "./controllers/interestController.js";
-import { AVATAR_DIR, AVATAR_URL_PREFIX } from "./services/avatarStorageService.js";
 
 const app = express();
 // Number of reverse proxies in front of the app, so req.ip (and the rate limiters) see the real client.
@@ -107,20 +106,6 @@ app.use("/api/authors", authorRoutes);
 // Shelf locator & inventory management routes
 app.use("/api/shelf-locator", shelfLocatorRoutes);
 app.use("/api/shelf-locations", shelfLocatorRoutes);
-
-// Uploaded profile avatars (safe random filenames served same-origin under /api)
-app.use(
-  AVATAR_URL_PREFIX,
-  express.static(AVATAR_DIR, {
-    maxAge: "7d",
-    immutable: true,
-    dotfiles: "deny",
-    index: false,
-    setHeaders: (res) => {
-      res.setHeader("X-Content-Type-Options", "nosniff");
-    },
-  }),
-);
 
 // Audit logs list endpoint
 app.get("/api/audit-logs", authMiddleware, requirePermission("AUDIT_VIEW"), getAuditLogsHandler);

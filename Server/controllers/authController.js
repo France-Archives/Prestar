@@ -8,7 +8,7 @@ import { getDashboardRoute } from "../utils/roleRoutes.js";
 import { getUserInterests } from "../services/interestService.js";
 import { findActiveSuspension } from "../services/borrowEligibilityService.js";
 import { accountStatusCode, canSignIn } from "../utils/accountStatus.js";
-import { deleteStoredAvatar, saveAvatarBuffer } from "../services/avatarStorageService.js";
+import { deleteStoredAvatar, loadAvatar, saveAvatarBuffer, toAvatarUrl } from "../services/avatarStorageService.js";
 
 const COOKIE_NAME = "auth_token";
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -109,7 +109,7 @@ export async function getCurrentUser(req, res) {
       firstName: user.first_name,
       lastName: user.last_name,
       displayName: `${user.first_name || ""} ${user.last_name || ""}`.trim(),
-      avatarUrl: user.avatar_url ?? null,
+      avatarUrl: toAvatarUrl(user.user_id, user.avatar_url),
       interests,
       student: student ? {
         id: student.user_id,
@@ -188,7 +188,7 @@ export async function updateProfile(req, res) {
 }
 
 export async function uploadAvatar(req, res) {
-  let savedUrl = null;
+  let savedRef = null;
   try {
     if (!req.file?.buffer) {
       return res.status(400).json({ error: "No image file uploaded." });
@@ -199,25 +199,21 @@ export async function uploadAvatar(req, res) {
       return res.status(401).json({ error: "User not found." });
     }
 
-    const { avatarUrl } = await saveAvatarBuffer(req.file.buffer);
-    savedUrl = avatarUrl;
-
-    const previousUrl = user.avatar_url;
-    await user.update({ avatar_url: avatarUrl });
-
-    if (previousUrl && previousUrl !== avatarUrl) {
-      await deleteStoredAvatar(previousUrl);
-    }
+    savedRef = await saveAvatarBuffer(req.file.buffer, user.user_id);
+    const previousRef = user.avatar_url;
+    await user.update({ avatar_url: savedRef });
+    const avatarUrl = toAvatarUrl(user.user_id, savedRef);
+    savedRef = null; // saved: keep it even if a later step fails
+    if (previousRef) await deleteStoredAvatar(previousRef);
 
     return res.status(200).json({
       data: { avatarUrl },
       avatarUrl,
     });
   } catch (error) {
-    if (savedUrl) {
-      await deleteStoredAvatar(savedUrl);
-    }
-    if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    if (savedRef) await deleteStoredAvatar(savedRef);
+    // 4xx: bad file; 502/503: Drive is down or the Google token expired.
+    if (Number.isInteger(error.status) && error.status >= 400 && error.status < 600) {
       return res.status(error.status).json({ error: error.message });
     }
     console.error("Avatar upload failed:", error);
@@ -246,5 +242,21 @@ export async function deleteAvatar(req, res) {
   } catch (error) {
     console.error("Avatar delete failed:", error);
     return res.status(500).json({ error: "Internal server error." });
+  }
+}
+
+// GET /api/auth/avatar/:userId: a user's profile photo, streamed from Drive (signed-in users only).
+export async function getAvatar(req, res, next) {
+  try {
+    const userId = Number(req.params.userId);
+    if (!Number.isSafeInteger(userId) || userId < 1) return res.status(404).json({ error: "Photo not found." });
+    const user = await User.findByPk(userId, { attributes: ["user_id", "avatar_url"] });
+    const avatar = user && await loadAvatar(user.avatar_url);
+    if (!avatar) return res.status(404).json({ error: "Photo not found." });
+    res.set({ "Content-Type": avatar.mimeType, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+    return res.status(200).end(avatar.buffer);
+  } catch (error) {
+    if (error?.status) return res.status(error.status).json({ error: error.message });
+    return next(error);
   }
 }

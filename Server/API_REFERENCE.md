@@ -63,6 +63,9 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | POST | /api/auth/logout | Public | | Clear the cookie |
 | GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
 | PATCH | /api/auth/me | Login | /api/auth/profile | Update own profile |
+| POST | /api/auth/me/avatar | Login | | Upload a profile photo (multipart field `avatar`, JPEG/PNG/WebP, max 2 MB). Stored on Google Drive (`Prestar/Avatars`); replaces and deletes the old one. Returns `avatarUrl`. 503 when Drive is unavailable |
+| DELETE | /api/auth/me/avatar | Login | | Remove the profile photo |
+| GET | /api/auth/avatar/:userId | Login | | The user's profile photo, streamed from Drive; 404 when there is none. `avatarUrl` in `/auth/me` points here |
 | POST | /api/auth/forgot-password | Public, rate limited | | Email a password reset code |
 | POST | /api/auth/reset-password | Public, rate limited | | Set a new password with the emailed code; signs out every older session |
 | POST | /api/otp/request | Public, rate limited | | Request an email verification code |

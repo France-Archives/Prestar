@@ -1,86 +1,38 @@
 // Server/services/avatarStorageService.js
-import crypto from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+// Profile photos live in the private Drive folder Prestar/Avatars; the DB keeps "drive:<fileId>".
+import { deleteFromDrive, downloadFromDrive, parseDriveRef, toDriveRef, uploadToDrive } from "../utils/driveStorage.js";
+import { detectFileSignature } from "../utils/fileStorage.js";
 
-export const AVATAR_URL_PREFIX = "/api/uploads/avatars/";
-export const AVATAR_DIR = fileURLToPath(new URL("../uploads/avatars/", import.meta.url));
+const AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-const SAFE_FILENAME_RE = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
-
-/**
- * Inspects file magic bytes to verify the buffer is a genuine JPEG, PNG, or WebP image.
- * Returns the canonical file extension ("jpg" | "png" | "webp") or null if unrecognized.
- */
-export function detectImageExtension(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
-
-  // JPEG: FF D8 FF
-  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return "jpg";
-  }
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buffer[0] === 0x89
-    && buffer[1] === 0x50
-    && buffer[2] === 0x4e
-    && buffer[3] === 0x47
-    && buffer[4] === 0x0d
-    && buffer[5] === 0x0a
-    && buffer[6] === 0x1a
-    && buffer[7] === 0x0a
-  ) {
-    return "png";
-  }
-
-  // WebP: "RIFF" .... "WEBP"
-  if (
-    buffer.subarray(0, 4).toString("ascii") === "RIFF"
-    && buffer.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "webp";
-  }
-
-  return null;
-}
-
-/** Validates real image bytes and saves the avatar under a safe random filename. */
-export async function saveAvatarBuffer(buffer) {
-  const ext = detectImageExtension(buffer);
-  if (!ext) {
+/** Validates real image bytes, uploads them to Drive and returns the "drive:<id>" reference. */
+export async function saveAvatarBuffer(buffer, userId) {
+  const sig = detectFileSignature(buffer);
+  if (!sig || !AVATAR_TYPES.has(sig.mimeType)) {
     const error = new Error("Invalid image file. Only JPEG, PNG, and WebP images are allowed.");
     error.status = 400;
     throw error;
   }
-
-  await mkdir(AVATAR_DIR, { recursive: true });
-  const filename = `${crypto.randomBytes(16).toString("hex")}.${ext}`;
-  const fullPath = path.join(AVATAR_DIR, filename);
-  await writeFile(fullPath, buffer);
-
-  return {
-    filename,
-    avatarUrl: `${AVATAR_URL_PREFIX}${filename}`,
-  };
+  const fileId = await uploadToDrive({ buffer, name: `avatar_${userId}_${Date.now()}${sig.ext}`, mimeType: sig.mimeType, folder: "Avatars" });
+  return toDriveRef(fileId);
 }
 
-/** Safely deletes a previously stored local avatar file if it belongs to AVATAR_DIR. */
-export async function deleteStoredAvatar(avatarUrl) {
-  if (typeof avatarUrl !== "string" || !avatarUrl.startsWith(AVATAR_URL_PREFIX)) {
-    return;
-  }
-  const filename = avatarUrl.slice(AVATAR_URL_PREFIX.length);
-  if (!SAFE_FILENAME_RE.test(filename)) {
-    return;
-  }
-  const fullPath = path.join(AVATAR_DIR, filename);
-  try {
-    await unlink(fullPath);
-  } catch (err) {
-    if (err?.code !== "ENOENT") {
-      console.error("Failed to delete old avatar file:", err.message);
-    }
-  }
+/** Deletes a stored avatar from Drive; anything else (e.g. an old local path) is ignored. Never throws. */
+export async function deleteStoredAvatar(ref) {
+  const fileId = parseDriveRef(ref);
+  if (fileId) await deleteFromDrive(fileId);
+}
+
+/** The URL the client shows; ?v changes with every new photo so browsers can cache it forever. */
+export function toAvatarUrl(userId, ref) {
+  const fileId = parseDriveRef(ref);
+  return fileId ? `/api/auth/avatar/${userId}?v=${fileId}` : null;
+}
+
+/** Image bytes + type for a stored avatar, or null when there is none. */
+export async function loadAvatar(ref) {
+  const fileId = parseDriveRef(ref);
+  const buffer = fileId && await downloadFromDrive(fileId);
+  const sig = buffer && detectFileSignature(buffer);
+  return sig && AVATAR_TYPES.has(sig.mimeType) ? { buffer, mimeType: sig.mimeType } : null;
 }

@@ -2,6 +2,7 @@
 import { Router } from "express";
 import {
   deleteAvatar,
+  getAvatar,
   getCurrentUser,
   login,
   logout,
@@ -48,6 +49,7 @@ router.patch("/me",        authMiddleware, validateProfileUpdate, updateProfile)
 router.patch("/profile",   authMiddleware, validateProfileUpdate, updateProfile);
 router.post("/me/avatar",  authMiddleware, handleAvatarUpload, uploadAvatar);
 router.delete("/me/avatar", authMiddleware, deleteAvatar);
+router.get("/avatar/:userId", authMiddleware, getAvatar);
 
 // Password reset (unauthenticated)
 router.post("/forgot-password", forgotPasswordLimiter, forgotPasswordHandler);

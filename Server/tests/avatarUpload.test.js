@@ -2,12 +2,11 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { access } from "node:fs/promises";
-import path from "node:path";
 import jwt from "jsonwebtoken";
 import app from "../app.js";
 import { User, sequelize } from "../models/index.js";
-import { AVATAR_DIR, AVATAR_URL_PREFIX, deleteStoredAvatar } from "../services/avatarStorageService.js";
+import { fakeDrive, driveError } from "./setup/fakeDrive.js";
+import { setDriveClient } from "../utils/driveStorage.js";
 
 // Minimal valid 1x1 PNG (67 bytes)
 const VALID_PNG = Buffer.from(
@@ -25,21 +24,12 @@ const VALID_WEBP = Buffer.concat([
   Buffer.alloc(18, 0),
 ]);
 
-async function fileExists(fullPath) {
-  try {
-    await access(fullPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 describe("Profile Avatar Upload & Delete Endpoints", () => {
   let server;
   let base;
   let testUser;
   let token;
-  const createdAvatarUrls = [];
+  let otherUser;
   const suffix = Date.now();
   const jwtSecret = process.env.JWT_SECRET || "prestar_jwt_dev_secret_2026";
 
@@ -62,6 +52,13 @@ describe("Profile Avatar Upload & Delete Endpoints", () => {
       email_verified: true,
     });
 
+    fakeDrive.reset();
+    setDriveClient(fakeDrive);
+    otherUser = await User.create({
+      first_name: "Other", last_name: `Viewer_${suffix}`, email: `avatar_other_${suffix}@wmsu.edu.ph`,
+      password_hash: "dummyhash123", role: "Student", status: "Active", email_verified: true,
+    });
+
     token = jwt.sign(
       { id: testUser.user_id, role: "Student", email: testUser.email, token_version: 0 },
       jwtSecret,
@@ -70,11 +67,8 @@ describe("Profile Avatar Upload & Delete Endpoints", () => {
   });
 
   after(async () => {
-    for (const url of createdAvatarUrls) {
-      await deleteStoredAvatar(url);
-    }
     if (testUser) {
-      await User.destroy({ where: { user_id: testUser.user_id } });
+      await User.destroy({ where: { user_id: [testUser.user_id, otherUser?.user_id].filter(Boolean) } });
     }
     if (server) {
       await new Promise((resolve) => server.close(resolve));
@@ -135,70 +129,80 @@ describe("Profile Avatar Upload & Delete Endpoints", () => {
     assert.match(res.body.error, /2 MB/i);
   });
 
-  it("4. Uploads valid avatar, serves it, exposes avatarUrl on GET /auth/me, and deletes old file on replace", async () => {
-    const first = await postAvatar({
-      buffer: VALID_PNG,
-      filename: "photo.png",
-      mimeType: "image/png",
-    });
+  it("4. Uploads to Drive Prestar/Avatars, serves it through the API, and deletes the old photo on replace", async () => {
+    const first = await postAvatar({ buffer: VALID_PNG, filename: "photo.png", mimeType: "image/png" });
     assert.equal(first.status, 200);
     const firstUrl = first.body.data?.avatarUrl;
-    assert.ok(firstUrl && firstUrl.startsWith(AVATAR_URL_PREFIX) && firstUrl.endsWith(".png"));
-    createdAvatarUrls.push(firstUrl);
+    assert.match(firstUrl, new RegExp(`^/api/auth/avatar/${testUser.user_id}\\?v=[A-Za-z0-9_-]+$`));
+    const firstId = firstUrl.split("?v=")[1];
+    assert.equal(fakeDrive.filesIn("Avatars").length, 1);
+    assert.ok(fakeDrive.get(firstId), "file is on Drive");
+    assert.equal((await User.findByPk(testUser.user_id)).avatar_url, `drive:${firstId}`);
 
-    const firstFile = path.join(AVATAR_DIR, firstUrl.slice(AVATAR_URL_PREFIX.length));
-    assert.equal(await fileExists(firstFile), true, "uploaded PNG should exist on disk");
-
-    // GET /api/auth/me returns avatarUrl
-    const meRes = await fetch(`${base}/api/auth/me`, {
-      headers: { Cookie: `auth_token=${token}` },
-    });
-    assert.equal(meRes.status, 200);
-    const meBody = await meRes.json();
+    const meBody = await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: `auth_token=${token}` } })).json();
     assert.equal(meBody.data.avatarUrl, firstUrl);
 
-    // Static serving returns the file
-    const staticRes = await fetch(`${base}${firstUrl}`);
-    assert.equal(staticRes.status, 200);
+    const img = await fetch(`${base}${firstUrl}`, { headers: { Cookie: `auth_token=${token}` } });
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await img.arrayBuffer()), VALID_PNG);
 
-    // Replace with WebP -> old PNG must be deleted
-    const second = await postAvatar({
-      buffer: VALID_WEBP,
-      filename: "photo.webp",
-      mimeType: "image/webp",
-    });
+    const second = await postAvatar({ buffer: VALID_WEBP, filename: "photo.webp", mimeType: "image/webp" });
     assert.equal(second.status, 200);
-    const secondUrl = second.body.data?.avatarUrl;
-    assert.ok(secondUrl && secondUrl.startsWith(AVATAR_URL_PREFIX) && secondUrl.endsWith(".webp"));
-    assert.notEqual(secondUrl, firstUrl);
-    createdAvatarUrls.push(secondUrl);
-
-    const secondFile = path.join(AVATAR_DIR, secondUrl.slice(AVATAR_URL_PREFIX.length));
-    assert.equal(await fileExists(secondFile), true, "replacement WebP should exist on disk");
-    assert.equal(await fileExists(firstFile), false, "previous avatar file should be deleted on replace");
+    const secondId = second.body.data.avatarUrl.split("?v=")[1];
+    assert.notEqual(secondId, firstId);
+    assert.ok(fakeDrive.get(secondId), "replacement is on Drive");
+    assert.equal(fakeDrive.get(firstId), undefined, "previous photo deleted from Drive");
+    assert.equal(fakeDrive.filesIn("Avatars").length, 1);
   });
 
-  it("5. Deletes avatar via DELETE /api/auth/me/avatar, clears DB column, and removes file", async () => {
-    const meBefore = await fetch(`${base}/api/auth/me`, {
-      headers: { Cookie: `auth_token=${token}` },
-    }).then((r) => r.json());
-    const activeUrl = meBefore.data.avatarUrl;
-    assert.ok(activeUrl, "user should currently have an avatar");
-    const activeFile = path.join(AVATAR_DIR, activeUrl.slice(AVATAR_URL_PREFIX.length));
+  it("5. The photo needs a signed-in user; another signed-in user can see it; unknown users get 404", async () => {
+    const url = (await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: `auth_token=${token}` } })).json()).data.avatarUrl;
+    assert.equal((await fetch(`${base}${url}`)).status, 401);
+    const otherToken = jwt.sign({ id: otherUser.user_id, role: "Student", email: otherUser.email, token_version: 0 }, jwtSecret, { expiresIn: "1h" });
+    assert.equal((await fetch(`${base}${url}`, { headers: { Cookie: `auth_token=${otherToken}` } })).status, 200);
+    for (const id of [otherUser.user_id, 999999999, "abc"]) {
+      assert.equal((await fetch(`${base}/api/auth/avatar/${id}`, { headers: { Cookie: `auth_token=${token}` } })).status, 404);
+    }
+  });
 
-    const delRes = await fetch(`${base}/api/auth/me/avatar`, {
-      method: "DELETE",
-      headers: { Cookie: `auth_token=${token}` },
-    });
+  it("6. Drive down or token expired: 503, the old photo is kept", async () => {
+    const before = (await User.findByPk(testUser.user_id)).avatar_url;
+    fakeDrive.failNext("create", driveError(400, { error: "invalid_grant" }));
+    const res = await postAvatar({ buffer: VALID_PNG, filename: "p.png", mimeType: "image/png" });
+    assert.equal(res.status, 503);
+    assert.equal((await User.findByPk(testUser.user_id)).avatar_url, before);
+    assert.ok(fakeDrive.get(before.slice("drive:".length)), "old photo still on Drive");
+  });
+
+  it("7. If saving to the database fails, the new Drive file is removed and the old photo kept", async (t) => {
+    const before = (await User.findByPk(testUser.user_id)).avatar_url;
+    const count = fakeDrive.filesIn("Avatars").length;
+    t.mock.method(User.prototype, "update", async () => { throw new Error("db down"); });
+    const res = await postAvatar({ buffer: VALID_PNG, filename: "p.png", mimeType: "image/png" });
+    t.mock.restoreAll();
+    assert.equal(res.status, 500);
+    assert.equal(fakeDrive.filesIn("Avatars").length, count, "orphan upload removed");
+    assert.equal((await User.findByPk(testUser.user_id)).avatar_url, before);
+  });
+
+  it("8. Deletes the photo: Drive file removed, column cleared, URL 404s", async () => {
+    const activeUrl = (await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: `auth_token=${token}` } })).json()).data.avatarUrl;
+    const activeId = activeUrl.split("?v=")[1];
+    const delRes = await fetch(`${base}/api/auth/me/avatar`, { method: "DELETE", headers: { Cookie: `auth_token=${token}` } });
     assert.equal(delRes.status, 200);
-    const delBody = await delRes.json();
-    assert.equal(delBody.data.avatarUrl, null);
-
-    assert.equal(await fileExists(activeFile), false, "deleted avatar file should be removed from disk");
-
-    const meAfter = await fetch(`${base}/api/auth/me`, {
-      headers: { Cookie: `auth_token=${token}` },
-    }).then((r) => r.json());
+    assert.equal((await delRes.json()).data.avatarUrl, null);
+    assert.equal(fakeDrive.get(activeId), undefined);
+    assert.equal((await User.findByPk(testUser.user_id)).avatar_url, null);
+    assert.equal((await fetch(`${base}${activeUrl}`, { headers: { Cookie: `auth_token=${token}` } })).status, 404);
+    const meAfter = await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: `auth_token=${token}` } })).json();
     assert.equal(meAfter.data.avatarUrl, null);
+  });
+
+  it("9. An old local-disk value is shown as no photo", async () => {
+    await User.update({ avatar_url: "/api/uploads/avatars/0123456789abcdef0123456789abcdef.png" }, { where: { user_id: testUser.user_id } });
+    const me = await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: `auth_token=${token}` } })).json();
+    assert.equal(me.data.avatarUrl, null);
+    await User.update({ avatar_url: null }, { where: { user_id: testUser.user_id } });
   });
 });

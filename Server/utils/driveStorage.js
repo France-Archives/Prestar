@@ -1,11 +1,11 @@
-// Google Drive storage for COR photos and book covers (same OAuth client as gmailService).
+// Google Drive storage for COR photos, book covers and profile photos (same OAuth client as gmailService).
 import "../config/config.js"; // ensures dotenv is loaded before reading env vars
 import { Readable } from "node:stream";
 import { google } from "googleapis";
 
 export const DRIVE_PREFIX = "drive:";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-const FOLDERS = new Set(["COR", "Covers"]);
+const FOLDERS = new Set(["COR", "Covers", "Avatars"]);
 const REFRESH_HINT = "[Drive] Google refused the refresh token (expired or revoked). Get a new one in the OAuth Playground and update GMAIL_REFRESH_TOKEN.";
 
 let injected = null;
