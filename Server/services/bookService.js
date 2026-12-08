@@ -15,7 +15,7 @@ import { BORROWABLE_COPY_WHERE } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
 import { recordAuditEntry } from "./auditLogService.js";
-import { nextAccessionNumbers } from "./catalogService.js";
+import { findOrCreateAuthorByName, nextAccessionNumbers } from "./catalogService.js";
 
 const bookIncludes = [
   { model: Author, as: "author", attributes: ["author_id", "first_name", "last_name"] },
@@ -278,6 +278,7 @@ export async function createBook(payload, actorUserId) {
     authorIds,
     authorId,
     author_id,
+    authorName,
     publisher,
     publicationYear,
     year_published,
@@ -298,13 +299,16 @@ export async function createBook(payload, actorUserId) {
       ? authorIds[0]
       : (authorId || author_id);
 
-  if (!targetAuthorId) {
-    throw new BorrowFlowError(422, "VALIDATION_ERROR", "Choose at least one author.");
-  }
-
-  const author = await Author.findByPk(targetAuthorId);
-  if (!author) {
-    throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen author does not exist.");
+  // A typed author name wins; it is found or created inside the save transaction below.
+  const typedAuthor = typeof authorName === "string" && authorName.trim() ? authorName : null;
+  if (!typedAuthor) {
+    if (!targetAuthorId) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "Enter the author.");
+    }
+    const author = await Author.findByPk(targetAuthorId);
+    if (!author) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen author does not exist.");
+    }
   }
 
   // Determine category_id
@@ -340,7 +344,7 @@ export async function createBook(payload, actorUserId) {
         title: title.trim(),
         isbn: finalIsbn,
         category_id: targetCategoryId,
-        author_id: targetAuthorId,
+        author_id: typedAuthor ? await findOrCreateAuthorByName(typedAuthor, actorUserId, transaction) : targetAuthorId,
         publisher: publisher?.trim() || null,
         year_published: finalYear,
         price: finalPrice,
@@ -393,6 +397,7 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
     authorIds,
     authorId,
     author_id,
+    authorName,
     publisher,
     publicationYear,
     year_published,
@@ -441,7 +446,13 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
     Array.isArray(authorIds) && authorIds.length > 0
       ? authorIds[0]
       : (authorId !== undefined ? authorId : author_id);
-  if (targetAuthorId !== undefined) {
+  let typedAuthor = null;
+  if (authorName !== undefined) {
+    if (typeof authorName !== "string" || !authorName.trim()) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "Enter the author.");
+    }
+    typedAuthor = authorName;
+  } else if (targetAuthorId !== undefined) {
     if (!targetAuthorId) {
       throw new BorrowFlowError(422, "VALIDATION_ERROR", "Choose at least one author.");
     }
@@ -494,6 +505,7 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
   }
 
   await withActor(actorUserId, async (transaction) => {
+    if (typedAuthor) updates.author_id = await findOrCreateAuthorByName(typedAuthor, actorUserId, transaction);
     await book.update(updates, { transaction });
     // Archiving never touches copies, so restoring only needs the status back.
     if (updates.status) {

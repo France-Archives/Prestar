@@ -142,12 +142,12 @@ describe("live books service", () => {
     });
   });
 
-  it("creates a book with JSON using the Server's single authorId field", async () => {
+  it("creates a book with JSON, sending the typed author name", async () => {
     vi.mocked(apiPost).mockResolvedValue(serverBook);
 
     await expect(createBook({
       title: "Systems Thinking",
-      authorIds: ["5"],
+      authorName: "Donella Meadows",
       categoryId: "2",
       publicationYear: 2021,
       price: 150,
@@ -156,7 +156,7 @@ describe("live books service", () => {
     })).resolves.toMatchObject({ id: "42", title: "Systems Thinking", price: "150.00" });
     expect(apiPost).toHaveBeenCalledWith("/books", {
       title: "Systems Thinking",
-      authorId: 5,
+      authorName: "Donella Meadows",
       categoryId: 2,
       publicationYear: 2021,
       price: 150,
@@ -171,13 +171,13 @@ describe("live books service", () => {
 
     await expect(createBook({
       title: "Systems Thinking",
-      authorIds: ["5"],
+      authorName: "Donella Meadows",
       coverImage: file,
     })).resolves.toMatchObject({ id: "42" });
     const [url, form, config] = vi.mocked(apiClient.post).mock.calls[0];
     expect(url).toBe("/books");
     expect(form).toBeInstanceOf(FormData);
-    expect((form as FormData).get("authorId")).toBe("5");
+    expect((form as FormData).get("authorName")).toBe("Donella Meadows");
     expect((form as FormData).get("coverImage")).toBe(file);
     expect(config?.headers).toMatchObject({ "Content-Type": "multipart/form-data" });
   });
@@ -205,7 +205,7 @@ describe("live books service", () => {
       response: { status, data: { message } },
     });
 
-    await expect(createBook({ title: "Systems Thinking", authorIds: ["5"] }))
+    await expect(createBook({ title: "Systems Thinking", authorName: "Donella Meadows" }))
       .rejects.toMatchObject({ status, message });
   });
 

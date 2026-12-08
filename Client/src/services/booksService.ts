@@ -472,10 +472,7 @@ function bookRequestFields(req: Partial<UpdateBookRequest>, includeInitialCopies
   const fields: Record<string, string | number | boolean | null> = {};
   if (req.title !== undefined) fields.title = req.title;
   if (req.isbn !== undefined) fields.isbn = req.isbn;
-  if (req.authorIds !== undefined) {
-    if (req.authorIds.length !== 1) fail("VALIDATION_ERROR", "Choose one author.", 422);
-    fields.authorId = apiId(req.authorIds[0], "Author id");
-  }
+  if (req.authorName !== undefined) fields.authorName = req.authorName;
   if (req.categoryId !== undefined) fields.categoryId = req.categoryId === null ? null : apiId(req.categoryId, "Category id");
   if (req.publisher !== undefined) fields.publisher = req.publisher;
   if (req.publicationYear !== undefined) fields.publicationYear = req.publicationYear;
@@ -666,9 +663,7 @@ export async function listAuthors(): Promise<AuthorSummary[]> {
 /** C4 POST /books (Admin, or Librarian with catalog permission) */
 export async function createBook(req: CreateBookRequest): Promise<BookDetail> {
   const fields = bookRequestFields(req, true);
-  if (req.authorIds === undefined || req.authorIds.length !== 1) {
-    fail("VALIDATION_ERROR", "Choose one author.", 422);
-  }
+  if (!req.authorName?.trim()) fail("VALIDATION_ERROR", "Enter the author.", 422);
   try {
     if (req.coverImage) {
       const form = new FormData();

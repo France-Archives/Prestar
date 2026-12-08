@@ -21,28 +21,36 @@ const validValues: BookFormValues = {
 
 describe("book form validation", () => {
   it("requires a title and author", () => {
-    expect(validateBookForm({ ...validValues, title: " " }, "", [], null, true)).toMatchObject({
+    expect(validateBookForm({ ...validValues, title: " " }, "")).toMatchObject({
       title: "Title is required.",
-      author: "Choose an author.",
+      author: "Enter the author.",
     });
   });
 
+  it("takes the author as typed text, up to 200 characters, and maps Server author errors to the field", () => {
+    expect(validateBookForm(validValues, "   ")).toEqual({ author: "Enter the author." });
+    expect(validateBookForm(validValues, "x".repeat(201))).toEqual({ author: "Author name must be 200 characters or fewer." });
+    expect(validateBookForm(validValues, "Ursula K. Le Guin")).toEqual({});
+    expect(bookFormErrorFields({ isAxiosError: true, response: { status: 400, data: { error: "Author first and last name must not exceed 100 characters each." } } }))
+      .toEqual({ fields: { author: "Author first and last name must not exceed 100 characters each." }, message: null });
+  });
+
   it("requires a category and maps the Server's matching 422 to the field", () => {
-    expect(validateBookForm({ ...validValues, categoryId: "" }, "7", [], null, true))
+    expect(validateBookForm({ ...validValues, categoryId: "" }, "Jane Doe"))
       .toEqual({ categoryId: "Choose a category." });
     expect(bookFormErrorFields({ isAxiosError: true, response: { status: 422, data: { error: "Choose a category." } } }))
       .toEqual({ fields: { categoryId: "Choose a category." }, message: null });
   });
 
   it.each(["999", "3001", "20x0"])("rejects publication year %s outside the Server range", (year) => {
-    expect(validateBookForm({ ...validValues, publicationYear: year }, "7", [], null, true))
+    expect(validateBookForm({ ...validValues, publicationYear: year }, "Jane Doe"))
       .toHaveProperty("publicationYear", "Enter a year from 1000 to 3000.");
   });
 
   it("accepts year boundaries and validates price", () => {
-    expect(validateBookForm({ ...validValues, publicationYear: "1000", price: "-1" }, "7", [], null, true))
+    expect(validateBookForm({ ...validValues, publicationYear: "1000", price: "-1" }, "Jane Doe"))
       .toHaveProperty("price", "Enter a non-negative price.");
-    expect(validateBookForm({ ...validValues, publicationYear: "3000", price: "0" }, "7", [], null, true))
+    expect(validateBookForm({ ...validValues, publicationYear: "3000", price: "0" }, "Jane Doe"))
       .toEqual({});
   });
 

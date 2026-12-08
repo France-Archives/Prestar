@@ -261,9 +261,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
           book={dialog.book}
           categories={categories.data ?? []}
           authors={authors.data ?? []}
-          authorsLoading={authors.loading}
-          authorsError={authors.error}
-          onRetryAuthors={() => void authors.reload()}
           onClose={() => setDialog(null)}
           onDone={() => void books.reload()}
         />

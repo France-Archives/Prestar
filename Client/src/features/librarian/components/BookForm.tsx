@@ -7,7 +7,7 @@ import Modal from "@/components/ui/Modal";
 import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
-import type { AuthorSummary, BookDetail, CategorySummary, CreateBookRequest, UpdateBookRequest, UUID } from "@/types";
+import type { AuthorSummary, BookDetail, CategorySummary, CreateBookRequest, UpdateBookRequest } from "@/types";
 import { describeError, toApiError } from "@/utils/errors";
 import { can } from "@/utils/permissions";
 import AddCategoryDialog, { addCreatedCategory } from "./AddCategoryDialog";
@@ -34,19 +34,14 @@ export interface BookFormValues {
   coverImageUrl: string;
 }
 
-export function validateBookForm(
-  values: BookFormValues,
-  authorId: string,
-  authorIds: UUID[] = [],
-  file: File | null = null,
-  liveMode = true,
-): Record<string, string> {
+export function validateBookForm(values: BookFormValues, authorName: string, file: File | null = null): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!values.title.trim()) errors.title = "Title is required.";
   else if (values.title.trim().length > 300) errors.title = "Title must be 300 characters or fewer.";
   if (values.isbn.trim().length > 20) errors.isbn = "ISBN must be 20 characters or fewer.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
-  if (liveMode ? !authorId : authorIds.length === 0) errors.author = "Choose an author.";
+  if (!authorName.trim()) errors.author = "Enter the author.";
+  else if (authorName.trim().length > 200) errors.author = "Author name must be 200 characters or fewer.";
   if (values.publicationYear) {
     const year = Number(values.publicationYear);
     if (!/^\d{4}$/.test(values.publicationYear) || !Number.isInteger(year) || year < 1000 || year > 3000) {
@@ -56,7 +51,7 @@ export function validateBookForm(
   if (values.price && (!/^\d+(\.\d{1,2})?$/.test(values.price) || Number(values.price) < 0)) {
     errors.price = "Enter a non-negative price.";
   }
-  if (liveMode && values.initialCopies
+  if (values.initialCopies
     && (!/^\d+$/.test(values.initialCopies) || !Number.isSafeInteger(Number(values.initialCopies)))) {
     errors.initialCopies = "Enter a whole number of copies.";
   }
@@ -70,10 +65,8 @@ export function validateBookForm(
 interface BookFormProps {
   book?: BookDetail | null;
   categories: CategorySummary[];
+  /** Existing authors, offered as suggestions while typing. */
   authors: AuthorSummary[];
-  authorsLoading?: boolean;
-  authorsError?: string | null;
-  onRetryAuthors?: () => void;
   onClose: () => void;
   onDone: () => void;
 }
@@ -89,6 +82,7 @@ export function bookFormErrorFields(error: unknown): { fields: Record<string, st
     if (/categor(y|ies)|category/i.test(message)) return { fields: { categoryId: message }, message: null };
   }
   if (apiError.status === 400 || apiError.code === "VALIDATION_ERROR") {
+    if (/author/i.test(message)) return { fields: { author: message }, message: null };
     if (/title/i.test(message)) return { fields: { title: message }, message: null };
     if (/isbn/i.test(message)) return { fields: { isbn: message }, message: null };
     if (/year|publication/i.test(message)) return { fields: { publicationYear: message }, message: null };
@@ -116,9 +110,6 @@ export default function BookForm({
   book,
   categories,
   authors,
-  authorsLoading = false,
-  authorsError,
-  onRetryAuthors,
   onClose,
   onDone,
 }: BookFormProps) {
@@ -128,7 +119,8 @@ export default function BookForm({
   const [categoryOptions, setCategoryOptions] = useState(categories);
   const [addingCategory, setAddingCategory] = useState(false);
   const [v, setV] = useState<BookFormValues>(() => initialFormValues(book));
-  const [authorId, setAuthorId] = useState(book?.authors[0]?.id ?? "");
+  const originalAuthor = book?.authors[0]?.name ?? "";
+  const [authorName, setAuthorName] = useState(originalAuthor);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -174,7 +166,7 @@ export default function BookForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting.current) return;
-    const found = validateBookForm(v, authorId, [], file);
+    const found = validateBookForm(v, authorName, file);
     if (book?.isbn && !v.isbn.trim()) {
       found.isbn = "An existing ISBN cannot be cleared.";
     }
@@ -193,18 +185,17 @@ export default function BookForm({
       language: v.language.trim(),
       price: v.price.trim(),
       coverImageUrl: v.coverImageUrl.trim(),
+      authorName: authorName.trim().replace(/\s+/g, " "),
     };
-    const selectedAuthors = [authorId];
     const createBody: CreateBookRequest = {
       title: trimmed.title,
       isbn: trimmed.isbn || null,
       description: trimmed.description || null,
       categoryId: trimmed.categoryId || null,
-      authorIds: selectedAuthors,
+      authorName: trimmed.authorName,
       publisher: trimmed.publisher || null,
       publicationYear: trimmed.publicationYear ? Number(trimmed.publicationYear) : null,
       language: trimmed.language || null,
-      coverImageUrl: trimmed.coverImageUrl || null,
       price: trimmed.price ? Number(trimmed.price) : null,
       initialCopies: Number(v.initialCopies || "0"),
       ...(file ? { coverImage: file } : {}),
@@ -222,9 +213,7 @@ export default function BookForm({
         if (trimmed.isbn !== original.isbn) patch.isbn = trimmed.isbn || null;
         if (trimmed.description !== original.description) patch.description = trimmed.description || null;
         if (trimmed.categoryId !== original.categoryId) patch.categoryId = trimmed.categoryId || null;
-        if (authorId !== (book.authors[0]?.id ?? "")) {
-          patch.authorIds = [authorId];
-        }
+        if (trimmed.authorName !== originalAuthor) patch.authorName = trimmed.authorName;
         if (trimmed.publisher !== original.publisher) patch.publisher = trimmed.publisher || null;
         if (trimmed.publicationYear !== original.publicationYear) {
           patch.publicationYear = trimmed.publicationYear ? Number(trimmed.publicationYear) : null;
@@ -270,26 +259,24 @@ export default function BookForm({
           <InputField label="ISBN" maxLength={20} hint={!book ? "Leave empty to auto-generate." : undefined} {...text("isbn")} />
           <InputField label="Price" type="number" min="0" step="0.01" {...text("price")} />
         </div>
-        <SelectField
+        <InputField
           label="Author"
           required
-          value={authorId}
+          maxLength={200}
+          autoComplete="off"
+          list="book-author-suggestions"
+          hint="Type the name. A new author is added when you save."
+          value={authorName}
           error={errors.author}
-          disabled={authorsLoading || authors.length === 0}
           onChange={(event) => {
-            setAuthorId(event.target.value);
+            setAuthorName(event.target.value);
             setErrors((current) => ({ ...current, author: "" }));
+            setFormError(null);
           }}
-        >
-          <option value="">{authorsLoading ? "Loading authors…" : "Choose an author"}</option>
-          {authors.map((author) => <option key={author.id} value={author.id}>{author.name}</option>)}
-        </SelectField>
-        {authorsError && (
-          <Alert kind="error">
-            {authorsError} {onRetryAuthors && <button type="button" className="link-btn" onClick={onRetryAuthors}>Retry</button>}
-          </Alert>
-        )}
-        {!authorsLoading && !authorsError && authors.length === 0 && <Alert kind="info">No authors yet</Alert>}
+        />
+        <datalist id="book-author-suggestions">
+          {authors.map((author) => <option key={author.id} value={author.name} />)}
+        </datalist>
 
         <div className="book-category-row">
           <SelectField
@@ -328,17 +315,8 @@ export default function BookForm({
 
         <div className="book-cover-control">
           <div className="book-cover-control__fields">
-            <InputField
-              label="Cover image URL"
-              value={v.coverImageUrl}
-              onChange={(event) => {
-                setFile(null);
-                setFileError(null);
-                setV((current) => ({ ...current, coverImageUrl: event.target.value }));
-              }}
-            />
             <label className="field">
-              <span className="label">Or upload a cover</span>
+              <span className="label">Cover image</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} disabled={busy} />
               <span className="hint">JPEG, PNG, or WebP · maximum 5 MB</span>
               {(errors.coverImage || fileError) && <span className="error" role="alert">{errors.coverImage || fileError}</span>}

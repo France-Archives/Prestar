@@ -156,6 +156,22 @@ function formatAuthor(a) {
   };
 }
 
+/**
+ * The author typed in the book form: an existing author with the same name (case and spacing
+ * ignored), or a new one. Runs in the caller's transaction so a failed book save adds no author.
+ */
+export async function findOrCreateAuthorByName(name, actorUserId, transaction) {
+  const fields = authorFields({ name: typeof name === "string" ? name : "" });
+  const fullName = `${fields.first_name} ${fields.last_name}`.trim().replace(/\s+/g, " ").toLowerCase();
+  const stored = sequelize.fn("lower", sequelize.fn("regexp_replace",
+    sequelize.fn("trim", sequelize.fn("concat_ws", " ", sequelize.col("first_name"), sequelize.col("last_name"))), "\\s+", " ", "g"));
+  const existing = await Author.findOne({ where: sequelize.where(stored, fullName), order: [["author_id", "ASC"]], transaction });
+  if (existing) return existing.author_id;
+  const row = await Author.create(fields, { transaction });
+  await recordAuditEntry({ actorUserId, action: "AUTHOR_CREATED", entityTable: "authors", entityId: row.author_id, summary: `Created author "${formatAuthor(row).name}".`, transaction });
+  return row.author_id;
+}
+
 export async function createAuthor(payload, actorUserId) {
   const fields = authorFields(payload);
   const author = await withActor(actorUserId, async (transaction) => {
