@@ -41,8 +41,8 @@
   --color-wood-dark: #b98a4a;
 
   /* Typography */
-  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Literata", Georgia, "Times New Roman", serif;
+  --font-sans: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
 
   /* Radius */
   --radius-sm: 8px;

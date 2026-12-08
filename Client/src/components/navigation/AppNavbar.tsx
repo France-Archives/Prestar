@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BookCopy, Menu, Search, X } from "lucide-react";
 import logoSrc from "@/assets/images/prestar-logo.png";
@@ -27,19 +27,49 @@ const LIVE_SEARCH: Record<string, string> = {
   [ROUTES.student.history]: "Search my borrowing history…",
 };
 
+function isMacPlatform(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+}
+
 /** Filters the CURRENT page. The page itself reads ?q= and applies it to its own data. */
-function LiveSearch({ placeholder }: { placeholder: string }) {
+function LiveSearch({
+  placeholder,
+  inputRef,
+  shortcutLabel,
+}: {
+  placeholder: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  shortcutLabel?: string;
+}) {
   const [term, setTerm] = useSearchTerm();
   return (
     <div className="app-search" role="search">
       <Search className="app-search-icon" aria-hidden="true" />
-      <SearchInput value={term} onChange={setTerm} placeholder={placeholder} label={placeholder} />
+      <SearchInput
+        value={term}
+        onChange={setTerm}
+        placeholder={placeholder}
+        label={placeholder}
+        inputRef={inputRef}
+      />
+      {shortcutLabel && (
+        <kbd className="app-search-kbd" aria-hidden="true">
+          {shortcutLabel}
+        </kbd>
+      )}
     </div>
   );
 }
 
 /** Dashboard / book details: there is no list to filter here, so search the catalog. */
-function CatalogSearch() {
+function CatalogSearch({
+  inputRef,
+  shortcutLabel,
+}: {
+  inputRef?: RefObject<HTMLInputElement | null>;
+  shortcutLabel?: string;
+}) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const submit = (e: FormEvent) => {
@@ -50,7 +80,19 @@ function CatalogSearch() {
   return (
     <form className="app-search" role="search" onSubmit={submit}>
       <Search className="app-search-icon" aria-hidden="true" />
-      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search books…" aria-label="Search books" />
+      <input
+        ref={inputRef}
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search books…"
+        aria-label="Search books"
+      />
+      {shortcutLabel && (
+        <kbd className="app-search-kbd" aria-hidden="true">
+          {shortcutLabel}
+        </kbd>
+      )}
     </form>
   );
 }
@@ -60,38 +102,65 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
   const { pathname } = useLocation();
   const { items: borrowListItems } = useBorrowList();
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const desktopSearchRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchRef = useRef<HTMLInputElement | null>(null);
+
+  const isStudent = user?.role === "STUDENT";
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const livePlaceholder = isStudent ? LIVE_SEARCH[path] : undefined;
+  const catalogSearch = isStudent && !livePlaceholder && (path === ROUTES.student.dashboard || path.startsWith(`${ROUTES.student.books}/`));
+  const hasSearch = Boolean(user && (livePlaceholder || catalogSearch));
+  const shortcutLabel = isMacPlatform() ? "⌘ K" : "Ctrl K";
 
   // Close mobile search on route change or when switching to desktop
   useEffect(() => {
     setMobileSearchOpen(false);
   }, [pathname, isDesktop]);
 
-  // Close mobile search on Escape
+  // Focus mobile search input when overlay opens
   useEffect(() => {
-    if (!mobileSearchOpen) return;
+    if (mobileSearchOpen) {
+      mobileSearchRef.current?.focus();
+    }
+  }, [mobileSearchOpen]);
+
+  // Global Ctrl+K / Cmd+K focuses search; Escape blurs search or closes mobile search overlay
+  useEffect(() => {
+    if (!hasSearch) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileSearchOpen(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (isDesktop) {
+          desktopSearchRef.current?.focus();
+          desktopSearchRef.current?.select();
+        } else {
+          setMobileSearchOpen(true);
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        if (mobileSearchOpen) {
+          setMobileSearchOpen(false);
+          return;
+        }
+        if (desktopSearchRef.current && document.activeElement === desktopSearchRef.current) {
+          desktopSearchRef.current.blur();
+        }
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [mobileSearchOpen]);
+  }, [hasSearch, isDesktop, mobileSearchOpen]);
 
   if (!user) return null;
-  const isStudent = user.role === "STUDENT";
 
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  const isStaffArea = path === "/staff" || path.startsWith("/staff/");
-  const livePlaceholder = isStudent ? LIVE_SEARCH[path] : undefined;
-  const catalogSearch = isStudent && !livePlaceholder && (path === ROUTES.student.dashboard || path.startsWith(`${ROUTES.student.books}/`));
-  const hasSearch = Boolean(livePlaceholder || catalogSearch);
   const borrowListCount = borrowListItems.length;
-
   const menuLabel = !isDesktop ? (drawerOpen ? "Close menu" : "Open menu") : collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
     <header className="app-header">
       <div className="app-header__inner">
-        {/* Left cell: Burger + Logo + Role badge + Dashboard chip */}
+        {/* Left cell: Burger + Logo + Role badge */}
         <div className="app-header__lead">
           <button
             type="button"
@@ -109,25 +178,18 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             </span>
           </Link>
           {!isStudent && (
-            <>
-              <span className="badge badge-neutral">{user.role}</span>
-              {isStaffArea && (
-                <Link className="btn btn-ghost btn-sm" to={user.role === "ADMIN" ? ROUTES.admin.dashboard : ROUTES.staff.dashboard}>
-                  {user.role === "ADMIN" ? "Dashboard" : "Staff dashboard"}
-                </Link>
-              )}
-            </>
+            <span className="badge badge-neutral">{user.role}</span>
           )}
         </div>
 
-        {/* Center cell: Truly centered search bar (empty when role has no search) */}
+        {/* Center cell: Centered relative to whole page width */}
         <div className="app-header__center">
           {hasSearch ? (
             isDesktop ? (
               livePlaceholder ? (
-                <LiveSearch key={path} placeholder={livePlaceholder} />
+                <LiveSearch key={path} placeholder={livePlaceholder} inputRef={desktopSearchRef} shortcutLabel={shortcutLabel} />
               ) : (
-                <CatalogSearch key={path} />
+                <CatalogSearch key={path} inputRef={desktopSearchRef} shortcutLabel={shortcutLabel} />
               )
             ) : (
               <button
@@ -154,7 +216,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             >
               <BookCopy size={20} strokeWidth={1.8} aria-hidden="true" />
               {borrowListCount > 0 && (
-                <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-ink px-1 text-[11px] font-bold leading-none text-white">
+                <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber px-1 text-[10px] font-bold leading-none text-forest-deep">
                   {borrowListCount > 99 ? "99+" : borrowListCount}
                 </b>
               )}
@@ -178,9 +240,9 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
           </button>
           <div className="app-header__search-overlay-input">
             {livePlaceholder ? (
-              <LiveSearch key={`overlay-${path}`} placeholder={livePlaceholder} />
+              <LiveSearch key={`overlay-${path}`} placeholder={livePlaceholder} inputRef={mobileSearchRef} />
             ) : (
-              <CatalogSearch key={`overlay-${path}`} />
+              <CatalogSearch key={`overlay-${path}`} inputRef={mobileSearchRef} />
             )}
           </div>
         </div>
