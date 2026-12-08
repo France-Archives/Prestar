@@ -3,6 +3,9 @@ import { Op } from "sequelize";
 import { AcademicTerm, StudentVerification, User, sequelize } from "../models/index.js";
 import { withActor } from "../utils/withActor.js";
 import { libraryDate } from "../utils/libraryDate.js";
+import { createNotification } from "./notificationService.js";
+
+export const TERM_ENDED_COR_REASON = "Term ended before review. Please submit a COR for the current term.";
 
 /**
  * Calculates academic term details based on calendar month rules:
@@ -209,15 +212,125 @@ export async function getAcademicTermById(termId) {
 }
 
 /**
+ * Computes an academic term's status from its inclusive start/end dates
+ * using the library's local calendar date (Asia/Manila), never UTC.
+ * - today < start_date: Upcoming
+ * - start_date <= today <= end_date: Active
+ * - today > end_date: Completed
+ */
+export function computeTermStatus(startDate, endDate, asOfDate = new Date()) {
+  const todayStr = formatDateOnly(asOfDate);
+  if (todayStr < startDate) return "Upcoming";
+  if (todayStr > endDate) return "Completed";
+  return "Active";
+}
+
+/**
+ * Finds any existing AcademicTerm whose [start_date, end_date] overlaps [startDate, endDate].
+ */
+async function findOverlappingTerm(startDate, endDate, excludeTermId = null, transaction = null) {
+  return AcademicTerm.findOne({
+    where: {
+      ...(excludeTermId != null ? { term_id: { [Op.ne]: excludeTermId } } : {}),
+      start_date: { [Op.lte]: endDate },
+      end_date: { [Op.gte]: startDate },
+    },
+    order: [["start_date", "ASC"]],
+    transaction,
+  });
+}
+
+/**
+ * Syncs every AcademicTerm's status from its dates using Asia/Manila calendar date.
+ * Demotes/completes terms leaving Active before promoting a new Active term so the
+ * single-active-term unique index is never violated. When any term becomes Completed,
+ * closes its Pending CORs via closePendingVerificationsForInactiveTerms and notifies students.
+ */
+export async function syncAcademicTermStatuses(
+  asOfDate = new Date(),
+  { transaction = null, notify = true } = {},
+) {
+  const todayStr = formatDateOnly(asOfDate);
+
+  const run = async (tx) => {
+    const [completedRows] = await sequelize.query(
+      `UPDATE public.academic_terms
+          SET status = 'Completed'
+        WHERE end_date < :todayStr
+          AND status <> 'Completed'
+        RETURNING term_id`,
+      { replacements: { todayStr }, transaction: tx },
+    );
+
+    const [upcomingRows] = await sequelize.query(
+      `UPDATE public.academic_terms
+          SET status = 'Upcoming'
+        WHERE start_date > :todayStr
+          AND status <> 'Upcoming'
+        RETURNING term_id`,
+      { replacements: { todayStr }, transaction: tx },
+    );
+
+    const [activatedRows] = await sequelize.query(
+      `UPDATE public.academic_terms
+          SET status = 'Active'
+        WHERE start_date <= :todayStr
+          AND end_date >= :todayStr
+          AND status <> 'Active'
+        RETURNING term_id`,
+      { replacements: { todayStr }, transaction: tx },
+    );
+
+    const completedIds = (completedRows || []).map((r) => r.term_id);
+    const upcomingIds = (upcomingRows || []).map((r) => r.term_id);
+    const activatedIds = (activatedRows || []).map((r) => r.term_id);
+
+    let closedVerifications = [];
+    if (completedIds.length > 0) {
+      closedVerifications = await closePendingVerificationsForInactiveTerms({
+        transaction: tx,
+        asOfDate,
+        notify: false,
+      });
+    }
+
+    return {
+      today: todayStr,
+      completedIds,
+      upcomingIds,
+      activatedIds,
+      closedVerifications,
+    };
+  };
+
+  const result = transaction
+    ? await run(transaction)
+    : await sequelize.transaction(run);
+
+  if (notify && !transaction && result.closedVerifications.length > 0) {
+    await notifyClosedPendingVerifications(result.closedVerifications);
+  }
+
+  return result;
+}
+
+/**
  * Creates a new AcademicTerm (Admin only).
+ * Status is computed automatically from the dates; manual status input is rejected.
  * Audited via withActor(actorUserId).
  */
 export async function createAcademicTerm(payload, actorUserId) {
+  if (payload.status !== undefined) {
+    const err = new Error("Academic term status updates automatically from its dates and cannot be set manually.");
+    err.status = 422;
+    err.code = "VALIDATION_ERROR";
+    throw err;
+  }
+
   const name = String(payload.name || payload.term_name || payload.termName || "").trim();
   const startDate = payload.startDate || payload.start_date;
   const endDate = payload.endDate || payload.end_date;
   const corDeadline = payload.corDeadline || payload.cor_deadline || endDate;
-  const rawStatus = payload.status;
 
   if (!name || name.length > 100) {
     const err = new Error("Term name is required and must not exceed 100 characters.");
@@ -268,8 +381,6 @@ export async function createAcademicTerm(payload, actorUserId) {
     throw err;
   }
 
-  const normalizedStatus = normalizeTermStatus(rawStatus) || "Upcoming";
-
   // Check unique term name
   const existingName = await AcademicTerm.findOne({
     where: { term_name: name },
@@ -281,37 +392,53 @@ export async function createAcademicTerm(payload, actorUserId) {
     throw err;
   }
 
-  // Active term conflict check
-  if (normalizedStatus === "Active") {
-    const existingActive = await AcademicTerm.findOne({
-      where: { status: "Active" },
-    });
-    if (existingActive) {
-      const err = new Error("Another term is already active. Mark it completed first.");
-      err.status = 409;
-      err.code = "CONFLICT";
-      throw err;
-    }
+  // Reject overlapping date ranges so only one term can be Active
+  const overlapping = await findOverlappingTerm(startDate, endDate);
+  if (overlapping) {
+    const err = new Error(
+      `Dates overlap with "${overlapping.term_name}" (${overlapping.start_date} to ${overlapping.end_date}).`,
+    );
+    err.status = 409;
+    err.code = "CONFLICT";
+    throw err;
   }
 
-  return withActor(actorUserId, async (transaction) => {
+  const now = new Date();
+  const computedStatus = computeTermStatus(startDate, endDate, now);
+  const closedPending = [];
+
+  const createdTerm = await withActor(actorUserId, async (transaction) => {
+    const preSync = await syncAcademicTermStatuses(now, { transaction, notify: false });
+    closedPending.push(...preSync.closedVerifications);
+
     const created = await AcademicTerm.create(
       {
         term_name: name,
         start_date: startDate,
         end_date: endDate,
         cor_deadline: corDeadline,
-        status: normalizedStatus,
+        status: computedStatus,
       },
       { transaction },
     );
 
+    const postSync = await syncAcademicTermStatuses(now, { transaction, notify: false });
+    closedPending.push(...postSync.closedVerifications);
+    await created.reload({ transaction });
+
     return formatAcademicTerm(created);
   });
+
+  if (closedPending.length > 0) {
+    await notifyClosedPendingVerifications(closedPending);
+  }
+
+  return createdTerm;
 }
 
 /**
  * Updates an existing AcademicTerm (Admin only).
+ * Status is synced automatically from the dates; manual status changes are rejected.
  * Audited via withActor(actorUserId).
  */
 export async function updateAcademicTerm(termId, payload, actorUserId) {
@@ -319,6 +446,13 @@ export async function updateAcademicTerm(termId, payload, actorUserId) {
   if (!Number.isInteger(id) || id <= 0) {
     const err = new Error("Term ID must be a positive integer.");
     err.status = 400;
+    err.code = "VALIDATION_ERROR";
+    throw err;
+  }
+
+  if (payload.status !== undefined) {
+    const err = new Error("Academic term status updates automatically from its dates and cannot be changed manually.");
+    err.status = 422;
     err.code = "VALIDATION_ERROR";
     throw err;
   }
@@ -402,54 +536,115 @@ export async function updateAcademicTerm(termId, payload, actorUserId) {
     }
   }
 
-  let normalizedStatus = term.status;
-  if (payload.status !== undefined) {
-    const parsed = normalizeTermStatus(payload.status);
-    if (!parsed) {
-      const err = new Error("Invalid status. Allowed values are Upcoming, Active, Completed.");
-      err.status = 422;
-      err.code = "VALIDATION_ERROR";
-      throw err;
-    }
-    normalizedStatus = parsed;
+  // Reject overlapping date ranges so only one term can be Active
+  const overlapping = await findOverlappingTerm(startDate, endDate, id);
+  if (overlapping) {
+    const err = new Error(
+      `Dates overlap with "${overlapping.term_name}" (${overlapping.start_date} to ${overlapping.end_date}).`,
+    );
+    err.status = 409;
+    err.code = "CONFLICT";
+    throw err;
   }
 
-  // Active term conflict check if becoming active
-  if (normalizedStatus === "Active" && term.status !== "Active") {
-    const existingActive = await AcademicTerm.findOne({
-      where: {
-        status: "Active",
-        term_id: { [Op.ne]: id },
-      },
-    });
-    if (existingActive) {
-      const err = new Error("Another term is already active. Mark it completed first.");
-      err.status = 409;
-      err.code = "CONFLICT";
-      throw err;
-    }
-  }
+  const now = new Date();
+  const closedPending = [];
 
-  return withActor(actorUserId, async (transaction) => {
+  const updated = await withActor(actorUserId, async (transaction) => {
+    const preSync = await syncAcademicTermStatuses(now, { transaction, notify: false });
+    closedPending.push(...preSync.closedVerifications);
+
     await term.update(
       {
         term_name: name,
         start_date: startDate,
         end_date: endDate,
         cor_deadline: corDeadline,
-        status: normalizedStatus,
       },
       { transaction },
     );
 
+    const postSync = await syncAcademicTermStatuses(now, { transaction, notify: false });
+    closedPending.push(...postSync.closedVerifications);
+    await term.reload({ transaction });
+
     return formatAcademicTerm(term);
   });
+
+  if (closedPending.length > 0) {
+    await notifyClosedPendingVerifications(closedPending);
+  }
+
+  return updated;
 }
 
+async function notifyClosedPendingVerifications(rows) {
+  await Promise.all(
+    rows.map((row) =>
+      createNotification({
+        userId: row.user_id,
+        type: "COR_REJECTED",
+        title: "COR closed — term ended",
+        message: TERM_ENDED_COR_REASON,
+        relatedEntityType: "STUDENT_VERIFICATION",
+        relatedEntityId: row.verification_id,
+      }).catch((err) => {
+        console.warn("[Notification] Error notifying student of ended-term COR closure:", err?.message ?? err);
+      }),
+    ),
+  );
+}
+
+/**
+ * Atomically closes any Pending CORs whose academic term is Completed or past its end_date
+ * (without modifying term status), setting status to Rejected with TERM_ENDED_COR_REASON
+ * and notifying ONLY for rows actually changed by this UPDATE.
+ */
+export async function closePendingVerificationsForInactiveTerms({
+  termId = null,
+  transaction = null,
+  asOfDate = new Date(),
+  notify = true,
+} = {}) {
+  const closedAt = asOfDate instanceof Date ? asOfDate : new Date(asOfDate);
+  const todayStr = formatDateOnly(closedAt);
+  const termFilter = termId != null ? "AND sv.term_id = :termId" : "";
+
+  const [changedRows] = await sequelize.query(
+    `UPDATE public.student_verifications sv
+        SET status = 'Rejected',
+            remarks = :reason,
+            reviewed_at = :closedAt
+       FROM public.academic_terms t
+      WHERE sv.term_id = t.term_id
+        AND sv.status = 'Pending'
+        AND (t.status = 'Completed' OR t.end_date < :todayStr)
+        ${termFilter}
+      RETURNING sv.verification_id, sv.user_id, sv.term_id`,
+    {
+      replacements: {
+        reason: TERM_ENDED_COR_REASON,
+        closedAt,
+        todayStr,
+        ...(termId != null ? { termId } : {}),
+      },
+      transaction,
+    },
+  );
+
+  if (!changedRows || changedRows.length === 0) return [];
+
+  if (notify) {
+    await notifyClosedPendingVerifications(changedRows);
+  }
+
+  return changedRows;
+}
 
 /**
  * Checks and updates any 'Approved' verifications whose valid_until
- * has passed, transitioning their status to 'Expired'.
+ * has passed, transitioning their status to 'Expired', and closes any
+ * 'Pending' verifications whose term is no longer 'Active'.
  *
  * @param {Date|string} [asOfDate=new Date()]
  * @param {object} [options={}]
@@ -470,6 +665,12 @@ export async function expireOverdueVerifications(asOfDate = new Date(), options 
     },
   );
 
+  await closePendingVerificationsForInactiveTerms({
+    transaction,
+    asOfDate,
+    notify: !transaction,
+  });
+
   return affectedCount;
 }
 
@@ -486,6 +687,7 @@ export function formatVerification(row, term = null) {
     academicTermId: plain.term_id,
     termId: plain.term_id,
     termName: t?.term_name || null,
+    termStatus: t?.status || null,
     status: plain.status,
     submittedAt: plain.submitted_at,
     reviewedBy: plain.reviewed_by,

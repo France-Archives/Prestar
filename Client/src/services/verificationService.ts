@@ -49,6 +49,9 @@ function mapBackendVerification(value: unknown): CorVerification {
     id: String(row.id ?? row.verification_id),
     academicTermId: String(row.academicTermId ?? row.termId ?? row.term_id ?? ""),
     termName: String(row.termName ?? row.term_name ?? ""),
+    termStatus: typeof row.termStatus === "string"
+      ? (row.termStatus.trim().toUpperCase() as AcademicTerm["status"])
+      : null,
     status,
     rejectionReason: typeof (row.rejectionReason ?? row.remarks) === "string"
       ? String(row.rejectionReason ?? row.remarks)

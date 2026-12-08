@@ -5,13 +5,16 @@ import { ALLOWED_DURATION_DAYS, type AllowedDurationDays, type BookSummary, type
 export interface BorrowListItem {
   book: BookSummary;
   requestedDurationDays: AllowedDurationDays;
+  selected: boolean;
 }
 
 interface BorrowListContextValue {
   items: BorrowListItem[];
   addBook: (book: BookSummary) => boolean;
-  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "requestedDurationDays">>) => void;
+  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "requestedDurationDays" | "selected">>) => void;
+  setSelectedIds: (bookIds: UUID[]) => void;
   removeItem: (bookId: UUID) => void;
+  restoreItem: (item: BorrowListItem, index: number) => void;
   clear: () => void;
 }
 
@@ -32,12 +35,13 @@ function read(userId: UUID | undefined): BorrowListItem[] {
     const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? "null");
     if (!Array.isArray(stored)) return [];
     const seen = new Set<string>();
-    return stored.flatMap((entry: { book?: BookSummary; requestedDurationDays?: unknown } | null) => {
+    return stored.flatMap((entry: { book?: BookSummary; requestedDurationDays?: unknown; selected?: unknown } | null) => {
       const book = entry?.book;
       if (!book || typeof book.id !== "string" || !book.id || typeof book.title !== "string" || !Array.isArray(book.authors) || seen.has(book.id)) return [];
       seen.add(book.id);
       const days = ALLOWED_DURATION_DAYS.find((allowed) => allowed === entry.requestedDurationDays);
-      return [{ book, requestedDurationDays: days ?? 7 }];
+      const selected = typeof entry.selected === "boolean" ? entry.selected : true;
+      return [{ book, requestedDurationDays: days ?? 7, selected }];
     });
   } catch {
     return [];
@@ -72,7 +76,7 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
     setList((current) => {
       if (current.items.some((item) => item.book.id === book.id)) return current;
       added = true;
-      return { ...current, items: [...current.items, { book, requestedDurationDays: 7 }] };
+      return { ...current, items: [...current.items, { book, requestedDurationDays: 7, selected: true }] };
     });
     return added;
   }, []);
@@ -81,15 +85,30 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
     setItems((current) => current.map((item) => item.book.id === bookId ? { ...item, ...updates } : item));
   }, [setItems]);
 
+  const setSelectedIds = useCallback((bookIds: UUID[]) => {
+    const allowed = new Set(bookIds);
+    setItems((current) => current.map((item) => ({ ...item, selected: allowed.has(item.book.id) })));
+  }, [setItems]);
+
   const removeItem = useCallback((bookId: UUID) => {
     setItems((current) => current.filter((item) => item.book.id !== bookId));
+  }, [setItems]);
+
+  const restoreItem = useCallback((item: BorrowListItem, index: number) => {
+    setItems((current) => {
+      if (current.some((existing) => existing.book.id === item.book.id)) return current;
+      const clamped = Math.max(0, Math.min(index, current.length));
+      const next = [...current];
+      next.splice(clamped, 0, item);
+      return next;
+    });
   }, [setItems]);
 
   const clear = useCallback(() => setItems(() => []), [setItems]);
 
   const value = useMemo<BorrowListContextValue>(
-    () => ({ items, addBook, updateItem, removeItem, clear }),
-    [items, addBook, updateItem, removeItem, clear],
+    () => ({ items, addBook, updateItem, setSelectedIds, removeItem, restoreItem, clear }),
+    [items, addBook, updateItem, setSelectedIds, removeItem, restoreItem, clear],
   );
 
   return <BorrowListContext.Provider value={value}>{children}</BorrowListContext.Provider>;

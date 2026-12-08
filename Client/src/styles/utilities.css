@@ -1311,6 +1311,24 @@ div.card:has(> .table-wrap) {
   background: var(--color-brick);
   border-left-color: var(--color-brick-soft);
 }
+.toast__action {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  border: 1px solid rgba(245, 243, 234, 0.35);
+  border-radius: var(--radius-pill);
+  background: var(--color-cream);
+  color: var(--color-forest-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast__action:hover {
+  background: var(--color-paper);
+}
+.toast__action:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+}
 
 /* ---------- Key/value list ---------- */
 .kv {

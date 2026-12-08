@@ -57,6 +57,7 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
   const [zoomed, setZoomed] = useState(false);
 
   const pending = item.status === "PENDING";
+  const termEnded = item.termStatus === "COMPLETED";
   const hasFile = Boolean(item.originalFileName && item.originalFileName !== "Not provided yet");
   const rawDocumentUrl = verificationService.getCorDocumentRawUrl(item.id);
 
@@ -194,13 +195,15 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                   Confirm rejection
                 </Button>
               )}
-              <Button
-                onClick={() => setReviewConfirmation("approve")}
-                loading={busy === "approve"}
-                disabled={rejecting}
-              >
-                Approve
-              </Button>
+              {!termEnded && (
+                <Button
+                  onClick={() => setReviewConfirmation("approve")}
+                  loading={busy === "approve"}
+                  disabled={rejecting}
+                >
+                  Approve
+                </Button>
+              )}
             </>
           ) : (
             <Button variant="ghost" onClick={onClose}>
@@ -253,7 +256,10 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
               <div>
                 <dt>Status</dt>
                 <dd>
-                  <StatusBadge status={item.status} />
+                  <div className="row-actions" style={{ gap: 6 }}>
+                    <StatusBadge status={item.status} />
+                    {pending && termEnded && <span className="badge badge-warn">Term ended</span>}
+                  </div>
                 </dd>
               </div>
               <div>

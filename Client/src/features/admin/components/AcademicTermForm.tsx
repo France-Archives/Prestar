@@ -1,16 +1,13 @@
 import { useRef, useState } from "react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
-import ConfirmDialog from "@/components/feedback/ConfirmDialog";
-import { InputField, SelectField } from "@/components/forms/FormField";
+import StatusBadge from "@/components/data-display/StatusBadge";
+import { InputField } from "@/components/forms/FormField";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/hooks/useToast";
 import * as adminService from "@/services/adminService";
-import type { AcademicTerm, TermStatus } from "@/types";
-import { statusLabel } from "@/utils/constants";
+import type { AcademicTerm } from "@/types";
 import { describeError, toApiError } from "@/utils/errors";
-
-const STATUSES: TermStatus[] = ["UPCOMING", "ACTIVE", "COMPLETED"];
 
 interface Props {
   term?: AcademicTerm | null;
@@ -18,7 +15,7 @@ interface Props {
   onDone: () => void;
 }
 
-// Term dates and COR deadlines are configured by Admin, never hard-coded (TC-06). Overlap rules are TO CONFIRM (TC-05).
+// Term dates and COR deadlines are configured by Admin, never hard-coded (TC-06).
 export default function AcademicTermForm({ term, onClose, onDone }: Props) {
   const toast = useToast();
   const [v, setV] = useState({
@@ -26,13 +23,10 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
     startDate: term?.startDate ?? "",
     endDate: term?.endDate ?? "",
     corDeadline: term?.corDeadline ?? "",
-    status: (term?.status ?? "UPCOMING") as TermStatus,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [activeConflict, setActiveConflict] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirmStatus, setConfirmStatus] = useState(false);
   const submitting = useRef(false);
 
   const field = (k: "name" | "startDate" | "endDate" | "corDeadline") => ({
@@ -60,21 +54,16 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
     if (v.corDeadline && v.endDate && v.corDeadline > v.endDate) found.corDeadline = "The COR deadline cannot be after the end date.";
     setErrors(found);
     setFormError(null);
-    setActiveConflict(false);
     if (Object.keys(found).length) return;
-    if (term && v.status !== term.status) {
-      setConfirmStatus(true);
-      return;
-    }
     void saveTerm();
   };
 
-  const saveTerm = async (confirmed = false) => {
+  const saveTerm = async () => {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     try {
-      const body = { name: v.name.trim(), startDate: v.startDate, endDate: v.endDate, corDeadline: v.corDeadline, status: v.status };
+      const body = { name: v.name.trim(), startDate: v.startDate, endDate: v.endDate, corDeadline: v.corDeadline };
       if (term) await adminService.updateAcademicTerm(term.id, body);
       else await adminService.createAcademicTerm(body);
       toast.success(term ? "Term updated." : "Term created.");
@@ -83,10 +72,10 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
     } catch (e) {
       const error = toApiError(e);
       const message = describeError(error);
-      if (error.status === 409 && /another term is already active/i.test(message)) {
-        setActiveConflict(true);
-      } else if (error.status === 409) {
+      if (error.status === 409 && /already exists/i.test(message)) {
         setErrors((current) => ({ ...current, name: message }));
+      } else if (error.status === 409) {
+        setFormError(message);
       } else if (error.status === 422) {
         const details = error.details ?? {};
         const nested = details.errors ?? details.fields ?? details.fieldErrors;
@@ -120,7 +109,6 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
       } else {
         setFormError(message);
       }
-      if (confirmed) throw e;
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -128,7 +116,6 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
   };
 
   return (
-    <>
     <Modal
       title={term ? "Edit academic term" : "Add academic term"}
       onClose={busy ? () => undefined : onClose}
@@ -145,27 +132,16 @@ export default function AcademicTermForm({ term, onClose, onDone }: Props) {
         <InputField label="End date" type="date" required {...field("endDate")} />
       </div>
       <InputField label="COR deadline" type="date" required hint="Must be on or before the end date." {...field("corDeadline")} />
-      <SelectField label="Status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value as TermStatus })}>
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>{statusLabel(s)}</option>
-        ))}
-      </SelectField>
+      <div className="field">
+        <span className="field__label">Status</span>
+        {term && (
+          <div>
+            <StatusBadge status={term.status} />
+          </div>
+        )}
+        <span className="field__hint">Status updates automatically from the dates.</span>
+      </div>
       {formError && <Alert kind="error">{formError}</Alert>}
-      {activeConflict && <Alert kind="error">Another term is already active. Complete it first.</Alert>}
     </Modal>
-      {confirmStatus && term && (
-        <ConfirmDialog
-          title={`Change ${term.name} status?`}
-          message={`The academic term will change from ${statusLabel(term.status)} to ${statusLabel(v.status)}, affecting term-dependent COR workflows.`}
-          details={[
-            { label: "Academic term", value: term.name },
-            { label: "New status", value: statusLabel(v.status) },
-          ]}
-          confirmLabel="Update term status"
-          onClose={() => setConfirmStatus(false)}
-          onConfirm={() => saveTerm(true)}
-        />
-      )}
-    </>
   );
 }

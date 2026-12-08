@@ -31,7 +31,18 @@ export default function CORReviewPage() {
     { key: "termName", header: "Term" },
     { key: "originalFileName", header: "File", render: (c) => c.originalFileName || "Not provided yet" },
     { key: "submittedAt", header: "Submitted", render: (c) => formatDate(c.submittedAt) },
-    { key: "status", header: "Status", render: (c) => <StatusBadge status={c.status} /> },
+    {
+      key: "status",
+      header: "Status",
+      render: (c) => (
+        <div className="row-actions" style={{ gap: 6 }}>
+          <StatusBadge status={c.status} />
+          {c.status === "PENDING" && c.termStatus === "COMPLETED" && (
+            <span className="badge badge-warn">Term ended</span>
+          )}
+        </div>
+      ),
+    },
     {
       key: "actions",
       header: "",

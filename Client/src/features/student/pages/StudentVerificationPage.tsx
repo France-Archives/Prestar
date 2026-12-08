@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import Alert from "@/components/feedback/Alert";
 import AttentionBanner from "@/components/feedback/AttentionBanner";
 import Button from "@/components/common/Button";
@@ -21,12 +20,6 @@ export default function StudentVerificationPage() {
   const history = useAsync(() => verificationService.listMyVerifications(), []);
   const [docModal, setDocModal] = useState<{ url: string | null; note?: string; name: string } | null>(null);
   const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
-  const canUpload = (
-    !summary.loading
-    && !summary.error
-    && summary.data?.status !== "PENDING"
-    && summary.data?.status !== "APPROVED"
-  );
 
   const viewDoc = async (c: CorVerification) => {
     setLoadingDocId(c.id);
@@ -64,7 +57,11 @@ export default function StudentVerificationPage() {
 
   return (
     <div className="page">
-      <PageHero title="Registration (COR)" description="A COR is submitted once per academic term and reviewed by authorized staff." compact actions={canUpload ? <Link to={ROUTES.student.uploadCor} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Upload COR</Link> : undefined} />
+      <PageHero
+        title="Registration (COR)"
+        description="Submit your COR once per term to borrow books."
+        compact
+      />
       <div className="stack">
         {summary.loading ? (
           <LoadingState rows={2} />
@@ -92,7 +89,7 @@ export default function StudentVerificationPage() {
                 <AttentionBanner
                   level="urgent"
                   title={urgentTitle}
-                  actionLabel="Update COR"
+                  actionLabel={cor.status === "MISSING" || !cor.latest ? "Upload COR" : "Update COR"}
                   actionTo={ROUTES.student.uploadCor}
                 >
                   {reason ? (

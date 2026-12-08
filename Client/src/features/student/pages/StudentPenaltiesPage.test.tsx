@@ -57,7 +57,7 @@ describe("student penalties page", () => {
     expect(screen.getByRole("status")).toBeTruthy();
   });
 
-  it("shows the Server cash-only message, balance, and penalty details", async () => {
+  it("shows the status banner, balance card, and fine details", async () => {
     getMyPenalties.mockResolvedValue({
       fines: [penalty],
       totalBalance: 200,
@@ -73,11 +73,16 @@ describe("student penalties page", () => {
     expect(screen.getByRole("columnheader", { name: "Date" })).toBeTruthy();
   });
 
-  it("shows the empty state when there are no penalties", async () => {
-    getMyPenalties.mockResolvedValue({ fines: [], totalBalance: 0, message: "Cash only." });
+  it("shows the clean all-clear banner, balance card with rule, and empty Fine history when balance is 0", async () => {
+    getMyPenalties.mockResolvedValue({ fines: [], totalBalance: 0, message: "Please pay in cash at the library counter." });
     renderPage();
 
-    expect(await screen.findByText("No current penalties.")).toBeTruthy();
+    expect(await screen.findByText("No unpaid fines")).toBeTruthy();
+    expect(screen.getByText("Outstanding balance")).toBeTruthy();
+    expect(screen.getByText(/No daily late fines/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fine history" })).toBeTruthy();
+    expect(screen.getByText("No fines yet.")).toBeTruthy();
+    expect(screen.queryByText("Please pay in cash at the library counter.")).toBeNull();
   });
 
   it("shows a retryable error", async () => {
@@ -87,7 +92,7 @@ describe("student penalties page", () => {
 
     expect(await screen.findByText("Could not load penalties.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("No current penalties.")).toBeTruthy();
+    expect(await screen.findByText("No fines yet.")).toBeTruthy();
     expect(getMyPenalties).toHaveBeenCalledTimes(2);
   });
 
@@ -129,7 +134,7 @@ describe("student penalties page", () => {
     cleanup();
     getMyPenalties.mockResolvedValue({ fines: [penalty], totalBalance: 200, message: "Cash only." });
     renderPage();
-    expect(await screen.findByText("Pay at the library counter")).toBeTruthy();
+    expect(await screen.findByText("Pay in cash at the library counter")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pay online|Continue payment/ })).toBeNull();
   });
 
@@ -162,13 +167,17 @@ describe("student penalties page", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(""));
   });
 
-  it("U7: paid fines say how they were paid", async () => {
-    getMyPenalties.mockResolvedValue(onData([
-      { ...penalty, id: "a", status: "PAID", paymentMethod: "Online" },
-      { ...penalty, id: "b", status: "PAID", paymentMethod: "Cash" },
-    ]));
+  it("U7: paid fines appear under Fine history and say how they were paid", async () => {
+    getMyPenalties.mockResolvedValue({
+      ...onData([
+        { ...penalty, id: "a", status: "PAID", paymentMethod: "Online" },
+        { ...penalty, id: "b", status: "PAID", paymentMethod: "Cash" },
+      ]),
+      totalBalance: 0,
+    });
     renderPage();
-    expect(await screen.findByText("Paid online")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Fine history" })).toBeTruthy();
+    expect(screen.getByText("Paid online")).toBeTruthy();
     expect(screen.getByText("Paid in cash")).toBeTruthy();
   });
   describe("return from Xendit", () => {
