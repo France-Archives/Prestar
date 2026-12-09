@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -63,57 +64,69 @@ export default function HandoverChecklist({ item, onChanged }: HandoverChecklist
   };
 
   const copyOk = copyCodeMatches(copyCode, item.copy.barcode);
-  const canConfirm = Boolean(check?.eligible) && idOk && copyOk;
+  const eligible = Boolean(check?.eligible);
+  const canConfirm = eligible && idOk && copyOk;
   const checkSteps = [
-    { label: "Check penalties", state: !check ? "current" : check.eligible ? "done" : "blocked" },
-    { label: "Verify student and copy", state: !check ? "pending" : !check.eligible ? "blocked" : idOk && copyOk ? "done" : "current" },
-    { label: "Confirm handover", state: !check ? "pending" : !check.eligible ? "blocked" : canConfirm ? "current" : "pending" },
+    { label: "Check penalties", state: !check ? "current" : eligible ? "done" : "blocked" },
+    { label: "Verify student & copy", state: !check ? "pending" : !eligible ? "blocked" : idOk && copyOk ? "done" : "current" },
+    { label: "Confirm handover", state: !check ? "pending" : !eligible ? "blocked" : canConfirm ? "current" : "pending" },
   ] as const;
 
   return (
     <Card title="Handover checklist" className="handover-checklist-card">
       <div className="stack">
-        <div>
-          <Button variant={check ? "secondary" : "primary"} onClick={runCheck} loading={busy === "check"}>
-            Review / Check
-          </Button>
-        </div>
-        {check && <PenaltySummary check={check} />}
-
         <ol className="handover-stepper" aria-label="Handover steps">
           {checkSteps.map((step, index) => (
             <li key={step.label} className={`handover-stepper__item is-${step.state}`} aria-current={step.state === "current" ? "step" : undefined}>
-              <span className="handover-stepper__number">{index + 1}</span>
+              <span className="handover-stepper__number">
+                {step.state === "done" ? <Check size={14} strokeWidth={2.75} aria-hidden="true" /> : index + 1}
+              </span>
               <span>{step.label}</span>
             </li>
           ))}
         </ol>
 
-        <hr style={{ border: 0, borderTop: "1px solid var(--color-line)" }} />
+        <section className={`handover-step${check ? (eligible ? " is-done" : " is-blocked") : " is-current"}`}>
+          <div className="handover-step__head">
+            <span className="handover-step__title">1. Eligibility check</span>
+            <Button variant={check ? "secondary" : "primary"} size="sm" onClick={runCheck} loading={busy === "check"}>
+              Review / Check
+            </Button>
+          </div>
+          {check && <PenaltySummary check={check} />}
+        </section>
 
-        <div className="handover-check-row">
-          <CheckboxField label="I checked the student's school ID against the name and student number on this request." checked={idOk} onChange={(e) => setIdOk(e.target.checked)} />
-        </div>
-        <div className="handover-check-row">
-          <CopyCodeField
-            expected={item.copy.barcode}
-            value={copyCode}
-            onChange={setCopyCode}
-            missingMessage="This copy has no code, so the handover can't be confirmed here. Contact an admin."
-          />
-        </div>
+        <section className={`handover-step${!eligible ? " is-locked" : idOk && copyOk ? " is-done" : " is-current"}`}>
+          <div className="handover-step__head">
+            <span className="handover-step__title">2. ID &amp; copy verification</span>
+          </div>
+          <p className="subtle handover-id-reminder">Present the student&apos;s school ID and match it against the name and number on this request.</p>
+          <div className="handover-check-row">
+            <CheckboxField label="I checked the student's school ID against the name and student number on this request." checked={idOk} onChange={(e) => setIdOk(e.target.checked)} />
+          </div>
+          <div className="handover-check-row">
+            <CopyCodeField
+              expected={item.copy.barcode}
+              value={copyCode}
+              onChange={setCopyCode}
+              missingMessage="This copy has no code, so the handover can't be confirmed here. Contact an admin."
+            />
+          </div>
+        </section>
 
-        {error && <Alert kind="error">{error}</Alert>}
+        <section className={`handover-step${!canConfirm ? " is-locked" : " is-current"}`}>
+          {error && <Alert kind="error">{error}</Alert>}
 
-        <div className="row-actions handover-actions">
-          <Button onClick={() => setConfirmClaim(true)} disabled={!canConfirm || busy !== null}>
-            Confirm Handover
-          </Button>
-          <Button variant="danger-outline" onClick={() => setDialog("reject")}>
-            Reject Handover
-          </Button>
-        </div>
-        <p className="subtle handover-actions__helper">Confirm Handover unlocks after Review / Check finds the student eligible.</p>
+          <div className="table-actions handover-actions">
+            <Button onClick={() => setConfirmClaim(true)} disabled={!canConfirm || busy !== null}>
+              Confirm Handover
+            </Button>
+            <Button variant="danger-outline" onClick={() => setDialog("reject")}>
+              Reject Handover
+            </Button>
+          </div>
+          <p className="subtle handover-actions__helper">Confirm Handover unlocks after Review / Check finds the student eligible.</p>
+        </section>
       </div>
 
       {confirmClaim && (

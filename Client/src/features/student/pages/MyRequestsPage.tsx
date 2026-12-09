@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Clock } from "lucide-react";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
@@ -41,19 +42,34 @@ export function MyRequestsPanel() {
 
   return (
     <div className="stack">
-      <Tabs<Tab> tabs={[{ key: "open", label: "Open", count: open.length }, { key: "closed", label: "Closed", count: closed.length }]} active={tab} onChange={setTab} />
+      <Tabs<Tab>
+        variant="pills"
+        ariaLabel="Filter requests"
+        tabs={[{ key: "open", label: "Open", count: open.length }, { key: "closed", label: "Closed", count: closed.length }]}
+        active={tab}
+        onChange={setTab}
+      />
       {list.loading ? (
         <LoadingState rows={3} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : shown.length === 0 ? (
         <EmptyState
-          title={searching ? "No requests match your search" : "No requests here"}
-          text={searching ? "Clear the search box or check the other tab." : undefined}
-          action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Browse books</Link>}
+          icon={<Clock />}
+          title={searching ? "No requests match your search" : tab === "open" ? "No open requests" : "No closed requests"}
+          text={
+            searching
+              ? "Clear the search box or check the other filter."
+              : tab === "open"
+                ? "Request a book from the catalog to hold a copy for pickup."
+                : "Cancelled, declined, or completed requests will appear here."
+          }
+          action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Find books</Link>}
         />
       ) : (
-        <div className="stack">{shown.map((r) => <RequestStatusCard key={r.id} request={r} onCancel={setTarget} />)}</div>
+        <div className={`req-cards-grid${shown.length === 1 ? " is-single" : ""}`}>
+          {shown.map((r) => <RequestStatusCard key={r.id} request={r} onCancel={setTarget} />)}
+        </div>
       )}
       {target && (
         <ConfirmDialog

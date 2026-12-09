@@ -23,13 +23,15 @@ export async function getCopiesByStatus() {
   return copiesByStatus;
 }
 
-/** Returns loans issued and returns per day for the last 7 days ending today (library timezone). */
-export async function getActivityLast7Days() {
+/** Returns loans issued and returns per day for the last N days ending today (library timezone). */
+export async function getActivityLastNDays(days = 7) {
+  const safeDays = Math.max(1, Math.min(90, Number(days) || 7));
+  const lookback = `${safeDays - 1} days`;
   const today = todayInLibraryTz();
   const rows = await sequelize.query(
     `WITH days AS (
        SELECT generate_series(
-         CAST(:today AS date) - INTERVAL '6 days',
+         CAST(:today AS date) - CAST(:lookback AS interval),
          CAST(:today AS date),
          INTERVAL '1 day'
        )::date AS day
@@ -46,13 +48,18 @@ export async function getActivityLast7Days() {
        ), 0) AS returns
      FROM days d
      ORDER BY d.day ASC`,
-    { replacements: { today }, type: QueryTypes.SELECT },
+    { replacements: { today, lookback }, type: QueryTypes.SELECT },
   );
   return rows.map((row) => ({
     date: String(row.date),
     loansIssued: Number(row.loansIssued) || 0,
     returns: Number(row.returns) || 0,
   }));
+}
+
+/** Returns loans issued and returns per day for the last 7 days ending today (library timezone). */
+export async function getActivityLast7Days() {
+  return getActivityLastNDays(7);
 }
 
 /**

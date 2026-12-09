@@ -84,6 +84,7 @@ export default function BookCopiesPanel({ bookId }: Props) {
     ...(canMove ? [{
       key: "select",
       header: "",
+      mobileLabel: "Select",
       className: "shelf-select-cell",
       render: (copy: ShelfCopy) => <input type="checkbox" aria-label={`Select ${copy.accessionNo}`} checked={selected.includes(copy.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, copy.id] : current.filter((id) => id !== copy.id))} />,
     }] : []),
@@ -92,21 +93,34 @@ export default function BookCopiesPanel({ bookId }: Props) {
     { key: "status", header: "Status", render: (copy) => <StatusBadge status={copy.status} /> },
     { key: "conditionStatus", header: "Condition", render: (copy) => <StatusBadge status={copy.conditionStatus} /> },
     { key: "loan", header: "Active loan", render: (copy) => copy.activeLoan ? `${copy.activeLoan.borrowerName ?? "Borrowed"}${copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : ""}` : "—" },
-    ...(canManage ? [{
-      key: "edit",
-      header: "",
-      render: (copy: ShelfCopy) => <Button variant="ghost" size="sm" onClick={() => setCopyForm({ copy: booksService.mapBookCopy(copy) })}>Edit</Button>,
-    }] : []),
-    ...(canMove ? [{
+    ...(canMove || canManage ? [{
       key: "actions",
-      header: "Change shelf",
-      render: (copy: ShelfCopy) => <div className="row-actions">
-        <select className="select" aria-label={`New shelf for ${copy.accessionNo}`} value={shelfByCopy[copy.id] ?? copy.shelfLocation ?? ""} onChange={(event) => setShelfByCopy((current) => ({ ...current, [copy.id]: event.target.value }))}>
-          <option value="">Choose a shelf</option>
-          {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
-        </select>
-        <Button size="sm" onClick={() => void moveOne(copy)} disabled={busy || !(shelfByCopy[copy.id] ?? copy.shelfLocation)}>Move</Button>
-      </div>,
+      header: "Actions",
+      render: (copy: ShelfCopy) => (
+        <div className="table-actions">
+          {canMove && (
+            <>
+              <select
+                className="select copy-shelf-select"
+                aria-label={`New shelf for ${copy.accessionNo}`}
+                value={shelfByCopy[copy.id] ?? copy.shelfLocation ?? ""}
+                onChange={(event) => setShelfByCopy((current) => ({ ...current, [copy.id]: event.target.value }))}
+              >
+                <option value="">Choose a shelf</option>
+                {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
+              </select>
+              <Button size="sm" onClick={() => void moveOne(copy)} disabled={busy || !(shelfByCopy[copy.id] ?? copy.shelfLocation)}>
+                Move
+              </Button>
+            </>
+          )}
+          {canManage && (
+            <Button variant="ghost" size="sm" onClick={() => setCopyForm({ copy: booksService.mapBookCopy(copy) })}>
+              Edit
+            </Button>
+          )}
+        </div>
+      ),
     }] : []),
   ];
 

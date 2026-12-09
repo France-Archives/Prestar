@@ -403,9 +403,17 @@ export async function listAuditLogs(params: AuditLogParams = {}): Promise<AuditL
         actorName: item.actorName,
         actorRole: item.actorRole,
         action: item.action,
+        rawAction: typeof item.rawAction === "string" ? item.rawAction : undefined,
         entityType: item.entityType,
+        entityTable: typeof item.entityTable === "string" ? item.entityTable : undefined,
         entityId: item.entityId === null || item.entityId === undefined ? null : String(item.entityId),
         summary: item.summary,
+        oldValues: item.oldValues && typeof item.oldValues === "object" && !Array.isArray(item.oldValues)
+          ? (item.oldValues as Record<string, unknown>)
+          : null,
+        newValues: item.newValues && typeof item.newValues === "object" && !Array.isArray(item.newValues)
+          ? (item.newValues as Record<string, unknown>)
+          : null,
         createdAt: item.createdAt,
       };
     });

@@ -1,14 +1,17 @@
+import { BookOpen, Check, PackageCheck, Sparkles } from "lucide-react";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import BookCover from "@/features/books/components/BookCover";
 import DeskCodeButton from "./DeskCodeButton";
+import { BookStepTracker, DeadlineBar, type TrackerStep } from "./BookTracker";
+import { useStudentBookCovers } from "./useStudentBookCovers";
 import type { BorrowingRequest } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 
-const NOTE: Record<string, string> = {
-  APPROVED: "A copy is held for you. Pick it up at the library desk before the deadline and show your library code there. This is not a loan yet.",
+const CLOSED_NOTE: Record<string, string> = {
   RELEASE_REJECTED: "The library could not release this copy. You may request the book again.",
-  CLAIMED: "Handed over. See it under My loans.",
-  EXPIRED: "The pickup deadline passed and the copy was released.",
-  CANCELLED: "This request was cancelled.",
+  CLAIMED: "Handed over and moved to Active loans.",
+  EXPIRED: "Pickup deadline passed and the copy was released.",
+  CANCELLED: "Request cancelled.",
 };
 
 interface Props {
@@ -17,24 +20,117 @@ interface Props {
 }
 
 export default function RequestStatusCard({ request: r, onCancel }: Props) {
+  const { lookup } = useStudentBookCovers();
+  const isOpen = r.status === "PENDING" || r.status === "APPROVED";
   const cancellable = r.status === "APPROVED";
+  const extra = r as BorrowingRequest & { coverImageUrl?: string | null; author?: string | null; bookAuthor?: string | null };
+  const resolved = lookup(r.bookId, r.bookTitle);
+  const coverUrl = extra.coverImageUrl ?? resolved.coverImageUrl ?? null;
+  const author = extra.author ?? extra.bookAuthor ?? resolved.author ?? undefined;
+  const isAutoApproved = Boolean(r.decisionReason && /auto[- ]?approved/i.test(r.decisionReason));
+  const extraNote = r.decisionReason && !isAutoApproved ? r.decisionReason : null;
+
+  if (!isOpen) {
+    return (
+      <article className="card req-card req-card--closed">
+        <div className="req-card__closed-row">
+          <BookCover src={coverUrl} title={r.bookTitle} author={author} className="req-card__cover req-card__cover--sm" />
+          <div className="req-card__closed-body">
+            <div className="req-card__head">
+              <div className="req-card__title-group">
+                <h3 className="req-card__title">{r.bookTitle}</h3>
+                {author && <span className="subtle req-card__author">{author}</span>}
+              </div>
+              <StatusBadge status={r.status} />
+            </div>
+            <p className="subtle req-card__meta">
+              Requested {formatDate(r.requestedAt)} · {r.requestedDurationDays}-day loan
+            </p>
+            {(CLOSED_NOTE[r.status] || extraNote) && (
+              <p className="subtle req-card__note">{extraNote ?? CLOSED_NOTE[r.status]}</p>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  const steps: TrackerStep[] = [
+    {
+      key: "requested",
+      label: "Requested",
+      sublabel: formatDate(r.requestedAt),
+      icon: Check,
+      state: "done",
+    },
+    {
+      key: "ready",
+      label: "Ready for pickup",
+      sublabel: r.approvedAt ? formatDate(r.approvedAt) : null,
+      icon: PackageCheck,
+      state: r.status === "APPROVED" ? "current" : "pending",
+    },
+    {
+      key: "borrowed",
+      label: "Borrowed",
+      icon: BookOpen,
+      state: "pending",
+    },
+  ];
+
   return (
-    <article className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <h3>{r.bookTitle}</h3>
-        <StatusBadge status={r.status} />
+    <article className="card req-card req-card--open">
+      <div className="req-card__top">
+        <BookCover src={coverUrl} title={r.bookTitle} author={author} className="req-card__cover" />
+        <div className="req-card__main">
+          <div className="req-card__head">
+            <div className="req-card__title-group">
+              <h3 className="req-card__title">{r.bookTitle}</h3>
+              {author && <span className="subtle req-card__author">{author}</span>}
+            </div>
+            <div className="req-card__badges">
+              <StatusBadge status={r.status} />
+              {isAutoApproved && (
+                <span className="req-card__auto-tag">
+                  <Sparkles size={11} aria-hidden="true" />
+                  Auto-approved
+                </span>
+              )}
+            </div>
+          </div>
+
+          <p className="req-card__hint">
+            {r.status === "APPROVED"
+              ? "Show your library code at the desk. Not a loan yet."
+              : "Waiting for approval from the library."}
+          </p>
+
+          <p className="subtle req-card__meta">
+            Requested {formatDate(r.requestedAt)} · {r.requestedDurationDays}-day loan
+            {extraNote ? ` · ${extraNote}` : ""}
+          </p>
+        </div>
       </div>
-      <p className="subtle">
-        Requested {formatDate(r.requestedAt)} · {r.requestedDurationDays}-day loan
-        {r.pickupDeadline && r.status === "APPROVED" ? ` · Pick up by ${formatDate(r.pickupDeadline)}` : ""}
-      </p>
-      <p>{NOTE[r.status]}</p>
-      {r.decisionReason && <p className="subtle">Note: {r.decisionReason}</p>}
+
+      <BookStepTracker steps={steps} ariaLabel="Request progress" />
+
+      {r.pickupDeadline && r.status === "APPROVED" && (
+        <DeadlineBar
+          startDate={r.approvedAt ?? r.requestedAt}
+          deadlineDate={r.pickupDeadline}
+          label="Pick up by"
+        />
+      )}
+
       {cancellable && (
-        <div className="row-actions">
-          <DeskCodeButton purpose={`pick up ${r.bookTitle}`} />
+        <div className="req-card__footer">
+          <DeskCodeButton purpose={`pick up ${r.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
           {onCancel && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCancel(r)}>
+            <button
+              type="button"
+              className="btn btn-sm req-card__cancel-btn"
+              onClick={() => onCancel(r)}
+            >
               Cancel request
             </button>
           )}

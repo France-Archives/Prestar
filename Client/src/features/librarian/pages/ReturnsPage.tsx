@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, BookOpen, Check, Clock, History, Search, Undo2 } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
+import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
@@ -9,6 +11,7 @@ import Modal from "@/components/ui/Modal";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
 import BookCover from "@/features/books/components/BookCover";
+import { BookStepTracker, DeadlineCell, type TrackerStep } from "@/features/student/components/BookTracker";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";
 import * as librarianService from "@/services/librarianService";
@@ -24,7 +27,7 @@ const PAGE_SIZE = 15;
 type Tab = "active" | "overdue" | "closed";
 type Dialog = { kind: "return" | "lost"; loan: StaffLoan } | null;
 
-export function ReturnsPanel() {
+export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = {}) {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<Tab>("active");
@@ -103,60 +106,138 @@ export function ReturnsPanel() {
     void reloadAll();
   };
 
+  const emptyByTab = {
+    active: {
+      icon: <BookOpen />,
+      title: "No active loans",
+      text: "Checked-out books will appear here.",
+    },
+    overdue: {
+      icon: <AlertTriangle />,
+      title: "Nothing overdue",
+      text: "All active loans are currently within their due dates.",
+    },
+    closed: {
+      icon: <History />,
+      title: "No closed loans yet",
+      text: "Returned and lost loans will appear here.",
+    },
+  }[tab];
+
   return (
-    <div className="panel-content">
-      <StudentCodeLookup student={found} onFound={onFound} onClear={() => setFound(null)} />
-      <div className="toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, copy code or book title…" />
+    <div className="panel-content staff-hub-stack">
+      <div className="card staff-hub-toolbar-card">
+        {toolbarHeader}
+        <StudentCodeLookup student={found} onFound={onFound} onClear={() => setFound(null)} />
+        <div className="staff-search-field">
+          <Search size={16} aria-hidden="true" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, copy code or book title…" />
+        </div>
+        <Tabs<Tab>
+          variant="pills"
+          tabs={[
+            { key: "active", label: "Active loans", count: active.length },
+            { key: "overdue", label: "Overdue", count: overdue.length },
+            { key: "closed", label: "Closed", count: closedMeta?.total },
+          ]}
+          active={tab}
+          onChange={(nextTab) => {
+            setTab(nextTab);
+            setSelectedStudentKey(null);
+          }}
+          ariaLabel="Loan return status tabs"
+          idPrefix="returns-sub"
+        />
       </div>
-      <Tabs<Tab>
-        tabs={[
-          { key: "active", label: "Active loans", count: active.length },
-          { key: "overdue", label: "Overdue", count: overdue.length },
-          { key: "closed", label: "Closed", count: closedMeta?.total },
-        ]}
-        active={tab}
-        onChange={(nextTab) => {
-          setTab(nextTab);
-          setSelectedStudentKey(null);
-        }}
-        ariaLabel="Loan return status tabs"
-        idPrefix="returns-sub"
-      />
+
       {list.loading && !list.data ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
+      ) : groups.size === 0 ? (
+        <EmptyState
+          icon={emptyByTab.icon}
+          title={found ? `No ${tab} loans for ${found.firstName} ${found.lastName}.` : emptyByTab.title}
+          text={found ? "Clear the scanned code to view all students." : emptyByTab.text}
+        />
       ) : (
-        <div className="stack">
-          {groups.size === 0 ? (
-            <p className="card card-pad subtle">
-              {found ? `No ${tab} loans for ${found.firstName} ${found.lastName}.` : "No loans here."}
-            </p>
-          ) : (
-            [...groups.entries()].map(([studentKey, loans]) => {
-              const student = loans[0].student;
-              return (
-                <section className="card return-student-card" key={studentKey}>
-                  <button
-                    type="button"
-                    className="card-pad return-student-toggle"
-                    aria-haspopup="dialog"
-                    onClick={() => setSelectedStudentKey(studentKey)}
-                  >
-                    <span>
-                      <strong className="return-student-name">{student.firstName} {student.lastName}</strong>
-                      <span className="subtle return-student-number">{student.studentNumber}</span>
-                    </span>
-                    <span className="return-student-toggle__meta">
-                      <span className="badge badge-neutral">{loans.length} loan{loans.length === 1 ? "" : "s"}</span>
-                      <span className="btn btn-secondary btn-sm return-student-view-btn" aria-hidden="true">View</span>
-                    </span>
-                  </button>
-                </section>
-              );
-            })
-          )}
+        <div className="card staff-white-table-card">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Loans</th>
+                  <th scope="col">Due</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" data-actions="true" className="table-actions-heading">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...groups.entries()]
+                  .sort(([, aLoans], [, bLoans]) => {
+                    if (tab === "closed") return 0;
+                    const aMin = Math.min(...aLoans.map((l) => (l.dueAt ? new Date(l.dueAt).getTime() : Number.POSITIVE_INFINITY)));
+                    const bMin = Math.min(...bLoans.map((l) => (l.dueAt ? new Date(l.dueAt).getTime() : Number.POSITIVE_INFINITY)));
+                    return aMin - bMin;
+                  })
+                  .map(([studentKey, loans]) => {
+                    const student = loans[0].student;
+                    const overdueCount = loans.filter((l) => l.status === "ACTIVE" && l.overdueDays > 0).length;
+                    const nearestLoan = [...loans].sort((a, b) => {
+                      const da = a.dueAt ? new Date(a.dueAt).getTime() : Number.POSITIVE_INFINITY;
+                      const db = b.dueAt ? new Date(b.dueAt).getTime() : Number.POSITIVE_INFINITY;
+                      return da - db;
+                    })[0];
+                    return (
+                      <tr key={studentKey}>
+                        <td data-label="Student" data-primary="true">
+                          <div className="return-student-cell">
+                            <strong className="return-student-name">{student.firstName} {student.lastName}</strong>
+                            <span className="subtle return-student-number">{student.studentNumber}</span>
+                          </div>
+                        </td>
+                        <td data-label="Loans">
+                          <span className="badge badge-neutral">{loans.length} loan{loans.length === 1 ? "" : "s"}</span>
+                        </td>
+                        <td data-label="Due" data-nowrap="true">
+                          {nearestLoan ? (
+                            <DeadlineCell
+                              startDate={nearestLoan.borrowedAt}
+                              deadlineDate={nearestLoan.dueAt}
+                              open={tab !== "closed" && nearestLoan.status === "ACTIVE"}
+                              overdueDays={nearestLoan.overdueDays}
+                            />
+                          ) : <span className="table-empty">—</span>}
+                        </td>
+                        <td data-label="Status" data-status="true">
+                          {overdueCount > 0 ? (
+                            <span className="badge badge-danger">{overdueCount} overdue</span>
+                          ) : tab === "closed" ? (
+                            <span className="badge badge-neutral">Closed</span>
+                          ) : (
+                            <span className="badge badge-ok">On time</span>
+                          )}
+                        </td>
+                        <td data-label="Actions" data-actions="true">
+                          <div className="table-actions">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-haspopup="dialog"
+                              aria-label={`View loans for ${student.firstName} ${student.lastName}`}
+                              onClick={() => setSelectedStudentKey(studentKey)}
+                            >
+                              View
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
           {tab === "closed" && closedMeta && (
             <Pagination
               page={page}
@@ -243,8 +324,35 @@ export function ReturnsPanel() {
                         )}
                       </dl>
 
+                      <BookStepTracker
+                        ariaLabel="Loan progress"
+                        steps={([
+                          {
+                            key: "borrowed",
+                            label: "Borrowed",
+                            sublabel: formatDate(loan.borrowedAt),
+                            icon: Check,
+                            state: "done",
+                          },
+                          {
+                            key: "due",
+                            label: isOverdue ? "Overdue" : "Due",
+                            sublabel: formatDate(loan.dueAt),
+                            icon: isOverdue ? AlertTriangle : loan.status === "ACTIVE" ? Clock : Check,
+                            state: loan.status === "ACTIVE" ? (isOverdue ? "error" : "current") : "done",
+                          },
+                          {
+                            key: "final",
+                            label: loan.status === "LOST" ? "Lost" : "Returned",
+                            sublabel: loan.returnedAt ? formatDate(loan.returnedAt) : null,
+                            icon: loan.status === "LOST" ? AlertTriangle : loan.status === "RETURNED" ? Check : Undo2,
+                            state: loan.status === "RETURNED" ? "done" : loan.status === "LOST" ? "error" : "pending",
+                          },
+                        ] as TrackerStep[])}
+                      />
+
                       {loan.status === "ACTIVE" && (
-                        <div className="row-actions">
+                        <div className="table-actions">
                           <Button
                             variant="secondary"
                             size="sm"
@@ -254,7 +362,7 @@ export function ReturnsPanel() {
                             Return
                           </Button>
                           <Button
-                            variant="ghost"
+                            variant="danger-outline"
                             size="sm"
                             disabled={lostBusy}
                             onClick={() => setDialog({ kind: "lost", loan })}

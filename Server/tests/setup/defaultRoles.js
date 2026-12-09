@@ -5,11 +5,13 @@
 import { User, UserRole, sequelize } from "../../models/index.js";
 import { assignRoles } from "../../services/rbacService.js";
 import { after } from "node:test";
+import { assertTestDatabase } from "../../utils/testDbGuard.js";
 
 // Tests create and delete rows freely: never let them near a real database (npm run test:db creates the _test one).
-if (!sequelize.getDatabaseName()?.endsWith("_test")) {
-  throw new Error(`Refusing to run tests against "${sequelize.getDatabaseName()}": the database name must end in _test.`);
-}
+assertTestDatabase({
+  dbName: sequelize.getDatabaseName(),
+  databaseUrl: process.env.DATABASE_URL,
+});
 
 const TEST_ROLE = { Student: "STUDENT", Librarian: "LIBRARIAN_FULL", Admin: "ADMIN" };
 

@@ -50,7 +50,7 @@ export function validateStudentNumber(value: string): string | null {
 export function validateYearLevel(value: string): string | null {
   if (!value.trim()) return null; // optional
   const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 10 ? null : "Year level must be 1 to 10.";
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? null : "Year level must be 1 to 5.";
 }
 
 /** Baseline policy: 8+ characters, a letter and a number. Final policy is TO CONFIRM (TC-03). */

@@ -6,6 +6,7 @@ import { Op, QueryTypes } from "sequelize";
 import { EmailOtp, Librarian, LibrarianApplication, Notification, Student, User, sequelize } from "../models/index.js";
 import { setLibrarianApplicationMailer } from "../services/librarianApplicationService.js";
 import { buildLibrarianApplicationDecisionEmail } from "../services/gmailService.js";
+import { signupOtpPolicy } from "../services/signupService.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
 
@@ -175,7 +176,7 @@ test("LA3 apply emails one 6-digit code and stores only hashes under the librari
   const email = emailOf("la3");
   const res = await apply(email);
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.cooldownSeconds, 120);
+  assert.equal(res.json.cooldownSeconds, signupOtpPolicy.cooldownMs / 1000);
   assert.equal(res.json.email, email);
   assert.equal(codes.length, 1);
   assert.equal(codes[0].to, email);
@@ -585,7 +586,7 @@ test("LA19 a code that cannot be emailed is 503 and leaves no row; resend restor
   failures.code = false;
   const ok = await resend();
   assert.equal(ok.status, 200, ok.text);
-  assert.equal(ok.json.cooldownSeconds, 120);
+  assert.equal(ok.json.cooldownSeconds, signupOtpPolicy.cooldownMs / 1000);
   assert.equal(codes.length, 2);
   assert.equal((await verify(email, lastCode())).status, 201);
 });

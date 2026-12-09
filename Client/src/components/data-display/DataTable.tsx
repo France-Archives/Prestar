@@ -38,11 +38,20 @@ export default function DataTable<T>({ columns, rows, rowKey, empty = "Nothing t
         <table className="table">
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th key={c.key} scope="col" className={[c.headerClassName, c.header ? "" : "table-actions-heading"].filter(Boolean).join(" ") || undefined}>
-                  {c.header || c.mobileLabel || "Actions"}
-                </th>
-              ))}
+              {columns.map((c) => {
+                const isSelect = c.key === "select";
+                const isActions = !isSelect && (c.key === "actions" || !c.header || /^actions?$/i.test(c.header));
+                return (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    data-actions={isActions || undefined}
+                    className={[c.headerClassName, isActions ? "table-actions-heading" : ""].filter(Boolean).join(" ") || undefined}
+                  >
+                    {isSelect ? <span className="sr-only">{c.mobileLabel || "Select"}</span> : (c.header || c.mobileLabel || "Actions")}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -52,24 +61,28 @@ export default function DataTable<T>({ columns, rows, rowKey, empty = "Nothing t
                 className={[onRowClick ? "clickable" : "", rowClassName?.(row)].filter(Boolean).join(" ") || undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={c.className}
-                    data-label={c.mobileLabel || c.header || "Actions"}
-                    data-primary={mobilePrimaryKey === c.key || undefined}
-                    data-status={/^(status|state)$/i.test(c.header) || undefined}
-                    data-actions={!c.header || /^actions?$/i.test(c.header) || undefined}
-                    data-nowrap={/\b(accession|copy|code|date|due|student\s*(no|number)|shelf|status|condition)\b/i.test(`${c.key} ${c.header}`) || undefined}
-                  >
-                    {(() => {
-                      const content = c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "—");
-                      return content === null || content === undefined || content === "" || content === false
-                        ? <span className="table-empty">—</span>
-                        : content;
-                    })()}
-                  </td>
-                ))}
+                {columns.map((c) => {
+                  const isSelect = c.key === "select";
+                  const isActions = !isSelect && (c.key === "actions" || !c.header || /^actions?$/i.test(c.header));
+                  return (
+                    <td
+                      key={c.key}
+                      className={c.className}
+                      data-label={c.mobileLabel || c.header || (isSelect ? "Select" : "Actions")}
+                      data-primary={mobilePrimaryKey === c.key || undefined}
+                      data-status={/^(status|state)$/i.test(c.header) || undefined}
+                      data-actions={isActions || undefined}
+                      data-nowrap={/\b(accession|copy|code|date|due|requested|approved|pickup|deadline|student\s*(no|number)|shelf|status|condition)\b/i.test(`${c.key} ${c.header}`) || /\bLoan\b/.test(c.header) || undefined}
+                    >
+                      {(() => {
+                        const content = c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "—");
+                        return content === null || content === undefined || content === "" || content === false
+                          ? <span className="table-empty">—</span>
+                          : content;
+                      })()}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

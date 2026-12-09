@@ -437,30 +437,33 @@ div.card:has(> .table-wrap) {
   font-size: 0.875rem;
   line-height: 1.5;
 }
+.alert-box__icon {
+  color: currentColor;
+}
 .alert-error {
-  background: color-mix(in srgb, var(--color-brick-soft) 85%, #fff);
-  border-color: color-mix(in srgb, var(--color-brick) 28%, transparent);
-  color: var(--color-brick);
+  background: #fdf2f2;
+  border-color: #e5b3b4;
+  color: #8b1e1f;
 }
 .alert-warn {
-  background: var(--color-amber-soft);
-  border-color: color-mix(in srgb, var(--color-amber) 45%, transparent);
-  color: #6b4a14;
+  background: #fbf3e2;
+  border-color: #e0c084;
+  color: #6b450f;
 }
 .alert-info {
-  background: var(--color-teal-soft);
-  border-color: color-mix(in srgb, var(--color-teal) 25%, transparent);
-  color: var(--color-teal);
+  background: #ebf3f4;
+  border-color: #b4cfd4;
+  color: #1d4650;
 }
 .alert-ok {
-  background: color-mix(in srgb, var(--color-mist) 75%, #fff);
-  border-color: color-mix(in srgb, var(--color-sage) 45%, transparent);
-  color: var(--color-forest);
+  background: #eef5ef;
+  border-color: #b7d0be;
+  color: #0b3d32;
 }
 .alert-box a {
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: underline;
-  color: inherit;
+  color: currentColor;
 }
 .mock-tag {
   display: inline-block;
@@ -559,9 +562,6 @@ div.card:has(> .table-wrap) {
 }
 .tab:hover {
   color: var(--color-forest);
-}
-.tab:hover::after {
-  transform: scaleX(0.5);
 }
 .tab[aria-selected="true"] {
   color: var(--color-forest-deep);
@@ -770,73 +770,102 @@ div.card:has(> .table-wrap) {
 
 .interest-selector {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
 }
 .interest-chip {
   display: flex;
+  width: 100%;
   min-width: 0;
-  min-height: 48px;
+  height: 100%;
+  min-height: 54px;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 9px;
+  padding: 10px 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-paper);
+  background: var(--color-cream);
   color: var(--color-forest-deep);
-  font: inherit;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+.interest-chip__icon {
+  flex: 0 0 auto;
+  color: var(--color-amber-ink);
+  transition: color 140ms ease;
+}
+.interest-chip__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.interest-chip__check {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--color-cream);
 }
 .interest-chip:hover:not(:disabled) {
-  border-color: var(--color-green);
-  background: color-mix(in srgb, var(--color-mist) 45%, var(--color-paper));
-  transform: translateY(-1px);
+  border-color: var(--color-forest);
+  background: var(--color-paper);
+}
+.interest-chip:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .interest-chip:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-green) 35%, transparent);
+  outline: 2px solid var(--color-amber);
   outline-offset: 2px;
 }
 .interest-chip.is-selected {
-  border-color: var(--color-green);
-  background: var(--color-mist);
-  box-shadow: inset 0 0 0 1px var(--color-green);
-  color: var(--color-forest-deep);
+  border-color: var(--color-forest);
+  background: var(--color-forest);
+  color: var(--color-cream);
+  font-weight: 600;
 }
-.interest-chip.is-selected svg {
-  flex: 0 0 auto;
-  color: var(--color-green);
+.interest-chip.is-selected:hover:not(:disabled) {
+  border-color: var(--color-forest-deep);
+  background: var(--color-forest-deep);
+  color: var(--color-cream);
+}
+.interest-chip.is-selected .interest-chip__icon {
+  color: var(--color-cream);
 }
 .interest-chip:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .interest-selector-skeleton {
-  max-width: 760px;
-}
-@media (max-width: 900px) {
-  .interest-selector {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  width: 100%;
 }
 @media (max-width: 640px) {
   .interest-selector {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 359.98px) {
   .interest-selector {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .interest-chip {
+  .interest-chip,
+  .interest-chip__icon {
     transition: none;
   }
-  .interest-chip:hover:not(:disabled) {
+  .interest-chip:active:not(:disabled) {
     transform: none;
   }
 }
@@ -873,13 +902,22 @@ div.card:has(> .table-wrap) {
 .dialog-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 16px 22px;
   border-bottom: 1px solid var(--color-line-soft);
 }
+.dialog-head__text {
+  min-width: 0;
+}
 .dialog-head h2 {
   font-size: 1.25rem;
+}
+.dialog-subtitle {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 .dialog-head .link-btn {
   display: grid;
@@ -923,267 +961,9 @@ div.card:has(> .table-wrap) {
   max-height: 92vh;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
 }
-.confirm-dialog {
-  position: relative;
-  isolation: isolate;
-  width: 100%;
-  max-width: min(440px, 92vw);
-  max-height: 92vh;
-  border: 1px solid var(--book-modal-glass-border);
-  border-radius: var(--book-modal-radius);
-  background: var(--book-modal-surface);
-  box-shadow: var(--book-modal-shadow), 0 24px 64px color-mix(in srgb, var(--book-modal-forest-deep) 60%, transparent);
-  animation: confirm-dialog-enter 180ms var(--ease-out-expo) both;
-}
-.dialog-overlay--confirm {
-  z-index: 110;
-  background: color-mix(in srgb, var(--book-modal-forest-deep) 76%, transparent);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-}
-.confirm-dialog::before,
-.confirm-dialog::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  content: "";
-  pointer-events: none;
-}
-.confirm-dialog::before {
-  z-index: 0;
-  background: radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--book-modal-warm-glow) 22%, transparent), transparent 42%);
-  opacity: 0.42;
-}
-.confirm-dialog::after {
-  z-index: 0;
-  background: radial-gradient(ellipse 54% 38% at 0% 0%, color-mix(in srgb, var(--book-modal-green-glow) 16%, transparent), transparent 78%);
-  opacity: 0.7;
-  animation: confirm-glow-in 180ms ease-out both;
-}
-.confirm-dialog .dialog-head {
-  position: relative;
-  z-index: 1;
-  justify-content: flex-end;
-  min-height: 0;
-  padding: 14px 14px 0;
-  border: 0;
-  background: transparent;
-}
-.confirm-dialog .dialog-head h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-.confirm-dialog .dialog-head .link-btn {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--book-modal-glass-border);
-  border-radius: 50%;
-  background: var(--book-modal-glass);
-  color: var(--book-modal-text);
-  transition: background var(--dur-fast), box-shadow var(--dur-fast), color var(--dur-fast);
-}
-.confirm-dialog .dialog-head .link-btn:hover:not(:disabled) {
-  background: var(--book-modal-close-hover);
-  box-shadow: 0 0 0 3px var(--book-modal-glass-highlight);
-  color: var(--book-modal-text);
-}
-.confirm-dialog .dialog-head .link-btn:focus-visible {
-  outline: 2px solid var(--book-modal-mint);
-  outline-offset: 2px;
-}
-.confirm-dialog .dialog-body {
-  position: relative;
-  z-index: 1;
-  flex: 0 1 auto;
-  padding: 6px 28px 20px;
-  overflow-y: auto;
-  align-items: center;
-  text-align: center;
-  color: var(--book-modal-text);
-}
-.confirm-dialog__icon {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  flex: 0 0 50px;
-  border: 1px solid color-mix(in srgb, var(--book-modal-mint) 35%, transparent);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--book-modal-mint) 12%, transparent);
-  color: var(--book-modal-mint);
-}
-.confirm-dialog__icon.is-destructive {
-  border-color: color-mix(in srgb, var(--color-brick) 48%, transparent);
-  background: color-mix(in srgb, var(--color-brick) 20%, transparent);
-  color: color-mix(in srgb, var(--color-brick) 52%, var(--book-modal-text));
-}
-.confirm-dialog__icon.is-positive {
-  border-color: color-mix(in srgb, var(--book-modal-mint) 35%, transparent);
-  background: color-mix(in srgb, var(--book-modal-mint) 12%, transparent);
-  color: var(--book-modal-mint);
-}
-.confirm-dialog .dialog-body > h3,
-.confirm-dialog .dialog-body > .confirm-dialog__heading {
-  margin: 0;
-  color: var(--book-modal-text);
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.25;
-}
-.confirm-dialog__message {
-  margin: 0;
-  color: var(--book-modal-muted);
-  font-weight: 500;
-  line-height: 1.55;
-}
-.confirm-dialog__details {
-  display: grid;
-  width: 100%;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-.confirm-dialog__details > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 14px;
-  border: 1px solid var(--book-modal-glass-border);
-  border-radius: 16px;
-  background: var(--book-modal-glass);
-}
-.confirm-dialog__details dt {
-  color: var(--book-modal-muted);
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.confirm-dialog__details dd {
-  margin: 0;
-  color: var(--book-modal-text);
-  font-weight: 700;
-  text-align: right;
-}
-.confirm-dialog .dialog-body > .field {
-  width: 100%;
-  text-align: left;
-}
-.confirm-dialog .field > label,
-.confirm-dialog .field > .label {
-  color: var(--book-modal-muted);
-}
-.confirm-dialog :is(.input, .select, .textarea) {
-  border: 1px solid var(--book-modal-glass-border);
-  border-radius: 14px;
-  background: var(--book-modal-glass);
-  color: var(--book-modal-text);
-}
-.confirm-dialog :is(.input, .textarea)::placeholder {
-  color: var(--book-modal-muted);
-}
-.confirm-dialog :is(.input, .select, .textarea):focus {
-  border-color: var(--book-modal-mint);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--book-modal-mint) 22%, transparent);
-}
-.confirm-dialog .select option {
-  background: var(--book-modal-forest-deep);
-  color: var(--book-modal-text);
-}
-.confirm-dialog .alert-error {
-  width: 100%;
-  border: 1px solid color-mix(in srgb, var(--color-brick) 50%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--color-brick) 22%, transparent);
-  color: var(--book-modal-text);
-  text-align: left;
-}
-.confirm-dialog .dialog-foot {
-  position: relative;
-  z-index: 1;
-  padding: 0 24px 24px;
-  border: 0;
-  background: transparent;
-}
-.confirm-dialog__actions {
-  display: flex;
-  width: 100%;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.confirm-dialog__actions .btn {
-  min-height: 46px;
-  padding-inline: 20px;
-  border-radius: 14px;
-  font-weight: 700;
-  transition: filter var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast), transform var(--dur-fast);
-}
-.confirm-dialog__cancel {
-  border: 1px solid var(--book-modal-glass-outline);
-  background: transparent;
-  color: var(--book-modal-text);
-}
-.confirm-dialog__cancel:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--book-modal-mint) 60%, transparent);
-  background: var(--book-modal-glass-hover);
-}
-.confirm-dialog .confirm-dialog__confirm {
-  border: 0;
-  background: var(--book-modal-primary);
-  box-shadow: var(--book-modal-primary-shadow);
-  color: var(--book-modal-primary-ink);
-}
-.confirm-dialog .confirm-dialog__confirm:hover:not(:disabled) {
-  filter: brightness(1.05);
-  box-shadow: 0 8px 26px -10px color-mix(in srgb, var(--book-modal-mint-strong) 82%, transparent);
-  color: var(--book-modal-primary-ink);
-}
-.confirm-dialog__actions.is-destructive .confirm-dialog__confirm {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-brick) 72%, var(--book-modal-text)),
-    var(--color-brick)
-  );
-  box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--color-brick) 78%, transparent);
-  color: var(--book-modal-text);
-}
-.confirm-dialog__actions.is-destructive .confirm-dialog__confirm:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow: 0 8px 26px -10px color-mix(in srgb, var(--color-brick) 90%, transparent);
-  color: var(--book-modal-text);
-}
-.confirm-dialog__actions .btn:disabled {
-  opacity: 0.62;
-}
-.confirm-dialog__confirm:focus-visible,
-.confirm-dialog__cancel:focus-visible {
-  outline: 2px solid var(--book-modal-mint);
-  outline-offset: 2px;
-}
-@media (max-width: 480px) {
-  .confirm-dialog__actions {
-    flex-direction: column-reverse;
-  }
-  .confirm-dialog__actions .btn {
-    width: 100%;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .confirm-dialog,
-  .dialog-overlay--confirm,
-  .confirm-dialog::after {
+  .dialog-overlay--confirm {
     animation: none;
   }
 }
@@ -1267,6 +1047,24 @@ div.card:has(> .table-wrap) {
 .toast-error {
   background: var(--color-brick);
   border-left-color: var(--color-brick-soft);
+}
+.toast__action {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  border: 1px solid rgba(245, 243, 234, 0.35);
+  border-radius: var(--radius-pill);
+  background: var(--color-cream);
+  color: var(--color-forest-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast__action:hover {
+  background: var(--color-paper);
+}
+.toast__action:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
 }
 
 /* ---------- Key/value list ---------- */

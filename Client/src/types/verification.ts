@@ -7,6 +7,7 @@ export interface CorVerification {
   id: UUID;
   academicTermId: UUID;
   termName: string;
+  termStatus?: AcademicTerm["status"] | null;
   status: VerificationStatus;
   rejectionReason: string | null; // required when REJECTED
   originalFileName: string;

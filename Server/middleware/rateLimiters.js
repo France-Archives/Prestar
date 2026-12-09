@@ -24,16 +24,16 @@ export const signupRateLimiter = rateLimit({
 });
 
 /**
- * Rate limiter for OTP operations in signup: 3 requests max per 2 minutes window.
+ * Rate limiter for OTP operations in signup: 5 requests max per 1 minute window.
  */
 export const otpRateLimiter = rateLimit({
-  windowMs: 2 * 60 * 1000,
-  limit: 3,
+  windowMs: 60 * 1000,
+  limit: 5,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler: (_req, res) => {
     res.status(429).json({
-      error: "Too many OTP requests. Maximum of 3 allowed. Please wait 2 minutes.",
+      error: "Too many OTP requests. Maximum of 5 allowed. Please wait 1 minute.",
     });
   },
 });

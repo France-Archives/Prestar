@@ -1,8 +1,12 @@
-import type { ResetPasswordRequest } from "@/types";
 import { toApiError } from "@/utils/errors";
 import { validateEmail } from "@/utils/validators";
 
-export interface ResetPasswordValues extends ResetPasswordRequest {}
+export interface ResetPasswordValues {
+  email: string;
+  otp: string;
+  password: string;
+  confirmPassword: string;
+}
 
 export interface ResetPasswordErrors {
   email?: string;
@@ -13,6 +17,13 @@ export interface ResetPasswordErrors {
 
 export function validateForgotPassword(email: string): string | null {
   return validateEmail(email);
+}
+
+export function validateNewPassword(values: { password: string; confirmPassword: string }): Pick<ResetPasswordErrors, "password" | "confirmPassword"> {
+  const errors: Pick<ResetPasswordErrors, "password" | "confirmPassword"> = {};
+  if (values.password.length < 8) errors.password = "Password must be at least 8 characters.";
+  if (values.confirmPassword !== values.password) errors.confirmPassword = "Passwords do not match.";
+  return errors;
 }
 
 export function validateResetPassword(values: ResetPasswordValues): ResetPasswordErrors {

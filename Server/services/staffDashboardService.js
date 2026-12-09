@@ -12,7 +12,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
-import { getActivityLast7Days, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
+import { getActivityLast7Days, getActivityLastNDays, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
 
 const toId = (value) => String(value);
 
@@ -51,7 +51,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
       {
         model: Book,
         as: "book",
-        attributes: ["book_id", "title"],
+        attributes: ["book_id", "title", "cover_image"],
       },
       {
         model: Student,
@@ -85,7 +85,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
       requestId: toId(r.request_id),
       reservationId: null,
       student: studentRef(r.student?.user ?? {}, r.student),
-      book: { id: toId(r.book_id), title: r.book?.title ?? "" },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
       copy: copy
         ? {
             id: toId(copy.copy_id),
@@ -108,7 +108,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
   const offeredReservations = await Reservation.findAll({
     where: { status: "Ready" },
     include: [
-      { model: Book, as: "book", attributes: ["book_id", "title"] },
+      { model: Book, as: "book", attributes: ["book_id", "title", "cover_image"] },
       {
         model: User,
         as: "student",
@@ -129,7 +129,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
         firstName: r.student?.first_name ?? "",
         lastName: r.student?.last_name ?? "",
       },
-      book: { id: toId(r.book_id), title: r.book?.title ?? "" },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
       copy: { id: "", barcode: "", section: null, shelfCode: null, levelOrRow: null, locationNotes: null, shelfLocation: null },
       requestedDurationDays: null,
       approvedAt: null,
@@ -185,7 +185,7 @@ export async function getStaffDashboardData(userId) {
   const offeredReservations = await Reservation.findAll({
     where: { status: "Ready" },
     include: [
-      { model: Book, as: "book", attributes: ["book_id", "title"] },
+      { model: Book, as: "book", attributes: ["book_id", "title", "cover_image"] },
       {
         model: User,
         as: "student",
@@ -439,5 +439,137 @@ export async function getStaffDashboardAnalytics() {
       title: String(row.title ?? ""),
       count: Number(row.count) || 0,
     })),
+  };
+}
+
+/**
+ * GET /admin/circulation-overview
+ * Read-only circulation analytics + release queue + screen counts for /admin/circulation.
+ */
+export async function getAdminCirculationOverview() {
+  const today = todayInLibraryTz();
+  const [
+    booksToRelease,
+    activeLoans,
+    overdueLoans,
+    corSummary,
+    activityLast7Days,
+    activityLast30Days,
+    releaseDeadlineRows,
+    reservationStatusRows,
+    requestsByStatusRows,
+    screenCountRows,
+  ] = await Promise.all([
+    getBooksToReleaseList(),
+    BorrowedBook.count({ where: { status: "Borrowed" } }),
+    BorrowedBook.count({
+      where: {
+        status: "Borrowed",
+        due_date: { [Op.lt]: today },
+      },
+    }),
+    getCorSummary(),
+    getActivityLastNDays(7),
+    getActivityLastNDays(30),
+    sequelize.query(
+      `WITH deadlines AS (
+         SELECT pickup_deadline::date AS deadline FROM borrow_requests WHERE status = 'Approved'
+         UNION ALL
+         SELECT expires_at::date AS deadline FROM reservations WHERE status = 'Ready'
+       )
+       SELECT
+         COUNT(*) FILTER (WHERE deadline IS NOT NULL AND deadline <= CAST(:today AS date))::int AS today,
+         COUNT(*) FILTER (WHERE deadline > CAST(:today AS date) AND deadline <= CAST(:today AS date) + 2)::int AS soon,
+         COUNT(*) FILTER (WHERE deadline IS NULL OR deadline >= CAST(:today AS date) + 3)::int AS later
+       FROM deadlines`,
+      { replacements: { today }, type: QueryTypes.SELECT },
+    ),
+    sequelize.query(
+      `SELECT status, COUNT(*)::int AS count
+       FROM reservations
+       GROUP BY status`,
+      { type: QueryTypes.SELECT },
+    ),
+    sequelize.query(
+      `WITH days AS (
+         SELECT generate_series(
+           CAST(:today AS date) - INTERVAL '6 days',
+           CAST(:today AS date),
+           INTERVAL '1 day'
+         )::date AS day
+       )
+       SELECT
+         d.day::text AS date,
+         COALESCE(COUNT(*) FILTER (WHERE br.status = 'Pending'), 0)::int AS pending,
+         COALESCE(COUNT(*) FILTER (WHERE br.status = 'Approved'), 0)::int AS approved,
+         COALESCE(COUNT(*) FILTER (WHERE br.status IN ('Claimed', 'Fulfilled')), 0)::int AS claimed,
+         COALESCE(COUNT(*) FILTER (WHERE br.status IN ('Rejected', 'Cancelled', 'Expired')), 0)::int AS closed
+       FROM days d
+       LEFT JOIN borrow_requests br ON br.request_date::date = d.day
+       GROUP BY d.day
+       ORDER BY d.day ASC`,
+      { replacements: { today }, type: QueryTypes.SELECT },
+    ),
+    sequelize.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM borrow_requests WHERE status IN ('Pending', 'Approved')) AS open_requests,
+         (SELECT COUNT(*)::int FROM renewals) AS renewals_count,
+         (SELECT COUNT(*)::int FROM penalties WHERE status IN ('Unpaid', 'Partially Paid')) AS unpaid_fines,
+         (SELECT COUNT(*)::int FROM book_copies WHERE status IN ('Maintenance', 'Lost', 'Withdrawn')) AS maintenance_copies`,
+      { type: QueryTypes.SELECT },
+    ),
+  ]);
+
+  let readyReservations = 0;
+  let waitingReservations = 0;
+  let fulfilledReservations = 0;
+  let expiredReservations = 0;
+  for (const row of reservationStatusRows) {
+    const cnt = Number(row.count) || 0;
+    if (row.status === "Ready") readyReservations += cnt;
+    else if (row.status === "Waiting") waitingReservations += cnt;
+    else if (row.status === "Fulfilled") fulfilledReservations += cnt;
+    else if (row.status === "Expired" || row.status === "Cancelled") expiredReservations += cnt;
+  }
+
+  const awaitingRelease = booksToRelease.filter((b) => b.status === "APPROVED" || b.status === "OFFERED").length;
+  const deadlineRow = releaseDeadlineRows[0] || {};
+  const countsRow = screenCountRows[0] || {};
+
+  return {
+    booksToRelease,
+    awaitingRelease,
+    releaseByDeadline: {
+      today: Number(deadlineRow.today) || 0,
+      soon: Number(deadlineRow.soon) || 0,
+      later: Number(deadlineRow.later) || 0,
+    },
+    activeLoans,
+    overdueLoans,
+    reservationOffers: {
+      ready: readyReservations,
+      waiting: waitingReservations,
+      fulfilled: fulfilledReservations,
+      expired: expiredReservations,
+    },
+    corSummary,
+    activityLast7Days,
+    activityLast30Days,
+    requestsByStatusLast7Days: requestsByStatusRows.map((row) => ({
+      date: String(row.date),
+      pending: Number(row.pending) || 0,
+      approved: Number(row.approved) || 0,
+      claimed: Number(row.claimed) || 0,
+      closed: Number(row.closed) || 0,
+    })),
+    screenCounts: {
+      booksToRelease: awaitingRelease,
+      borrowingRequests: Number(countsRow.open_requests) || 0,
+      returnsAndLoans: activeLoans,
+      reservationsQueue: readyReservations + waitingReservations,
+      renewals: Number(countsRow.renewals_count) || 0,
+      unpaidFines: Number(countsRow.unpaid_fines) || 0,
+      maintenanceCopies: Number(countsRow.maintenance_copies) || 0,
+    },
   };
 }

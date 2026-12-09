@@ -152,7 +152,7 @@ export function validateSignup(req, res, next) {
   body.course = course.trim();
   body.program = body.course;
 
-  // Year level: frontend sends yearLevel (1-10), backend uses year_level
+  // Year level: frontend sends yearLevel (1-5), backend uses year_level
   const yearLevel = body.year_level !== undefined && body.year_level !== null && body.year_level !== ""
     ? body.year_level
     : (body.yearLevel !== undefined && body.yearLevel !== null && body.yearLevel !== ""
@@ -160,8 +160,8 @@ export function validateSignup(req, res, next) {
       : body.submitted_year_level);
 
   const year = Number(yearLevel);
-  if (yearLevel === undefined || yearLevel === null || yearLevel === "" || !Number.isInteger(year) || year < 1 || year > 10) {
-    return res.status(400).json({ error: "Year level must be an integer from 1 to 10." });
+  if (yearLevel === undefined || yearLevel === null || yearLevel === "" || !Number.isInteger(year) || year < 1 || year > 5) {
+    return res.status(400).json({ error: "Year level must be an integer from 1 to 5." });
   }
   body.year_level = year;
   body.yearLevel = year;
@@ -226,8 +226,8 @@ export function validateProfileUpdate(req, res, next) {
       profile[column] = value.trim();
     } else {
       const year = Number(value);
-      if (value === null || value === "" || typeof value === "boolean" || !Number.isInteger(year) || year < 1 || year > 10) {
-        return res.status(400).json({ error: "Year level must be an integer from 1 to 10." });
+      if (value === null || value === "" || typeof value === "boolean" || !Number.isInteger(year) || year < 1 || year > 5) {
+        return res.status(400).json({ error: "Year level must be an integer from 1 to 5." });
       }
       profile[column] = year;
     }

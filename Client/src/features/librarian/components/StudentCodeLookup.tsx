@@ -54,12 +54,13 @@ export default function StudentCodeLookup({ student, onFound, onClear }: Student
   };
 
   return (
-    <div className="stack">
-      <form onSubmit={(e) => void submit(e)} style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
-        <div style={{ flex: 1 }}>
+    <div className="scan-lookup">
+      <form className="scan-lookup__form" onSubmit={(e) => void submit(e)}>
+        <div className="scan-lookup__input">
           <InputField
             ref={input}
             label="Scan or type the student's code"
+            placeholder="e.g. 3F-K7P4QX"
             value={text}
             onChange={(e) => setText(e.target.value)}
             error={error}
@@ -67,10 +68,10 @@ export default function StudentCodeLookup({ student, onFound, onClear }: Student
             spellCheck={false}
           />
         </div>
-        <Button type="submit" disabled={!text.trim()} style={{ marginTop: "1.5rem" }}>Find</Button>
+        <Button type="submit" className="scan-lookup__submit" disabled={!text.trim()}>Find</Button>
       </form>
       {student && (
-        <p className="subtle">
+        <p className="subtle scan-lookup__found">
           Showing <strong>{student.firstName} {student.lastName}</strong> ({student.studentNumber}) ·{" "}
           <button type="button" className="link-btn" onClick={clear}>Clear</button>
         </p>

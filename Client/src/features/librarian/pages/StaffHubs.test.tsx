@@ -150,7 +150,7 @@ describe("StaffCirculationHubPage", () => {
     expect(await screen.findByPlaceholderText("Search student, number, copy code or book title…")).toBeTruthy();
   });
 
-  it("opens 'Extensions' tab and displays automatic approval note", async () => {
+  it("opens 'Renewals' tab and displays automatic approval note", async () => {
     render(
       <MemoryRouter initialEntries={["/staff/returns?tab=extensions"]}>
         <Routes>
@@ -159,10 +159,10 @@ describe("StaffCirculationHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Extensions/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Renewals/i, selected: true })).toBeTruthy();
     expect(
       await screen.findByText(
-        "Extensions are approved automatically. A student is refused when someone is waiting for the book.",
+        "Renewals are approved automatically. A student is refused when someone is waiting for the book.",
       ),
     ).toBeTruthy();
   });

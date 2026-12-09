@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Camera } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import { COR_UPLOAD } from "@/utils/constants";
@@ -147,7 +148,7 @@ export default function CorCameraCapture({ onCapture, disabled = false, document
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="relative mx-auto aspect-[4/3] w-full max-w-xl overflow-hidden rounded-xl border border-line bg-black">
+      <div className="relative mx-auto aspect-[4/3] max-h-[360px] w-full max-w-xl overflow-hidden rounded-xl border border-line bg-black">
         {/* The <video> stays mounted so its ref exists before the stream starts. */}
         <video
           ref={videoRef}
@@ -158,8 +159,11 @@ export default function CorCameraCapture({ onCapture, disabled = false, document
         />
         {phase === "captured" && photo && <img src={photo.url} alt={`Captured ${documentLabel} photo preview`} className="h-full w-full object-contain" />}
         {phase === "idle" && (
-          <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-white/80">
-            Camera is off. Press "Start camera" to take a photo of your {documentLabel}.
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm text-white/80">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white/90" aria-hidden="true">
+              <Camera size={24} strokeWidth={1.8} />
+            </span>
+            <span>Camera is off. Press "Start camera" to take a photo of your {documentLabel}.</span>
           </div>
         )}
         {phase === "starting" && (

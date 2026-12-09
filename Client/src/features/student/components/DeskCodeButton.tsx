@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { QrCode } from "lucide-react";
+import { QrCode, RefreshCw } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import LibraryCodeCard from "./LibraryCodeCard";
 
@@ -15,7 +15,7 @@ interface DeskCodeButtonProps {
  * One code per student, renewed every 5 minutes: the librarian scans it to see all of the
  * student's pickups and returns, then scans each book's copy code.
  */
-export default function DeskCodeButton({ purpose, label = "Show library code", className = "btn btn-primary btn-sm" }: DeskCodeButtonProps) {
+export default function DeskCodeButton({ label = "Show library code", className = "btn btn-primary btn-sm" }: DeskCodeButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -24,12 +24,19 @@ export default function DeskCodeButton({ purpose, label = "Show library code", c
         {label}
       </button>
       {open && (
-        <Modal title="Your library code" onClose={() => setOpen(false)} size="confirm">
-          <p className="subtle desk-code__note">
-            {purpose ? `Show this at the library desk to ${purpose}.` : "Show this at the library desk to pick up or return books."}{" "}
-            It renews every few minutes, so open it when you reach the desk.
-          </p>
+        <Modal
+          title="Your library code"
+          subtitle="Show this at the library desk."
+          onClose={() => setOpen(false)}
+          size="sm"
+          centered
+          className="desk-code-dialog"
+        >
           <LibraryCodeCard plain />
+          <p className="desk-code__footer">
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Refreshes every few minutes. Open it when you&apos;re at the desk.</span>
+          </p>
         </Modal>
       )}
     </>

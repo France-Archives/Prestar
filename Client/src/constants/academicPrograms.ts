@@ -16,7 +16,7 @@ export type MockCollege = College;
 export const COLLEGES: College[] = [
   {
     id: "ccs",
-    name: "College of Computer Studies",
+    name: "College of Computing Studies",
     courses: [
       { id: "bscs", name: "BS Computer Science" },
       { id: "bsit", name: "BS Information Technology" },

@@ -2,10 +2,10 @@ import DataTable, { type Column } from "@/components/data-display/DataTable";
 import Money from "@/components/data-display/Money";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import AttentionBanner from "@/components/feedback/AttentionBanner";
+import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
-import EmptyState from "@/components/feedback/EmptyState";
 import StatStrip from "@/components/layout/StatStrip";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
@@ -14,10 +14,9 @@ import { useAsync } from "@/hooks/useAsync";
 import * as finesService from "@/services/finesService";
 import type { StaffFine } from "@/types";
 import { statusLabel } from "@/utils/constants";
-import { formatDate } from "@/utils/formatDate";
+import { formatDate, formatDateTime } from "@/utils/formatDate";
 import { describeError } from "@/utils/errors";
 import Spinner from "@/components/ui/Spinner";
-import { formatDateTime } from "@/utils/formatDate";
 import { CheckCircle2, WalletCards } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -76,8 +75,9 @@ export default function StudentPenaltiesPage() {
   };
 
   const columns: Column<StaffFine>[] = [
-    { key: "fineType", header: "Type", render: (fine) => fine.fineTypeLabel ?? statusLabel(fine.fineType) },
     { key: "bookTitle", header: "Book" },
+    { key: "fineType", header: "Reason", render: (fine) => fine.fineTypeLabel ?? statusLabel(fine.fineType) },
+    { key: "recordedAt", header: "Date", render: (fine) => formatDate(fine.recordedAt) },
     {
       key: "amount",
       header: "Amount",
@@ -100,7 +100,6 @@ export default function StudentPenaltiesPage() {
         </div>
       ),
     },
-    { key: "recordedAt", header: "Date", render: (fine) => formatDate(fine.recordedAt) },
     ...(online ? [{
       key: "actions",
       header: "",
@@ -147,29 +146,32 @@ export default function StudentPenaltiesPage() {
               actionLabel="View my books"
               actionTo={ROUTES.student.borrowings}
             >
-              {penalties.data.message || (online ? ONLINE_NOTE : "Pay in cash at the library counter to clear your balance and keep borrowing.")}
+              {penalties.data.message || (online ? ONLINE_NOTE : "Please pay in cash at the library counter.")}
             </AttentionBanner>
           ) : (
-            <AttentionBanner level="success" title="No unpaid fines" compact>
-              {penalties.data.message || "You have no outstanding penalties."}
-            </AttentionBanner>
+            <AttentionBanner level="success" title="No unpaid fines" compact />
           )}
-          <StatStrip label="Penalty balance" items={[
+          <StatStrip label="Fine balance" items={[
             {
               label: "Outstanding balance",
               value: <Money value={penalties.data.totalBalance} />,
-              hint: online ? "Pay online or at the library counter" : "Pay at the library counter",
+              hint: penalties.data.totalBalance > 0
+                ? (online ? "Pay online or at the library counter" : "Pay in cash at the library counter")
+                : "No daily late fines — fines apply only to damaged (₱100–₱200) or lost books.",
               icon: WalletCards,
               tone: penalties.data.totalBalance > 0 ? "red" : "green",
             },
           ]} />
-          {penalties.data.fines.length === 0 ? (
-            <EmptyState title="No current penalties." />
-          ) : (
-            <div className="card card-pad student-penalties-table">
-              <DataTable columns={columns} rows={penalties.data.fines} rowKey={(fine) => fine.id} empty="No current penalties." />
-            </div>
-          )}
+          <section className="stack student-fines-history" aria-label="Fine history">
+            <h2 className="student-fines-history__heading">Fine history</h2>
+            {penalties.data.fines.length === 0 ? (
+              <EmptyState title="No fines yet." />
+            ) : (
+              <div className="card card-pad student-penalties-table">
+                <DataTable columns={columns} rows={penalties.data.fines} rowKey={(fine) => fine.id} empty="No fines yet." />
+              </div>
+            )}
+          </section>
         </div>
       ) : null}
     </div>

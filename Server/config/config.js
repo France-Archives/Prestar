@@ -2,6 +2,7 @@
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { LIBRARY_TZ } from "../utils/libraryDate.js";
+import { assertTestDatabase, isTestProcess } from "../utils/testDbGuard.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
 
@@ -26,6 +27,13 @@ for (const key of ["username", "password", "database", "host"]) {
   if (!config[key]) {
     throw new Error(`Missing required database environment value: ${key}`);
   }
+}
+
+if (isTestProcess()) {
+  assertTestDatabase({
+    dbName: config.database,
+    databaseUrl: process.env.DATABASE_URL,
+  });
 }
 
 export default config;

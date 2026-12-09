@@ -5,6 +5,7 @@ import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
 import PageHero from "@/components/layout/PageHero";
+import Tabs from "@/components/ui/Tabs";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -67,23 +68,34 @@ export default function NotificationsPage() {
 
   const meta = list.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
-  const actions = (
-    <>
-      <Button variant="ghost" size="sm" onClick={() => { setUnreadOnly(!unreadOnly); setPage(1); }}>
-        {unreadOnly ? "Show all" : "Unread only"}
-      </Button>
-      <Button size="sm" disabled={unreadCount === 0 || markingAll || busyIds.size > 0} onClick={() => setConfirmAll(true)}>
-        Mark all read
-      </Button>
-    </>
-  );
 
   return (
     <div className="page" style={{ maxWidth: 860 }}>
-      {user.role === "STUDENT"
-        ? <PageHero title="Notifications" compact actions={actions} />
-        : <PageHero title="Notifications" compact actions={actions} />}
-      <p className="subtle notification-unread-count">{unreadCount} unread</p>
+      <PageHero
+        title="Notifications"
+        description="Updates about your borrowing requests, loans, reservations, and account."
+        compact
+      />
+      <div className="notifications-toolbar">
+        <Tabs<"all" | "unread">
+          variant="pills"
+          ariaLabel="Filter notifications"
+          tabs={[
+            { key: "all", label: "All" },
+            { key: "unread", label: `Unread (${unreadCount})` },
+          ]}
+          active={unreadOnly ? "unread" : "all"}
+          onChange={(next) => {
+            setUnreadOnly(next === "unread");
+            setPage(1);
+          }}
+        />
+        {unreadCount > 0 && (
+          <Button size="sm" disabled={markingAll || busyIds.size > 0} onClick={() => setConfirmAll(true)}>
+            Mark all read
+          </Button>
+        )}
+      </div>
       {list.loading ? (
         <LoadingState rows={4} />
       ) : list.error ? (

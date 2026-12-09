@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, LockKeyhole } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import Button from "@/components/common/Button";
 import Modal from "@/components/ui/Modal";
+import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import { MOCK_COLLEGES } from "@/constants/academicPrograms";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -18,20 +19,8 @@ interface EditProfileModalProps {
   onSaved?: () => void;
 }
 
-const YEAR_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const YEAR_LEVELS = [1, 2, 3, 4, 5] as const;
 const NAME_PART_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ\s'.-]+$/;
-
-function LockedField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="field profile-display-field">
-      <span className="label">{label}</span>
-      <div className="profile-readonly-value">
-        <span>{value || "—"}</span>
-        <LockKeyhole size={15} aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
 
 /** Shared Edit profile modal for Student, Librarian, and Admin accounts. */
 export default function EditProfileModal({ user, onClose, onSaved }: EditProfileModalProps) {
@@ -114,8 +103,8 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
       errors.program = "Program is required.";
     }
     const yr = Number(yearLevel);
-    if (!yearLevel || !Number.isInteger(yr) || yr < 1 || yr > 10) {
-      errors.yearLevel = "Choose a year level from 1 to 10.";
+    if (!yearLevel || !Number.isInteger(yr) || yr < 1 || yr > 5) {
+      errors.yearLevel = "Choose a year level from 1 to 5.";
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -164,21 +153,24 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
     }
   };
 
-  const nameParts = user.displayName.trim().split(/\s+/);
-  const fallbackFirst = nameParts[0] ?? "";
-  const fallbackLast = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
+  const fullName = student
+    ? [student.firstName, student.lastName].filter(Boolean).join(" ") || user.displayName
+    : user.displayName;
+  const secondaryId = student?.studentNumber
+    ?? user.librarian?.employeeNumber
+    ?? (user.roles?.length ? user.roles.map((r) => r.name).join(", ") : user.role);
 
   return (
     <>
       <Modal
         title="Edit profile"
-        size="form"
+        size="md"
         onClose={requestClose}
         closeBlocked={saving}
-        className="profile-modal"
+        className="profile-modal profile-modal--edit"
         footer={
-          <div className="profile-modal-foot">
-            <Button type="button" variant="secondary" onClick={requestClose} disabled={saving}>
+          <>
+            <Button type="button" variant="ghost" onClick={requestClose} disabled={saving}>
               Cancel
             </Button>
             {student && (
@@ -189,45 +181,53 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                 loading={saving}
                 disabled={!isDirty || saving}
               >
-                {saving ? "Saving..." : "Save changes"}
+                {saving ? "Saving…" : "Save changes"}
               </Button>
             )}
-          </div>
+          </>
         }
       >
         <form id="edit-profile-form" className="profile-edit-form" onSubmit={handleSubmit} noValidate>
-          <Alert kind="info">
-            Locked fields are managed by the library. To request a correction, please contact library staff.
-          </Alert>
+          <div className="profile-summary-block">
+            <div className="profile-summary-card">
+              <ProfileAvatar name={fullName} photoUrl={user.profilePhotoUrl} size="sm" />
+              <div className="profile-summary-card__info">
+                <div className="profile-summary-card__top">
+                  <strong className="profile-summary-card__name">{fullName}</strong>
+                  <div className="profile-summary-card__badges">
+                    <StatusBadge status={user.accountStatus} />
+                    <span className={`profile-verification ${isEmailVerified ? "is-verified" : "is-unverified"}`}>
+                      {isEmailVerified ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertCircle size={12} aria-hidden="true" />}
+                      {isEmailVerified ? "Verified" : "Unverified"}
+                    </span>
+                  </div>
+                </div>
+                <p className="profile-summary-card__meta">
+                  <span>{user.email}</span>
+                  {secondaryId && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{secondaryId}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <p className="profile-locked-note">
+              <Lock size={13} aria-hidden="true" />
+              <span>
+                {user.role === "STUDENT"
+                  ? "To correct these, contact library staff."
+                  : "To correct these, contact an administrator."}
+              </span>
+            </p>
+          </div>
 
           {serverError && <Alert kind="error">{serverError}</Alert>}
 
-          <div className="profile-edit-grid">
-            <LockedField label="First name" value={student?.firstName ?? fallbackFirst} />
-            <LockedField label="Last name" value={student?.lastName ?? fallbackLast} />
-            <LockedField label="Email" value={user.email} />
-            <div className="field profile-display-field">
-              <span className="label">Account status</span>
-              <div className="profile-readonly-value">
-                <StatusBadge status={user.accountStatus} />
-                <LockKeyhole size={15} aria-hidden="true" />
-              </div>
-            </div>
-            <div className="field profile-display-field">
-              <span className="label">Email status</span>
-              <div className="profile-readonly-value">
-                <span className={`profile-verification ${isEmailVerified ? "is-verified" : "is-unverified"}`}>
-                  {isEmailVerified ? <CheckCircle2 size={15} aria-hidden="true" /> : <AlertCircle size={15} aria-hidden="true" />}
-                  {isEmailVerified ? "Verified" : "Not yet verified"}
-                </span>
-                <LockKeyhole size={15} aria-hidden="true" />
-              </div>
-            </div>
-
-            {student ? (
-              <>
-                <LockedField label="Student number" value={student.studentNumber} />
-
+          {student && (
+            <div className="profile-edit-rows">
+              <div className="profile-edit-row profile-edit-row--name">
                 <label className="field">
                   <span className="label">Middle name</span>
                   <input
@@ -255,13 +255,15 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                       setSuffix(e.target.value);
                       if (fieldErrors.suffix) setFieldErrors((prev) => ({ ...prev, suffix: "" }));
                     }}
-                    placeholder="e.g. Jr., III (optional)"
+                    placeholder="Jr., III"
                     aria-invalid={Boolean(fieldErrors.suffix)}
                     disabled={saving}
                   />
                   {fieldErrors.suffix && <span className="field-err">{fieldErrors.suffix}</span>}
                 </label>
+              </div>
 
+              <div className="profile-edit-row profile-edit-row--full">
                 <label className="field">
                   <span className="label">College</span>
                   <select
@@ -289,9 +291,11 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                   </select>
                   {fieldErrors.college && <span className="field-err">{fieldErrors.college}</span>}
                 </label>
+              </div>
 
+              <div className="profile-edit-row profile-edit-row--academic">
                 <label className="field">
-                  <span className="label">Program / Course</span>
+                  <span className="label">Program</span>
                   {programOptions.length > 0 ? (
                     <select
                       className="select"
@@ -343,19 +347,9 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                   </select>
                   {fieldErrors.yearLevel && <span className="field-err">{fieldErrors.yearLevel}</span>}
                 </label>
-              </>
-            ) : (
-              <>
-                <LockedField label="Role" value={user.role} />
-                {user.librarian?.employeeNumber && (
-                  <LockedField label="Employee number" value={user.librarian.employeeNumber} />
-                )}
-                {user.roles && user.roles.length > 0 && (
-                  <LockedField label="Assigned roles" value={user.roles.map((r) => r.name).join(", ")} />
-                )}
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          )}
         </form>
       </Modal>
 

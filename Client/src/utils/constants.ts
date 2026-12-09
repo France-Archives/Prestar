@@ -258,8 +258,8 @@ export const statusTone = (value: string): Tone => STATUS_TONE[value] ?? "neutra
 
 // ---------- Error codes that deserve a call-to-action ----------
 export const ERROR_ACTIONS: Partial<Record<ErrorCode, { label: string; to: string }>> = {
-  COR_REQUIRED: { label: "Submit your COR", to: ROUTES.student.uploadCor },
-  COR_EXPIRED: { label: "Submit your COR", to: ROUTES.student.uploadCor },
+  COR_REQUIRED: { label: "Upload COR", to: ROUTES.student.uploadCor },
+  COR_EXPIRED: { label: "Upload COR", to: ROUTES.student.uploadCor },
   COR_NOT_YET_EFFECTIVE: { label: "View COR status", to: ROUTES.student.cor },
   EMAIL_NOT_VERIFIED: { label: "Verify your email", to: ROUTES.public.verificationPending },
   UNAUTHENTICATED: { label: "Log in", to: ROUTES.public.login },

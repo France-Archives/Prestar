@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { Check, CircleHelp, TriangleAlert } from "lucide-react";
-import { describeError } from "@/utils/errors";
+import { describeErrorView, type ErrorView } from "@/utils/errors";
 import Alert from "./Alert";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
@@ -47,9 +48,10 @@ export default function ConfirmDialog({
   className = "",
 }: ConfirmDialogProps) {
   const messageId = useId();
+  const inRouter = useInRouterContext();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorView | null>(null);
   const submitting = useRef(false);
   const destructive = (variant ?? (danger ? "destructive" : "normal")) === "destructive";
   const selectedVariant = variant ?? (danger ? "destructive" : "normal");
@@ -59,7 +61,7 @@ export default function ConfirmDialog({
   const submit = async () => {
     if (submitting.current || loading) return;
     if (needsReason && !reason.trim()) {
-      setError("A reason is required.");
+      setError({ code: "VALIDATION_ERROR", message: "A reason is required." });
       return;
     }
     submitting.current = true;
@@ -69,7 +71,7 @@ export default function ConfirmDialog({
       await onConfirm(reason.trim());
       onClose();
     } catch (e) {
-      setError(describeError(e));
+      setError(describeErrorView(e));
       submitting.current = false;
       setBusy(false);
     }
@@ -78,6 +80,12 @@ export default function ConfirmDialog({
   return (
     <Modal
       title={title}
+      size="sm"
+      headerIcon={
+        <div className={`confirm-dialog__icon is-${selectedVariant}`} aria-hidden="true">
+          <Icon size={24} strokeWidth={2} />
+        </div>
+      }
       onClose={busy || loading ? () => undefined : onClose}
       className={`confirm-dialog ${className}`.trim()}
       role={destructive ? "alertdialog" : "dialog"}
@@ -98,7 +106,7 @@ export default function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant={destructive ? "danger" : "primary"}
+            variant={destructive ? "danger-outline" : "primary"}
             className="confirm-dialog__confirm"
             onClick={() => void submit()}
             loading={busy || loading}
@@ -110,9 +118,6 @@ export default function ConfirmDialog({
         </div>
       }
     >
-      <div className={`confirm-dialog__icon is-${selectedVariant}`} aria-hidden="true">
-        <Icon size={24} strokeWidth={2} />
-      </div>
       {message && <p id={messageId} className="confirm-dialog__message">{message}</p>}
       {details && details.length > 0 && (
         <dl className="confirm-dialog__details">
@@ -133,7 +138,25 @@ export default function ConfirmDialog({
           required
         />
       )}
-      {error && <Alert kind="error">{error}</Alert>}
+      {error && (
+        <Alert kind="error">
+          {error.message}
+          {error.action && (
+            <>
+              {" "}
+              {inRouter ? (
+                <Link to={error.action.to} onClick={onClose}>
+                  {error.action.label}
+                </Link>
+              ) : (
+                <a href={error.action.to} onClick={onClose}>
+                  {error.action.label}
+                </a>
+              )}
+            </>
+          )}
+        </Alert>
+      )}
     </Modal>
   );
 }

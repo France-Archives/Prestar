@@ -1,14 +1,18 @@
 import { useState } from "react";
+import { AlertTriangle, BookOpen, Check, Clock, Undo2 } from "lucide-react";
 import DeskCodeButton from "./DeskCodeButton";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import { SelectField } from "@/components/forms/FormField";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import BookCover from "@/features/books/components/BookCover";
 import { useToast } from "@/hooks/useToast";
 import * as renewalsService from "@/services/renewalsService";
 import type { AllowedDurationDays, Loan } from "@/types";
 import { daysUntil, formatDate } from "@/utils/formatDate";
+import { BookStepTracker, DeadlineBar, type TrackerStep } from "./BookTracker";
+import { useStudentBookCovers } from "./useStudentBookCovers";
 
 const DURATIONS: AllowedDurationDays[] = [3, 7, 14, 21, 30, 60];
 
@@ -22,6 +26,7 @@ interface Props {
 // The backend decides if a renewal is allowed (eligibility, nobody waiting, renewal limit). Its answer is shown as-is.
 export default function MyActiveLoans({ loans, onChanged, compact = false }: Props) {
   const toast = useToast();
+  const { lookup } = useStudentBookCovers();
   const [target, setTarget] = useState<Loan | null>(null);
   const [duration, setDuration] = useState<AllowedDurationDays>(7);
 
@@ -37,33 +42,78 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
 
   return (
     <>
-      <ul className="stack" style={{ padding: 0, listStyle: "none", gap: 10 }}>
+      <div className={compact ? "stack" : `req-cards-grid${loans.length === 1 ? " is-single" : ""}`}>
         {loans.map((l) => {
           const left = daysUntil(l.dueAt);
+          const overdue = left < 0 || l.status === "OVERDUE";
+          const resolved = lookup(l.bookId, l.bookTitle);
+          const coverUrl = l.coverImageUrl ?? resolved.coverImageUrl ?? null;
+          const author = resolved.author ?? undefined;
+
+          const steps: TrackerStep[] = [
+            {
+              key: "borrowed",
+              label: "Borrowed",
+              sublabel: formatDate(l.borrowedAt),
+              icon: Check,
+              state: "done",
+            },
+            {
+              key: "due",
+              label: overdue ? "Overdue" : "Due",
+              sublabel: formatDate(l.dueAt),
+              icon: overdue ? AlertTriangle : Clock,
+              state: overdue ? "error" : "current",
+            },
+            {
+              key: "returned",
+              label: "Returned",
+              icon: Undo2,
+              state: "pending",
+            },
+          ];
+
           return (
-            <li key={l.id} className="card card-pad" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-              <div>
-                <strong style={{ color: "var(--color-forest)" }}>{l.bookTitle}</strong>
-                <p className="subtle">
-                  Copy {l.copyBarcode} · Borrowed {formatDate(l.borrowedAt)} · Due {formatDate(l.dueAt)} · Renewed {l.renewedCount}×
-                </p>
-                <span className={`badge ${left < 0 ? "badge-danger" : left <= 2 ? "badge-warn" : "badge-ok"}`}>
-                  {left >= 0 ? `${left} day${left === 1 ? "" : "s"} left` : `${-left} day${left === -1 ? "" : "s"} overdue`}
-                </span>{" "}
-                <StatusBadge status={l.status} />
+            <article key={l.id} className="card req-card">
+              <div className="req-card__top">
+                <BookCover
+                  src={coverUrl}
+                  title={l.bookTitle}
+                  author={author}
+                  className={`req-card__cover${compact ? " req-card__cover--sm" : ""}`}
+                />
+                <div className="req-card__main">
+                  <div className="req-card__head">
+                    <div className="req-card__title-group">
+                      <h3 className="req-card__title">{l.bookTitle}</h3>
+                      {author && <span className="subtle req-card__author">{author}</span>}
+                    </div>
+                    <StatusBadge status={overdue ? "OVERDUE" : l.status} />
+                  </div>
+                  <p className="subtle req-card__meta">
+                    Copy {l.copyBarcode} · Borrowed {formatDate(l.borrowedAt)} · Renewed {l.renewedCount}×
+                  </p>
+                </div>
               </div>
+
+              {!compact && <BookStepTracker steps={steps} ariaLabel="Loan progress" />}
+
+              <DeadlineBar startDate={l.borrowedAt} deadlineDate={l.dueAt} label="Due" />
+
               {!compact && (
-                <div className="row-actions">
-                  <DeskCodeButton purpose={`return ${l.bookTitle}`} className="btn btn-ghost btn-sm" />
-                  <Button variant="ghost" size="sm" onClick={() => { setTarget(l); setDuration(7); }}>
+                <div className="req-card__footer">
+                  <DeskCodeButton purpose={`return ${l.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
+                  <Button variant="secondary" size="sm" onClick={() => { setTarget(l); setDuration(7); }}>
+                    <BookOpen size={14} aria-hidden="true" />
                     Renew
                   </Button>
                 </div>
               )}
-            </li>
+            </article>
           );
         })}
-      </ul>
+      </div>
+
       {target && (
         <ConfirmDialog
           title={`Renew ${target.bookTitle}?`}

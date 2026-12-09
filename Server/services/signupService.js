@@ -8,9 +8,9 @@ import { assignRoles } from "./rbacService.js";
 
 export const PASSWORD_COST = 12;
 export const OTP_HASH_COST = 10;
-const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
-const COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes (120 seconds)
-const MAX_OTP_COUNT = 3;
+const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+const COOLDOWN_MS = 1 * 60 * 1000; // 1 minute (60 seconds)
+const MAX_OTP_COUNT = 5;
 const OTP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function deps(overrides = {}) {
@@ -52,9 +52,15 @@ function isSignupOtp(record) {
 }
 
 export function nextSendCount(record, now) {
-  const windowExpired = now.getTime() - new Date(record.created_at).getTime() >= OTP_WINDOW_MS;
+  const windowEndsAt = new Date(record.created_at).getTime() + OTP_WINDOW_MS;
+  const windowExpired = now.getTime() >= windowEndsAt;
   if (!windowExpired && record.resend_count >= MAX_OTP_COUNT) {
-    throw new SignupError(429, "Maximum of 3 OTP emails per 24 hours reached. Please try again later.");
+    const retryAfterSeconds = Math.max(1, Math.ceil((windowEndsAt - now.getTime()) / 1000));
+    throw new SignupError(
+      429,
+      `Maximum of ${MAX_OTP_COUNT} OTP emails per 24 hours reached. Please try again later.`,
+      { retryAfterSeconds, resendLimitReached: true },
+    );
   }
   return { count: windowExpired ? 1 : record.resend_count + 1, windowExpired };
 }
@@ -89,10 +95,11 @@ export async function restoreOtpAfterDeliveryFailure(EmailOtpModel, email, newHa
 }
 
 export class SignupError extends Error {
-  constructor(status, message) {
+  constructor(status, message, meta = undefined) {
     super(message);
     this.name = "SignupError";
     this.status = status;
+    this.meta = meta;
   }
 }
 
@@ -228,15 +235,15 @@ export async function createSignup(input, overrides = {}) {
   return {
     message: "OTP sent to your email. Please verify to complete your registration.",
     email,
-    cooldownSeconds: 120,
-    cooldown_seconds: 120,
+    cooldownSeconds: COOLDOWN_MS / 1000,
+    cooldown_seconds: COOLDOWN_MS / 1000,
     remainingOtps: Math.max(0, MAX_OTP_COUNT - nextResendCount),
     remaining_otps: Math.max(0, MAX_OTP_COUNT - nextResendCount),
   };
 }
 
 /**
- * Resends OTP with 2-minute cooldown and max 3 attempts constraint.
+ * Resends OTP with 1-minute cooldown and max 5 sends per 24 hours constraint.
  */
 export async function resendOtp(emailInput, overrides = {}) {
   const { EmailOtpModel, sendEmail, now } = deps(overrides);
@@ -247,7 +254,7 @@ export async function resendOtp(emailInput, overrides = {}) {
     return {
       message: "If a pending registration exists, a verification email will be sent.",
       email,
-      cooldown_seconds: 120,
+      cooldown_seconds: COOLDOWN_MS / 1000,
       remaining_otps: 0,
     };
   }
@@ -255,12 +262,13 @@ export async function resendOtp(emailInput, overrides = {}) {
   const currentTime = now();
   const elapsed = currentTime.getTime() - new Date(existingOtp.last_sent_at).getTime();
 
-  // 2-minute cooldown check
+  // 1-minute cooldown check
   if (elapsed < COOLDOWN_MS) {
     const remainingSeconds = Math.ceil((COOLDOWN_MS - elapsed) / 1000);
     throw new SignupError(
       429,
       `Please wait ${remainingSeconds} seconds before requesting another OTP.`,
+      { retryAfterSeconds: remainingSeconds },
     );
   }
 
@@ -292,7 +300,7 @@ export async function resendOtp(emailInput, overrides = {}) {
   return {
     message: "A new OTP has been sent to your email.",
     email,
-    cooldown_seconds: 120,
+    cooldown_seconds: COOLDOWN_MS / 1000,
     remaining_otps: Math.max(0, MAX_OTP_COUNT - nextResendCount),
   };
 }
@@ -328,11 +336,15 @@ export async function verifyOtp(emailInput, otpInput, overrides = {}) {
         throw new SignupError(400, "The OTP has expired. Please request a new one.");
       }
       if (otpRecord.attempts >= signupOtpPolicy.maxAttempts) {
-        throw new SignupError(400, "Too many failed attempts. Please request a new OTP.");
+        throw new SignupError(400, "Too many failed attempts. Please request a new code.", { remainingAttempts: 0 });
       }
       if (!await bcrypt.compare(otpCode, otpRecord.otp_hash)) {
         await otpRecord.increment("attempts", { by: 1, transaction });
-        return { error: new SignupError(400, "Invalid OTP code.") };
+        const remainingAttempts = Math.max(0, signupOtpPolicy.maxAttempts - ((otpRecord.attempts ?? 0) + 1));
+        const message = remainingAttempts === 0
+          ? "Too many failed attempts. Please request a new code."
+          : `Invalid code. ${remainingAttempts} ${remainingAttempts === 1 ? "try" : "tries"} left.`;
+        return { error: new SignupError(400, message, { remainingAttempts }) };
       }
 
       const payload = otpRecord.signup_payload;
@@ -385,7 +397,18 @@ export async function verifyOtp(emailInput, otpInput, overrides = {}) {
       await assignUserRoles(user.id, { accountType: "Student", transaction });
 
       await otpRecord.destroy({ transaction });
-      return { result: { message: "Registration successful. You may now log in." } };
+      return {
+        result: {
+          message: "Registration successful. You may now log in.",
+          _sessionUser: {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            status: user.status,
+            token_version: user.token_version ?? 0,
+          },
+        },
+      };
     });
     if (outcome.error) throw outcome.error;
     return outcome.result;

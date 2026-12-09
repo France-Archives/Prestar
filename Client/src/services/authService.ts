@@ -14,6 +14,8 @@ import type {
   UpdateInterestsRequest,
   UpdateProfileRequest,
   VerifyEmailRequest,
+  VerifyResetCodeRequest,
+  VerifyResetCodeResult,
 } from "@/types";
 import { isPermission } from "@/types";
 import { apiClient, apiGet, apiPatch, apiPost, apiPut } from "@/services/apiClient";
@@ -28,10 +30,14 @@ export interface ForgotPasswordResult {
 interface BackendSignupResponse {
   message: string;
   email: string;
+  cooldownSeconds?: number;
+  cooldown_seconds?: number;
 }
 
 interface BackendMessageResponse {
   message: string;
+  cooldownSeconds?: number;
+  cooldown_seconds?: number;
 }
 
 interface BackendSessionUser {
@@ -148,9 +154,10 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 }
 
 /** A1 POST /auth/register. The role is never read from the request: public signup always creates a STUDENT. */
-export async function register(req: RegisterStudentRequest): Promise<{ email: string }> {
+export async function register(req: RegisterStudentRequest): Promise<{ email: string; cooldownSeconds?: number }> {
   const response = await apiClient.post<BackendSignupResponse>("/auth/signup", req);
-  return { email: response.data.email };
+  const cooldownSeconds = response.data.cooldownSeconds ?? response.data.cooldown_seconds;
+  return { email: response.data.email, cooldownSeconds };
 }
 
 /** A4 POST /auth/verify-email. Single-use, expiring one-time code. */
@@ -162,8 +169,10 @@ export async function verifyEmail(req: VerifyEmailRequest): Promise<void> {
 }
 
 /** A5 POST /auth/resend-verification. The response is always generic (no account enumeration). */
-export async function resendVerification(req: ResendVerificationRequest): Promise<void> {
-  await apiClient.post<BackendMessageResponse>("/auth/signup/resend-otp", req);
+export async function resendVerification(req: ResendVerificationRequest): Promise<{ cooldownSeconds?: number }> {
+  const response = await apiClient.post<BackendMessageResponse>("/auth/signup/resend-otp", req);
+  const cooldownSeconds = response.data.cooldownSeconds ?? response.data.cooldown_seconds;
+  return { cooldownSeconds };
 }
 
 /** A6 POST /auth/forgot-password. The live response is generic for every email. */
@@ -179,6 +188,16 @@ export async function forgotPassword(req: ForgotPasswordRequest): Promise<Forgot
       email: response.data.email,
       cooldownSeconds: response.data.cooldown_seconds,
     };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** A6b POST /auth/verify-reset-code */
+export async function verifyResetCode(req: VerifyResetCodeRequest): Promise<VerifyResetCodeResult> {
+  try {
+    const response = await apiClient.post<VerifyResetCodeResult>("/auth/verify-reset-code", req);
+    return response.data;
   } catch (error) {
     throw toApiError(error);
   }

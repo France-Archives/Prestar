@@ -40,7 +40,7 @@ const FALLBACK: Partial<Record<ErrorCode | ClientErrorCode, string>> = {
   ACCOUNT_SUSPENDED: "Your account is suspended. You cannot start new borrowing until it is reactivated.",
   EMAIL_NOT_VERIFIED: "Verify your email before borrowing.",
   TOKEN_INVALID_OR_EXPIRED: "This link is invalid or has expired.",
-  COR_REQUIRED: "An approved COR for the current academic term is required.",
+  COR_REQUIRED: "You need a verified COR for this term before you can borrow.",
   COR_EXPIRED: "Your COR has expired. Submit a COR for the current term.",
   COR_NOT_YET_EFFECTIVE: "Your COR is approved but not yet in effect.",
   OVERDUE_GRACE_EXCEEDED: "A loan is overdue beyond the 3-day grace period. Return it first.",
@@ -105,7 +105,11 @@ export function toApiError(e: unknown): ApiError {
       const data = ax.response?.data;
       const envelope = isRecord(data) ? data : undefined;
       const body = envelope?.error;
-      if (typeof body === "string") return new ApiError(isErrorCode(envelope?.code) ? envelope.code : errorCodeForStatus(status), body, status);
+      if (typeof body === "string") {
+        const details = isRecord(envelope?.details) ? envelope.details : envelope;
+        const requestId = typeof envelope?.requestId === "string" ? envelope.requestId : undefined;
+        return new ApiError(isErrorCode(envelope?.code) ? envelope.code : errorCodeForStatus(status), body, status, details, requestId);
+      }
       if (isRecord(body)) {
         const code = isErrorCode(body.code) ? body.code : errorCodeForStatus(status);
         const message = typeof body.message === "string" ? body.message : FALLBACK[code] ?? FALLBACK.UNKNOWN!;
@@ -137,13 +141,50 @@ export interface ErrorView {
   requestId?: string;
 }
 
+function plainCorMessageAndAction(
+  code: ErrorCode | ClientErrorCode,
+  rawMessage: string,
+): { message: string; action?: { label: string; to: string } } | null {
+  const lower = rawMessage.toLowerCase();
+  if (
+    code === "COR_REQUIRED"
+    || /enrollment verification is required|approved cor.*required|cor.*required/i.test(lower)
+  ) {
+    return {
+      message: "You need a verified COR for this term before you can borrow.",
+      action: ERROR_ACTIONS.COR_REQUIRED,
+    };
+  }
+  if (/enrollment verification is pending/i.test(lower)) {
+    return {
+      message: "Your COR is still under review. You can borrow once it is verified.",
+      action: ERROR_ACTIONS.COR_NOT_YET_EFFECTIVE,
+    };
+  }
+  if (/enrollment verification was rejected/i.test(lower)) {
+    return {
+      message: "Your COR was rejected. Upload a new COR before you can borrow.",
+      action: ERROR_ACTIONS.COR_REQUIRED,
+    };
+  }
+  if (code === "COR_EXPIRED" || /enrollment verification has expired/i.test(lower)) {
+    return {
+      message: "Your COR has expired. Upload a current COR before you can borrow.",
+      action: ERROR_ACTIONS.COR_EXPIRED,
+    };
+  }
+  return null;
+}
+
 /** Rich view of an error: message, optional call-to-action, request id (for 500s). */
 export function describeErrorView(e: unknown): ErrorView {
   const err = toApiError(e);
-  const action = err.code in ERROR_ACTIONS ? ERROR_ACTIONS[err.code as ErrorCode] : undefined;
+  const baseMessage = err.message || FALLBACK[err.code] || FALLBACK.UNKNOWN!;
+  const corOverride = plainCorMessageAndAction(err.code, baseMessage);
+  const action = corOverride?.action ?? (err.code in ERROR_ACTIONS ? ERROR_ACTIONS[err.code as ErrorCode] : undefined);
   return {
     code: err.code,
-    message: err.message || FALLBACK[err.code] || FALLBACK.UNKNOWN!,
+    message: corOverride?.message ?? baseMessage,
     action,
     requestId: err.status >= 500 || err.code === "INTERNAL_ERROR" ? err.requestId : undefined,
   };

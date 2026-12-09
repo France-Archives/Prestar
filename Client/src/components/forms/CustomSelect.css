@@ -1,0 +1,188 @@
+/* Custom accessible select dropdown — matches PRESTAR cream inputs and forest-green accent. */
+
+.custom-select-field {
+  min-width: 0;
+}
+
+.custom-select__trigger {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  color: var(--color-forest-deep);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out-expo),
+    border-color 140ms var(--ease-out-expo),
+    box-shadow 140ms var(--ease-out-expo);
+}
+
+/* Match soft inset cream input styling inside auth cards (/signup) */
+.auth-card .custom-select__trigger {
+  border: 0;
+  background: var(--auth-card-bg);
+  color: var(--color-forest-deep);
+  box-shadow:
+    inset 3px 3px 6px rgba(15, 61, 46, 0.1),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.5);
+}
+
+.auth-card .custom-select__trigger.is-open,
+.auth-card .custom-select__trigger:focus-visible {
+  background: var(--auth-card-bg);
+  box-shadow:
+    inset 3px 3px 6px rgba(15, 61, 46, 0.1),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.5);
+  outline: 2px solid var(--color-forest);
+  outline-offset: 0;
+}
+
+.custom-select__trigger:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+.custom-select__trigger.is-invalid {
+  border-color: var(--tone-danger-text, #9f2d22);
+}
+
+.custom-select__trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.custom-select__trigger.is-placeholder .custom-select__value {
+  color: var(--color-muted);
+}
+
+.custom-select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select__chevron {
+  flex: none;
+  color: var(--color-muted);
+  transition: transform 150ms var(--ease-out-expo), color 150ms ease;
+}
+
+.custom-select__trigger.is-open .custom-select__chevron {
+  transform: rotate(180deg);
+  color: var(--color-forest);
+}
+
+/* Portaled dropdown panel */
+@keyframes custom-select-open-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes custom-select-open-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 4px)) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%) scale(1);
+  }
+}
+
+.custom-select__panel {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-paper);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-forest-deep);
+}
+
+.custom-select__panel--bottom {
+  transform-origin: top center;
+  animation: custom-select-open-down 140ms var(--ease-out-expo) both;
+}
+
+.custom-select__panel--top {
+  transform: translateY(-100%);
+  transform-origin: bottom center;
+  animation: custom-select-open-up 140ms var(--ease-out-expo) both;
+}
+
+.custom-select__option {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-forest-deep);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.custom-select__option:hover,
+.custom-select__option.is-active {
+  background: color-mix(in srgb, var(--color-mist) 75%, var(--color-paper));
+  color: var(--color-forest-deep);
+}
+
+.custom-select__option.is-selected {
+  background: var(--color-mist);
+  color: var(--color-forest-deep);
+  font-weight: 600;
+}
+
+.custom-select__option-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.custom-select__check {
+  flex: none;
+  color: var(--color-forest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .custom-select__trigger,
+  .custom-select__chevron,
+  .custom-select__panel,
+  .custom-select__option {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,18 +1,23 @@
 import { useSearchParams } from "react-router-dom";
 import PageHero from "@/components/layout/PageHero";
-import Tabs from "@/components/ui/Tabs";
 import { FinesManagementPanel } from "./FinesManagementPage";
 import { PaymentRecordingPanel } from "./PaymentRecordingPage";
 
 export type StaffFineTab = "fines" | "payments";
 
-const TAB_CONFIG: { key: StaffFineTab; label: string }[] = [
-  { key: "fines", label: "Fines" },
-  { key: "payments", label: "Record payment" },
-];
+const HERO_COPY: Record<StaffFineTab, { title: string; description: string }> = {
+  fines: {
+    title: "Fines",
+    description: "Track unpaid, paid, and waived student penalties.",
+  },
+  payments: {
+    title: "Record payment",
+    description: "Record cash payments at the library desk and review payment history.",
+  },
+};
 
 export default function StaffFinesHubPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
   const fineId = searchParams.get("fineId");
 
@@ -20,30 +25,14 @@ export default function StaffFinesHubPage() {
   const activeTab: StaffFineTab = rawTab === "payments" || (Boolean(fineId) && rawTab !== "fines")
     ? "payments"
     : "fines";
-
-  const handleTabChange = (nextTab: StaffFineTab) => {
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set("tab", nextTab);
-    if (nextTab !== "payments") {
-      nextParams.delete("fineId");
-    }
-    setSearchParams(nextParams);
-  };
+  const hero = HERO_COPY[activeTab];
 
   return (
-    <div className="page">
+    <div className="page staff-hub-page">
       <PageHero
-        title="Fines and payments"
-        description="Track outstanding penalties and record cash payments at the library desk."
+        title={hero.title}
+        description={hero.description}
         compact
-      />
-
-      <Tabs<StaffFineTab>
-        tabs={TAB_CONFIG}
-        active={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Staff fines and payments tabs"
-        idPrefix="staff-fines"
       />
 
       <div

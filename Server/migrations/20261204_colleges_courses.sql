@@ -50,7 +50,7 @@ END $$;
 INSERT INTO public.colleges (name)
 SELECT v.name
 FROM (VALUES
-  ('College of Computer Studies'),
+  ('College of Computing Studies'),
   ('College of Engineering'),
   ('College of Business Administration'),
   ('College of Education'),
@@ -62,9 +62,9 @@ WHERE NOT EXISTS (SELECT 1 FROM public.colleges c WHERE lower(c.name) = lower(v.
 INSERT INTO public.courses (college_id, name)
 SELECT c.college_id, v.course_name
 FROM (VALUES
-  ('College of Computer Studies', 'BS Computer Science'),
-  ('College of Computer Studies', 'BS Information Technology'),
-  ('College of Computer Studies', 'BS Information Systems'),
+  ('College of Computing Studies', 'BS Computer Science'),
+  ('College of Computing Studies', 'BS Information Technology'),
+  ('College of Computing Studies', 'BS Information Systems'),
   ('College of Engineering', 'BS Civil Engineering'),
   ('College of Engineering', 'BS Electrical Engineering'),
   ('College of Engineering', 'BS Mechanical Engineering'),

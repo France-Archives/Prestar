@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { KeyRound } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
 import { InputField } from "@/components/forms/FormField";
@@ -9,9 +10,16 @@ import * as authService from "@/services/authService";
 import { describeError } from "@/utils/errors";
 import { resetStepNavigation, validateForgotPassword } from "../passwordResetFlow";
 
+interface ForgotRouteState {
+  email?: unknown;
+}
+
 export default function ForgotPasswordPage() {
+  const location = useLocation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const state = (location.state ?? {}) as ForgotRouteState;
+  const carriedEmail = typeof state.email === "string" ? state.email.trim() : "";
+  const [email, setEmail] = useState(carriedEmail);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,28 +50,36 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout
+      icon={<KeyRound size={22} strokeWidth={1.9} />}
       title="Reset your password"
-      subtitle="Enter your school email and we will send you a 6-digit code."
+      subtitle="Enter your school email and we’ll send you a 6-digit code."
       className="auth-shell--reset"
-      footer={<Link to={ROUTES.login}>Back to log in</Link>}
+      footer={
+        <Link to={ROUTES.login} className="auth-verify-back">
+          Back to log in
+        </Link>
+      }
     >
       <div className="auth-reset-flow" aria-live="polite">
-        <form className="auth-reset-flow__form" onSubmit={(event) => void submit(event)} noValidate>
-            <InputField
-              label="School email"
-              type="email"
-              autoComplete="email"
-              autoFocus
-              aria-required="true"
-              value={email}
-              error={fieldError}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            {error && <Alert kind="error">{error}</Alert>}
-            <Button type="submit" block loading={busy} disabled={busy} className="auth-reset-flow__submit">
-              {busy ? "Sending..." : "Send reset code"}
-            </Button>
-          </form>
+        <form className="stack" onSubmit={(event) => void submit(event)} noValidate>
+          <InputField
+            label="School email"
+            type="email"
+            autoComplete="email"
+            autoFocus={!carriedEmail}
+            aria-required="true"
+            value={email}
+            error={fieldError}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldError) setFieldError(null);
+            }}
+          />
+          {error && <Alert kind="error">{error}</Alert>}
+          <Button type="submit" block loading={busy} disabled={busy}>
+            {busy ? "Sending…" : "Send reset code"}
+          </Button>
+        </form>
       </div>
     </AuthLayout>
   );

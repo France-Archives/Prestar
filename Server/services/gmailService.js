@@ -74,7 +74,7 @@ export async function sendOtpEmail(toEmail, otpCode, firstName = "") {
       <div style="background-color: #f1f5f9; padding: 16px; border-radius: 6px; text-align: center; margin: 24px 0;">
         <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #0f172a;">${otpCode}</span>
       </div>
-      <p style="color: #64748b; font-size: 14px;">This code is valid for 10 minutes. If you did not request this registration, please disregard this email.</p>
+      <p style="color: #64748b; font-size: 14px;">This code is valid for 5 minutes. If you did not request this registration, please disregard this email.</p>
     </div>
   `;
 
@@ -96,9 +96,9 @@ export async function sendOtpEmail(toEmail, otpCode, firstName = "") {
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
-        `\n⚠️  [Gmail API] Failed to send email (${error.message}). Falling back to console log for development/test.`,
+        `\n⚠️  [Gmail API] Failed to send email (${error.message}). Returning sent: false in development.`,
       );
-      return { sent: true, devMode: true };
+      return { sent: false, devMode: true };
     }
     throw new Error("Verification email delivery failed.");
   }
@@ -163,9 +163,9 @@ export async function sendPasswordResetEmail(toEmail, otpCode, firstName = "") {
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
-        `\n⚠️  [Gmail API] Failed to send reset email (${error.message}). Dev fallback to console.`,
+        `\n⚠️  [Gmail API] Failed to send reset email (${error.message}). Returning sent: false in development.`,
       );
-      return { sent: true, devMode: true };
+      return { sent: false, devMode: true };
     }
     throw new Error("Password reset email delivery failed.");
   }

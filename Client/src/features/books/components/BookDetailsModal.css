@@ -876,90 +876,106 @@
 }
 
 .book-details-page .bk-detail--page {
+  display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  align-items: start;
-  gap: 32px;
+  align-items: stretch;
+  gap: 28px;
 }
 
 .book-details-page .bk-detail--page > .bk-detail__cover {
-  position: sticky;
-  top: 96px;
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-width: 0;
-  align-self: start;
+  height: 100%;
+  align-self: stretch;
+  padding: 24px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 22px;
+  background: var(--color-cream);
+  box-shadow: var(--shadow-card);
 }
 
 .book-details-page .bk-detail--page .bk-detail__cover .book-cover {
   width: 100%;
-  max-width: 300px;
-  max-height: 450px;
-  aspect-ratio: 2 / 3;
+  max-width: 236px;
+  height: auto;
+  aspect-ratio: auto;
   margin: 0;
-  border-radius: 16px;
-  box-shadow: var(--shadow-card);
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: 0 14px 28px -6px rgba(7, 53, 44, 0.35);
+  overflow: hidden;
 }
 
 .book-details-page .bk-detail--page .bk-detail__cover .book-cover img {
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-height: 380px;
+  object-fit: contain;
 }
 
 .book-details-page .bk-detail--page .bk-detail__body {
   min-width: 0;
-  gap: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   padding: 28px;
   border: 1px solid var(--color-line-soft);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--color-reading-cream) 46%, var(--color-paper));
+  border-radius: 22px;
+  background: var(--color-paper);
   box-shadow: var(--shadow-card);
 }
 
-.book-details-page .bk-detail--page .bk-detail__badges {
+.book-details-page .bk-detail--page .bk-action {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.book-details-related {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.book-details-related__head {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.book-details-page .bk-detail--page .bk-detail__badges .badge {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 1px solid var(--color-line-soft);
-  border-radius: 999px;
-  background: var(--color-paper);
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0;
-  text-transform: none;
+.book-details-related__head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  color: var(--color-heading);
 }
 
-.book-details-page .bk-detail--page .bk-detail__badges .badge-ok::before {
-  width: 8px;
-  height: 8px;
-  background: var(--color-reading-green);
-  opacity: 1;
+.book-details-related__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.book-details-page .bk-detail--page .bk-detail__badges .badge-warn::before {
-  width: 8px;
-  height: 8px;
-  background: var(--color-reading-amber);
-  opacity: 1;
+@media (max-width: 960px) {
+  .book-details-related__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.book-details-page .bk-detail__category {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--color-reading-teal) 22%, var(--color-line-soft));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-reading-teal) 8%, var(--color-paper));
-  color: var(--color-reading-teal);
-  font-size: 0.75rem;
-  font-weight: 650;
+@media (max-width: 480px) {
+  .book-details-related__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .book-details-page .bk-detail__description {
@@ -1005,72 +1021,8 @@
 }
 
 .book-details-page .bk-detail--page .bk-detail__facts {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
   padding: 0;
   border: 0;
-}
-
-.book-details-page .bk-detail--page .bk-detail__facts > div {
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--color-line-soft);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-paper) 86%, transparent);
-}
-
-.book-details-page .bk-detail--page .bk-detail__facts dt {
-  color: var(--color-muted);
-  font-size: 0.67rem;
-  letter-spacing: 0.11em;
-}
-
-.book-details-page .bk-detail--page .bk-detail__facts dd {
-  margin-top: 5px;
-  color: var(--color-ink);
-  font-size: 0.9rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.book-details-page .bk-detail--page .bk-detail__facts dd.is-empty {
-  color: var(--color-muted);
-  font-weight: 400;
-}
-
-.book-details-page .bk-detail--page .bk-action {
-  gap: 12px;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--color-reading-green) 18%, var(--color-line-soft));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--color-reading-green) 9%, var(--color-paper));
-}
-
-.book-details-page .bk-detail--page .bk-action > .subtle {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.book-details-page .bk-detail--page .bk-action__buttons {
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-}
-
-.book-details-page .bk-detail--page .bk-action__buttons > button {
-  transition: transform var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease);
-}
-
-.book-details-page .bk-detail--page .bk-action__buttons > button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card);
-}
-
-.book-details-page .bk-detail--page .bk-action__buttons > button:focus-visible {
-  outline: 3px solid var(--color-reading-amber);
-  outline-offset: 3px;
 }
 
 @media (max-width: 900px) {
@@ -1080,18 +1032,20 @@
 
   .book-details-page .bk-detail--page {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    align-items: start;
+    gap: 20px;
   }
 
   .book-details-page .bk-detail--page > .bk-detail__cover {
     position: static;
-    width: min(100%, 260px);
-    justify-self: center;
+    width: 100%;
+    height: auto;
+    align-self: auto;
+    padding: 20px;
   }
 
   .book-details-page .bk-detail--page .bk-detail__cover .book-cover {
-    max-width: 260px;
-    max-height: 390px;
+    max-width: 220px;
     margin-inline: auto;
   }
 }
@@ -1122,127 +1076,147 @@
   }
 }
 
-.dialog.book-details-dialog {
-  width: min(860px, 100% - 2rem);
-  max-width: 860px;
-  max-height: min(760px, calc(100dvh - 2rem));
-  display: flex;
-  flex-direction: column;
-}
-
-.book-details-dialog .dialog-head {
-  flex: 0 0 auto;
-}
-
-.book-details-dialog .dialog-head .link-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.book-details-dialog .dialog-body {
-  padding: 0;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.book-details-dialog .bk-modal__scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
 .book-details-dialog .bk-detail--modal.bk-modal-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1.28fr);
+  align-items: stretch;
+  gap: 24px;
   min-height: 0;
-  background: var(--color-paper);
+  background: transparent;
   color: var(--color-ink);
 }
 
-.book-details-dialog .bk-detail--modal .bk-modal__shelf {
+.bk-modal__cover-card {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 20px;
-  background: color-mix(in srgb, var(--color-cream-deep) 55%, var(--color-paper));
+  padding: 24px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-cream) 65%, var(--color-paper));
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.book-details-dialog .bk-modal__shelf::after,
-.book-details-dialog .bk-modal__glow,
-.book-details-dialog .bk-modal__floor,
-.book-details-dialog .bk-modal__book-stage::before,
-.book-details-dialog .bk-modal__book-stage::after {
-  display: none !important;
+.bk-modal__cover-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(196px, 100%);
+  min-width: 0;
 }
 
-.book-details-dialog .bk-modal__book-front {
-  -webkit-box-reflect: none !important;
-  box-shadow: 0 14px 28px -6px rgba(7, 53, 44, 0.35);
+.bk-modal__cover-card .bk-modal__cover-art {
+  width: 100%;
+  max-width: none;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+
+.bk-modal__cover-card .bk-modal__cover-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  background: transparent;
+}
+
+.bk-modal__cover-reflect {
+  width: 100%;
+  aspect-ratio: 5 / 3; /* 40% of the 2:3 cover height */
+  margin-top: 7px; /* matches the original -webkit-box-reflect: below 7px gap */
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+.bk-modal__cover-card .bk-modal__cover-art--reflect {
+  transform: scaleY(-1);
+  box-shadow: none;
 }
 
 .book-details-dialog .bk-detail--modal .bk-modal__body {
+  padding: 0;
   overflow: visible;
-  background: var(--color-paper);
+  background: transparent;
   color: var(--color-ink);
 }
 
-.book-details-dialog .bk-modal__head .subtle,
-.book-details-dialog .bk-modal__head .subtle strong,
-.book-details-dialog .bk-modal__availability-count {
+@media (max-width: 720px) {
+  .book-details-dialog .bk-detail--modal.bk-modal-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .bk-modal__cover-card {
+    padding: 18px 16px;
+    max-height: 280px;
+  }
+
+  .bk-modal__cover-group {
+    width: min(144px, 100%);
+  }
+}
+
+:is(.book-details-dialog, .book-details-page) .bk-modal__head .subtle,
+:is(.book-details-dialog, .book-details-page) .bk-modal__head .subtle strong,
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability-count {
   color: var(--color-muted);
 }
 
-.book-details-dialog .bk-modal__category {
+:is(.book-details-dialog, .book-details-page) .bk-modal__category {
   border-color: var(--tone-info-border);
   background: var(--tone-info-bg);
   color: var(--tone-info-text);
 }
 
-.book-details-dialog .bk-modal__availability.is-available,
-.book-details-dialog .bk-modal__availability.is-unavailable {
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability.is-available,
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability.is-unavailable {
   border-color: var(--color-line);
   background: var(--color-cream);
   color: var(--color-forest-deep);
 }
 
-.book-details-dialog .bk-modal__availability-bar span {
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability-bar span {
   background: var(--color-line-soft);
 }
 
-.book-details-dialog .bk-modal__availability-bar span.is-filled {
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability-bar span.is-filled {
   background: var(--color-sage);
 }
 
-.book-details-dialog .bk-modal__availability-dot {
+:is(.book-details-dialog, .book-details-page) .bk-modal__availability-dot {
   background: var(--color-green);
 }
 
-.book-details-dialog .bk-modal__description {
+:is(.book-details-dialog, .book-details-page) .bk-modal__description {
   color: var(--color-ink);
 }
 
-.book-details-dialog .bk-modal__fact {
+:is(.book-details-dialog, .book-details-page) .bk-modal__fact {
   border-color: var(--color-line-soft);
   border-radius: 12px;
   background: var(--color-cream);
 }
 
-.book-details-dialog .bk-modal__fact-icon {
+:is(.book-details-dialog, .book-details-page) .bk-modal__fact-icon {
   background: var(--color-mist);
   color: var(--color-forest);
 }
 
-.book-details-dialog .bk-modal__fact dt {
+:is(.book-details-dialog, .book-details-page) .bk-modal__fact dt {
   color: var(--color-muted);
 }
 
-.book-details-dialog .bk-modal__fact dd {
-  color: var(--color-muted);
+:is(.book-details-dialog, .book-details-page) .bk-modal__fact dd {
+  color: var(--color-ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -1254,7 +1228,7 @@
   overflow-wrap: anywhere;
 }
 
-.book-details-dialog .bk-action__buttons {
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -1262,33 +1236,95 @@
   gap: 10px;
 }
 
-.book-details-dialog .bk-action__buttons > * {
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons > * {
   width: auto;
   flex: 0 0 auto;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill, 999px);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
-.book-details-dialog .bk-action__buttons .bk-modal__action-button {
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__action-button {
   border: 1px solid var(--color-forest);
   background: var(--color-forest);
   box-shadow: var(--shadow-soft);
   color: var(--color-paper);
 }
 
-.book-details-dialog .bk-action__buttons .bk-modal__action-button::after {
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__action-button:hover:not(:disabled) {
+  border-color: var(--color-forest-deep);
+  background: var(--color-forest-deep);
+  color: var(--color-paper);
+}
+
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__action-button::after {
   display: none;
 }
 
-.book-details-dialog .bk-action__buttons .bk-modal__action-button.is-added {
-  border-color: var(--tone-success-border);
-  background: var(--tone-success-bg);
-  color: var(--tone-success-text);
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__action-button.is-added {
+  border: 1px solid var(--color-sage);
+  background: var(--color-mist);
+  box-shadow: none;
+  color: var(--color-forest);
 }
 
-.book-details-dialog .bk-action__buttons .bk-modal__more-link,
-.book-details-dialog .bk-action__buttons .bk-modal__review-link {
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__action-button.is-added:hover:not(:disabled) {
+  border-color: var(--color-forest);
+  background: var(--color-mist);
+  color: var(--color-forest-deep);
+}
+
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__more-link {
   border: 1px solid var(--color-line);
   background: var(--color-cream);
   color: var(--color-forest);
+}
+
+:is(.book-details-dialog, .book-details-page) .bk-action__buttons .bk-modal__more-link:hover {
+  border-color: var(--color-forest);
+  background: var(--color-paper);
+  color: var(--color-forest-deep);
+}
+
+:is(.book-details-dialog, .book-details-page) .bk-modal__helper {
+  color: var(--color-muted);
+  white-space: normal;
+}
+
+.bk-modal__review-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: -2px;
+}
+
+.bk-modal__review-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-forest);
+  text-decoration: none;
+}
+
+.bk-modal__review-link:hover {
+  color: var(--color-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bk-modal__review-link:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .book-details-dialog .bk-modal__helper {
@@ -1297,15 +1333,6 @@
 }
 
 @media (max-width: 639px) {
-  .dialog.book-details-dialog {
-    width: calc(100vw - 1.5rem);
-    max-width: calc(100vw - 1.5rem);
-  }
-
-  .book-details-dialog .bk-detail--modal .bk-modal__body {
-    padding: 20px 16px;
-  }
-
   .book-details-dialog .bk-action__buttons {
     flex-direction: column;
     align-items: stretch;
@@ -1319,109 +1346,27 @@
 }
 
 /* =========================================================
-   Confirm Borrow Modal (Landscape, compact, deduplicated)
+   Borrow Book Modal content layout (uses shared Modal shell)
    ========================================================= */
-.dialog.confirm-dialog.borrow-confirm-dialog {
-  width: min(640px, 100% - 2rem);
-  max-width: min(640px, 100% - 2rem);
-  height: auto;
-  max-height: min(520px, calc(100dvh - 2rem));
-  display: flex;
-  flex-direction: column;
-  border-radius: 18px;
-  border: 1px solid var(--color-line);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-3);
-  overflow: hidden;
-  animation: confirm-dialog-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 54px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--color-line-soft);
-  background: var(--color-paper);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-head h2 {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: hidden;
-  clip: auto;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--font-serif);
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-ink);
-  line-height: 1.3;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-head .link-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--color-line);
-  background: var(--color-cream);
-  color: var(--color-forest);
-  font-size: 15px;
-  cursor: pointer;
-  transition: background var(--dur-fast), border-color var(--dur-fast);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-head .link-btn:hover:not(:disabled) {
-  background: var(--color-mist);
-  border-color: var(--color-forest);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-head .link-btn:focus-visible {
-  outline: 2px solid var(--color-forest);
-  outline-offset: 2px;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 18px 22px 14px;
-  align-items: stretch;
-  text-align: left;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__icon {
-  display: none;
-}
-
 .borrow-confirm__layout {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 
 .borrow-confirm__cover {
-  width: 120px;
-  flex: 0 0 120px;
+  width: 112px;
+  flex: 0 0 112px;
 }
 
 .borrow-confirm__cover .book-cover {
-  width: 120px;
-  max-width: 120px;
+  width: 112px;
+  max-width: 112px;
   aspect-ratio: 2 / 3;
   margin: 0;
   border-radius: var(--radius-md, 8px);
-  box-shadow: 0 6px 18px -4px rgba(7, 53, 44, 0.28);
+  box-shadow: var(--shadow-soft);
   -webkit-box-reflect: none;
 }
 
@@ -1451,7 +1396,7 @@
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--color-ink);
+  color: var(--color-forest-deep);
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -1462,7 +1407,7 @@
 
 .borrow-confirm__author {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.85rem;
   color: var(--color-muted);
   line-height: 1.4;
 }
@@ -1477,89 +1422,14 @@
   width: 100%;
 }
 
-.borrow-confirm__details .field > label,
-.borrow-confirm__details .field > .label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 4px;
-}
-
-.borrow-confirm__details .select {
-  height: 42px;
-  min-height: 42px;
-  font-size: 0.875rem;
-  border: 1px solid var(--color-line-strong);
-  background: var(--color-cream);
-  color: var(--color-ink);
-}
-
-.borrow-confirm__details .select:focus {
-  border-color: var(--color-forest);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-forest) 18%, transparent);
-}
-
 .borrow-confirm__note {
   margin: 0;
-  font-size: 0.775rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   color: var(--color-muted);
 }
 
-.dialog.confirm-dialog.borrow-confirm-dialog .dialog-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  flex: 0 0 auto;
-  padding: 12px 20px 16px;
-  border-top: 1px solid var(--color-line-soft);
-  background: var(--color-paper);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__actions .btn {
-  min-height: 44px;
-  height: 44px;
-  padding: 0 20px;
-  border-radius: 12px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__cancel {
-  border: 1px solid var(--color-line);
-  background: var(--color-cream);
-  color: var(--color-forest);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__cancel:hover:not(:disabled) {
-  background: var(--color-mist);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__confirm {
-  background: var(--color-forest);
-  color: var(--color-paper);
-  border: 1px solid var(--color-forest);
-}
-
-.dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__confirm:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
 @media (max-width: 639px) {
-  .dialog.confirm-dialog.borrow-confirm-dialog {
-    width: calc(100vw - 1.5rem);
-    max-width: calc(100vw - 1.5rem);
-    margin: 0.75rem auto;
-  }
-
   .borrow-confirm__layout {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -1567,29 +1437,5 @@
 
   .borrow-confirm__cover {
     display: none;
-  }
-
-  .dialog.confirm-dialog.borrow-confirm-dialog .dialog-body {
-    padding: 14px 16px 12px;
-  }
-
-  .dialog.confirm-dialog.borrow-confirm-dialog .dialog-foot {
-    padding: 12px 16px;
-  }
-
-  .dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .dialog.confirm-dialog.borrow-confirm-dialog .confirm-dialog__actions .btn {
-    width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog.confirm-dialog.borrow-confirm-dialog {
-    animation: none !important;
   }
 }

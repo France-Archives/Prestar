@@ -1,4 +1,4 @@
-import Card from "@/components/ui/Card";
+import { Clock, Info } from "lucide-react";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
@@ -11,21 +11,31 @@ export default function SystemSettingsPage() {
   const list = useAsync(() => adminService.listSettings(), []);
 
   return (
-    <div className="page" style={{ maxWidth: 900 }}>
-      <PageHero title="System settings" description="Configured values. Every change is audited." compact />
-      <div className="stack">
-        <Card title="Environment">
-          <dl className="kv">
-            <div><dt>Data source</dt><dd>Backend API</dd></div>
-            <div><dt>API base URL</dt><dd>{import.meta.env.VITE_API_BASE_URL ?? "/api"}</dd></div>
-            <div><dt>Display time zone</dt><dd>Asia/Manila</dd></div>
-            <div><dt>Timestamps</dt><dd>UTC ISO 8601</dd></div>
-          </dl>
-        </Card>
-        {list.loading && !list.data ? <LoadingState rows={2} /> : list.error ? <ErrorState message={list.error} onRetry={() => void list.reload()} /> : (
-          <BorrowingPolicyForm settings={list.data ?? []} onSaved={() => void list.reload()} />
-        )}
+    <div className="page settings-page">
+      <PageHero
+        title="System settings"
+        description="Configure borrowing limits, pickup windows, and fine amounts. Every change is audited."
+        compact
+      />
+
+      <div className="settings-meta-notes">
+        <p className="staff-info-note">
+          <Info size={14} aria-hidden="true" />
+          <span>The backend enforces every limit. Changes take effect immediately and are audited.</span>
+        </p>
+        <p className="staff-info-note">
+          <Clock size={14} aria-hidden="true" />
+          <span>Times shown in Asia/Manila</span>
+        </p>
       </div>
+
+      {list.loading && !list.data ? (
+        <LoadingState rows={4} />
+      ) : list.error ? (
+        <ErrorState message={list.error} onRetry={() => void list.reload()} />
+      ) : (
+        <BorrowingPolicyForm settings={list.data ?? []} onSaved={() => void list.reload()} />
+      )}
     </div>
   );
 }

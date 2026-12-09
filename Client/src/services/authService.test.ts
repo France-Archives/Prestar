@@ -20,6 +20,7 @@ import {
   updateMyInterests,
   updateMyProfile,
   verifyEmail,
+  verifyResetCode,
 } from "@/services/authService";
 
 const sessionResponse = {
@@ -81,11 +82,26 @@ describe("live signup and session requests", () => {
     await expect(forgotPassword({ email: sessionResponse.email })).rejects.toMatchObject({ status, message });
   });
 
-  it("submits the reset OTP, password, and confirmation", async () => {
+  it("verifies the reset code and returns the short-lived reset token", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { resetToken: "tok_abc123", expiresInSeconds: 600 },
+    });
+
+    await expect(verifyResetCode({ email: sessionResponse.email, otp: "847291" })).resolves.toEqual({
+      resetToken: "tok_abc123",
+      expiresInSeconds: 600,
+    });
+    expect(apiClient.post).toHaveBeenCalledWith("/auth/verify-reset-code", {
+      email: sessionResponse.email,
+      otp: "847291",
+    });
+  });
+
+  it("submits the reset token, password, and confirmation", async () => {
     vi.mocked(apiClient.post).mockResolvedValue({ data: { message: "Password has been reset successfully." } });
     const request = {
       email: sessionResponse.email,
-      otp: "847291",
+      resetToken: "tok_abc123",
       password: "NewPassword1",
       confirmPassword: "NewPassword1",
     };
@@ -95,8 +111,7 @@ describe("live signup and session requests", () => {
   });
 
   it.each([
-    [400, "The reset code is invalid."],
-    [404, "No password reset request found for this email."],
+    [400, "Your reset session has expired. Please request a new code."],
     [429, "Too many reset attempts."],
     [503, "The reset email could not be delivered."],
   ] as const)("preserves reset-password HTTP %i error message", async (status, message) => {
@@ -108,7 +123,7 @@ describe("live signup and session requests", () => {
 
     await expect(resetPassword({
       email: sessionResponse.email,
-      otp: "847291",
+      resetToken: "tok_abc123",
       password: "NewPassword1",
       confirmPassword: "NewPassword1",
     })).rejects.toMatchObject({ status, message });
@@ -238,7 +253,7 @@ describe("live signup and session requests", () => {
   it("uses the backend resend route and does not expose a mock code", async () => {
     vi.mocked(apiClient.post).mockResolvedValue({ data: { message: "If pending, sent." } });
 
-    await expect(resendVerification({ email: sessionResponse.email })).resolves.toBeUndefined();
+    await expect(resendVerification({ email: sessionResponse.email })).resolves.toEqual({ cooldownSeconds: undefined });
     expect(apiClient.post).toHaveBeenCalledWith("/auth/signup/resend-otp", {
       email: sessionResponse.email,
     });

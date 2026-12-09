@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Search } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
@@ -9,25 +9,38 @@ import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";
 import * as librarianService from "@/services/librarianService";
 import type { BorrowingRequestStatus, StaffBorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
+import { DeadlineCell } from "@/features/student/components/BookTracker";
+import HandoverModal from "../components/HandoverModal";
 
 const PAGE_SIZE = 15;
 const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "RELEASE_REJECTED", "CLAIMED", "EXPIRED", "CANCELLED"];
 type Action = { kind: "approve" | "reject" | "cancel"; row: StaffBorrowingRequest };
 
 // Reject Handover lives on the handover page. Cancel Request withdraws an open request (Pending or Approved, not picked up).
-export function BorrowingRequestsPanel() {
-  const navigate = useNavigate();
+export function BorrowingRequestsPanel({
+  toolbarHeader,
+  initialHandoverId,
+  onHandoverClose,
+}: {
+  toolbarHeader?: ReactNode;
+  initialHandoverId?: string | null;
+  onHandoverClose?: () => void;
+} = {}) {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | BorrowingRequestStatus>("");
   const [action, setAction] = useState<Action | null>(null);
+  const [handoverRequestId, setHandoverRequestId] = useState<string | null>(initialHandoverId ?? null);
+
+  useEffect(() => {
+    if (initialHandoverId) setHandoverRequestId(initialHandoverId);
+  }, [initialHandoverId]);
   // The page belongs to the filters it was chosen under, so changing a filter is back to page 1 with no extra request.
   const filterKey = `${status}|${search}`;
   const [paged, setPaged] = useState({ key: filterKey, page: 1 });
@@ -46,20 +59,41 @@ export function BorrowingRequestsPanel() {
   }, [list.loading, list.data, page, totalPages]);
 
   const columns: Column<StaffBorrowingRequest>[] = [
-    { key: "student", header: "Student", render: (r) => `${r.student.firstName} ${r.student.lastName} (${r.student.studentNumber})` },
+    {
+      key: "student",
+      header: "Student",
+      mobilePrimary: true,
+      render: (r) => (
+        <div className="return-student-cell">
+          <strong>{r.student.firstName} {r.student.lastName}</strong>
+          <span className="subtle">{r.student.studentNumber}</span>
+        </div>
+      ),
+    },
     { key: "bookTitle", header: "Book" },
-    { key: "copy", header: "Copy", render: (r) => r.copy?.barcode ?? "—" },
+    { key: "copy", header: "Copy", render: (r) => r.copy?.barcode ?? null },
     { key: "requestedDurationDays", header: "Loan", render: (r) => `${r.requestedDurationDays} days` },
     { key: "requestedAt", header: "Requested", render: (r) => formatDate(r.requestedAt) },
-    { key: "pickupDeadline", header: "Pickup by", render: (r) => (r.pickupDeadline ? formatDate(r.pickupDeadline) : "—") },
+    {
+      key: "pickupDeadline",
+      header: "Pickup by",
+      render: (r) => (
+        <DeadlineCell
+          startDate={r.approvedAt ?? r.requestedAt}
+          deadlineDate={r.pickupDeadline}
+          open={r.status === "APPROVED"}
+        />
+      ),
+    },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     {
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (r) => {
         const open = r.status === "APPROVED";
+        if (r.status !== "PENDING" && !open) return null;
         return (
-          <div className="row-actions">
+          <div className="table-actions">
             {r.status === "PENDING" && (
               <>
                 <Button size="sm" onClick={() => setAction({ kind: "approve", row: r })}>
@@ -71,12 +105,12 @@ export function BorrowingRequestsPanel() {
               </>
             )}
             {open && (
-              <Button size="sm" onClick={() => navigate(ROUTES.staff.handover(r.id))}>
+              <Button size="sm" onClick={() => setHandoverRequestId(r.id)}>
                 Handover
               </Button>
             )}
             {(open || r.status === "PENDING") && (
-              <Button variant="ghost" size="sm" onClick={() => setAction({ kind: "cancel", row: r })}>
+              <Button variant="danger-outline" size="sm" onClick={() => setAction({ kind: "cancel", row: r })}>
                 Cancel request
               </Button>
             )}
@@ -87,24 +121,30 @@ export function BorrowingRequestsPanel() {
   ];
 
   return (
-    <div className="panel-content">
-      <div className="toolbar" style={{ marginTop: 0 }}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
-        <select className="select" style={{ width: "auto" }} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
+    <div className="panel-content staff-hub-stack">
+      <div className="card staff-hub-toolbar-card">
+        {toolbarHeader}
+        <div className="requests-filter-row">
+          <div className="staff-search-field">
+            <Search size={16} aria-hidden="true" />
+            <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
+          </div>
+          <select className="select requests-status-select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
+            <option value="">All statuses</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       {list.loading && !list.data ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
       ) : (
-        <div className="card">
+        <div className="card staff-white-table-card staff-requests-table-card">
           <DataTable columns={columns} rows={list.data?.data ?? []} rowKey={(r) => r.id} empty="No requests match." pageSize={PAGE_SIZE} />
           {meta && <Pagination
             page={page}
@@ -143,11 +183,16 @@ export function BorrowingRequestsPanel() {
       )}
       {action?.kind === "cancel" && (
         <ConfirmDialog
-          title={`Cancel request for ${action.row.student.firstName} ${action.row.student.lastName}?`}
-          message={`${action.row.bookTitle} will be cancelled${action.row.copy ? `, copy ${action.row.copy.barcode} goes back on the shelf` : ""} and the student will be notified.`}
-          details={[{ label: "Book", value: action.row.bookTitle }, { label: "Student", value: `${action.row.student.firstName} ${action.row.student.lastName}` }]}
+          title="Cancel this request?"
+          message="The copy returns to the shelf and the student is notified."
+          details={[
+            { label: "Book", value: action.row.bookTitle },
+            { label: "Student", value: `${action.row.student.firstName} ${action.row.student.lastName}` },
+            { label: "Copy", value: action.row.copy?.barcode ?? "—" },
+          ]}
           variant="destructive"
           confirmLabel="Cancel request"
+          cancelLabel="Keep request"
           reasonLabel="Reason for cancelling"
           onClose={() => setAction(null)}
           onConfirm={async (reason) => {
@@ -155,6 +200,16 @@ export function BorrowingRequestsPanel() {
             toast.success("Request cancelled.");
             await list.reload();
           }}
+        />
+      )}
+      {handoverRequestId && (
+        <HandoverModal
+          requestId={handoverRequestId}
+          onClose={() => {
+            setHandoverRequestId(null);
+            onHandoverClose?.();
+          }}
+          onCompleted={() => list.reload()}
         />
       )}
     </div>
@@ -166,6 +221,16 @@ export default function BorrowingRequestsPage() {
     <div className="page">
       <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
       <BorrowingRequestsPanel />
+      {handoverRequestId && (
+        <HandoverModal
+          requestId={handoverRequestId}
+          onClose={() => {
+            setHandoverRequestId(null);
+            onHandoverClose?.();
+          }}
+          onCompleted={() => list.reload()}
+        />
+      )}
     </div>
   );
 }

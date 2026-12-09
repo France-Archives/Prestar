@@ -166,14 +166,19 @@ test("expired codes and wrong codes are rejected, with a five-attempt limit", as
   await assert.rejects(() => verifyOtp(registration().email, "000000", attempts.deps), /Too many failed attempts/);
 });
 
-test("resend enforces cooldown and three sends per 24-hour window without resetting each cooldown", async () => {
+test("resend enforces cooldown and five sends per 24-hour window without resetting each cooldown", async () => {
+  assert.equal(signupOtpPolicy.expiryMs, 5 * 60 * 1000);
+  assert.equal(signupOtpPolicy.cooldownMs, 60 * 1000);
+  assert.equal(signupOtpPolicy.maxEmailsPerWindow, 5);
+  assert.equal(signupOtpPolicy.maxAttempts, 5);
+
   const f = fixture();
   await beginSignup(f);
   await assert.rejects(() => resendOtp(registration().email, f.deps), { status: 429 });
-  f.advance(signupOtpPolicy.cooldownMs + 1);
-  await resendOtp(registration().email, f.deps);
-  f.advance(signupOtpPolicy.cooldownMs + 1);
-  await resendOtp(registration().email, f.deps);
+  for (let send = 1; send < signupOtpPolicy.maxEmailsPerWindow; send += 1) {
+    f.advance(signupOtpPolicy.cooldownMs + 1);
+    await resendOtp(registration().email, f.deps);
+  }
   f.advance(signupOtpPolicy.cooldownMs + 1);
   await assert.rejects(() => resendOtp(registration().email, f.deps), { status: 429 });
   f.advance(signupOtpPolicy.windowMs);

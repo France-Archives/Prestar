@@ -51,7 +51,7 @@ export default function CirculationStats({ data }: { data: StaffDashboardData })
           <ul className="dashboard-segment-list">
             {attention.map((item, index) => (
               <li key={item.label}>
-                <i className={`dashboard-legend-dot dashboard-legend-dot--${["forest", "amber", "brick", "teal", "amber"][index]}`} />
+                <i className={`dashboard-legend-dot dashboard-legend-dot--${["forest", "brick", "teal", "amber"][index]}`} />
                 <span>{item.label}</span>
                 <b>{item.count === null ? "Not available yet" : item.count.toLocaleString()}</b>
               </li>

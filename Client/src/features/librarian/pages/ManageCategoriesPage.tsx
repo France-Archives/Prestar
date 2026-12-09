@@ -73,11 +73,11 @@ export default function ManageCategoriesPage({ hideHero = false }: { hideHero?: 
     { key: "description", header: "Description", className: "category-description-cell", render: (category) => category.description ? <span className="category-description-clamp">{category.description}</span> : <em className="category-no-description">No description</em> },
     ...(canManage ? [{
       key: "actions",
-      header: "",
+      header: "Actions",
       render: (category: CategorySummary) => (
-        <div className="row-actions">
+        <div className="table-actions">
           <Button variant="ghost" size="sm" onClick={() => { setRenaming(category); setNewName(category.name); setRenameError(null); }}>Rename</Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleting(category)}>Delete</Button>
+          <Button variant="danger-outline" size="sm" onClick={() => setDeleting(category)}>Delete</Button>
         </div>
       ),
     }] : []),

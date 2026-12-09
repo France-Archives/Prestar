@@ -17,7 +17,6 @@ export interface CreateAcademicTermRequest {
   startDate: ISODate;
   endDate: ISODate;
   corDeadline: ISODate;
-  status?: TermStatus;
 }
 
 /** D11 PATCH /admin/academic-terms/:id */

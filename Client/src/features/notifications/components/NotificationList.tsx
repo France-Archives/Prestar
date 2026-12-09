@@ -1,3 +1,4 @@
+import { Bell } from "lucide-react";
 import EmptyState from "@/components/feedback/EmptyState";
 import type { NotificationItem as Item, UserRole } from "@/types";
 import NotificationItem from "./NotificationItem";
@@ -11,7 +12,7 @@ interface NotificationListProps {
 }
 
 export default function NotificationList({ items, role, onRead, busyIds = new Set() }: NotificationListProps) {
-  if (items.length === 0) return <EmptyState title="You're all caught up" text="New updates about your requests and loans appear here." />;
+  if (items.length === 0) return <EmptyState icon={<Bell />} title="You're all caught up" text="New updates about your requests and loans appear here." />;
 
   const actionRequired: Item[] = [];
   const routine: Item[] = [];
