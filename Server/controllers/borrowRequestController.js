@@ -58,6 +58,7 @@ export async function createRequest(req, res) {
       userId: req.user.id,
       bookId: req.validatedInput.book_id,
       requestedDays: req.validatedInput.requested_days,
+      quantity: req.validatedInput.quantity,
     });
     return res.status(201).json({
       message: "Borrow request approved and copy reserved successfully.",

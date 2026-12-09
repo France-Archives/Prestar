@@ -69,13 +69,13 @@ export async function expireStalePickups() {
     if (expiredRequests.length === 0) return [];
 
     for (const reqRow of expiredRequests) {
-      const loan = await BorrowedBook.findOne({
+      const loans = await BorrowedBook.findAll({
         where: { request_id: reqRow.request_id, status: "Reserved" },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
 
-      if (loan) {
+      for (const loan of loans) {
         await loan.update({ status: "Cancelled" }, { transaction });
         await BookCopy.update(
           { status: "Available" },
@@ -142,16 +142,26 @@ export async function expireStalePickups() {
  * - Creates the borrow_requests record with status 'Approved'
  * - Creates the borrowed_books record with status 'Reserved'
  */
-export async function createBorrowRequest(arg1, arg2, arg3) {
-  let userId, bookId, requestedDays;
+export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
+  let userId, bookId, requestedDays, quantity;
   if (typeof arg1 === "object" && arg1 !== null && !Array.isArray(arg1)) {
     userId = arg1.userId ?? arg1.user_id;
     bookId = arg1.bookId ?? arg1.book_id;
     requestedDays = arg1.requestedDays ?? arg1.requested_days ?? arg1.requestedDurationDays ?? 7;
+    quantity = arg1.quantity ?? 1;
   } else {
     userId = arg1;
     bookId = arg2;
     requestedDays = arg3 ?? 7;
+    quantity = arg4 ?? 1;
+  }
+
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_COPIES_PER_BOOK) {
+    throw new BorrowFlowError(
+      400,
+      "INVALID_QUANTITY",
+      `Borrow request rejected: Quantity must be between 1 and ${MAX_COPIES_PER_BOOK}.`,
+    );
   }
 
   // 1. Flag: Active book existence
@@ -188,11 +198,13 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
       condition_status: "Good",
     },
   });
-  if (availableCount === 0) {
+  if (availableCount < quantity) {
     throw new BorrowFlowError(
       409,
       "NO_COPY_AVAILABLE",
-      "Borrow request rejected: No copies are currently available for this book.",
+      availableCount === 0
+        ? "Borrow request rejected: No copies are currently available for this book."
+        : `Borrow request rejected: Only ${availableCount} ${availableCount === 1 ? "copy is" : "copies are"} currently available for this book.`,
     );
   }
 
@@ -217,7 +229,7 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
       const held = await countHeldItems(userId, { bookId, transaction });
 
       // 5. Max copies borrowed / requested per title
-      if (held.forBook >= MAX_COPIES_PER_BOOK) {
+      if (held.forBook + quantity > MAX_COPIES_PER_BOOK) {
         throw new BorrowFlowError(
           409,
           "MAX_COPIES_PER_BOOK_EXCEEDED",
@@ -226,7 +238,7 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
       }
 
       // 6. Max active borrows total
-      if (held.total >= MAX_ACTIVE_BORROWS) {
+      if (held.total + quantity > MAX_ACTIVE_BORROWS) {
         throw new BorrowFlowError(
           409,
           "MAX_ACTIVE_BORROWS_EXCEEDED",
@@ -234,30 +246,33 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
         );
       }
 
-      // 7. All flags passed: System assigns available copy, auto-approves request, and creates borrowed_books row
-      // Find and lock available good-condition copy
-      const copy = await BookCopy.findOne({
+      // 7. All flags passed: System assigns available copies, auto-approves request, and creates borrowed_books rows
+      const copies = await BookCopy.findAll({
         where: {
           book_id: bookId,
           status: "Available",
           condition_status: "Good",
         },
         order: [["copy_id", "ASC"]],
+        limit: quantity,
         transaction,
         lock: transaction.LOCK.UPDATE,
         skipLocked: true,
       });
 
-      if (!copy) {
+      if (copies.length < quantity) {
         throw new BorrowFlowError(
           409,
           "NO_COPY_AVAILABLE",
-          "Borrow request rejected: No copies are currently available for this book.",
+          copies.length === 0
+            ? "Borrow request rejected: No copies are currently available for this book."
+            : `Borrow request rejected: Only ${copies.length} ${copies.length === 1 ? "copy is" : "copies are"} currently available for this book.`,
         );
       }
 
-      // System assigns and reserves copy
-      await copy.update({ status: "Reserved" }, { transaction });
+      for (const copy of copies) {
+        await copy.update({ status: "Reserved" }, { transaction });
+      }
 
       const pickupDeadline = new Date(
         Date.now() + PICKUP_WINDOW_DAYS * 24 * 60 * 60 * 1000,
@@ -269,6 +284,7 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
           user_id: userId,
           book_id: bookId,
           requested_days: requestedDays,
+          quantity,
           status: "Approved",
           request_date: new Date(),
           reviewed_by: null,
@@ -279,29 +295,36 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
         { transaction },
       );
 
-      // System creates Reserved row in borrowed_books
-      const borrowedBook = await BorrowedBook.create(
-        {
-          request_id: created.request_id,
-          book_id: bookId,
-          copy_id: copy.copy_id,
-          status: "Reserved",
-          assigned_by: null,
-          assigned_at: new Date(),
-          due_date: null,
-          issued_by: null,
-          borrow_date: new Date(),
-        },
-        { transaction },
-      );
+      // System creates Reserved rows in borrowed_books (one per copy)
+      const borrowedBooks = [];
+      for (const copy of copies) {
+        const bb = await BorrowedBook.create(
+          {
+            request_id: created.request_id,
+            book_id: bookId,
+            copy_id: copy.copy_id,
+            status: "Reserved",
+            assigned_by: null,
+            assigned_at: new Date(),
+            due_date: null,
+            issued_by: null,
+            borrow_date: new Date(),
+          },
+          { transaction },
+        );
+        borrowedBooks.push(bb);
+      }
+      const copy = copies[0];
+      const borrowedBook = borrowedBooks[0];
 
       try {
         const deadlineStr = formatNoticeDate(pickupDeadline);
+        const qtyText = quantity > 1 ? ` (${quantity} copies)` : "";
         await createNotification({
           userId,
           type: "BORROW_REQUEST_APPROVED",
           title: "Request approved",
-          message: `Your request for "${book.title}" was approved. Pick it up by ${deadlineStr} at the library.`,
+          message: `Your request for "${book.title}"${qtyText} was approved. Pick it up by ${deadlineStr} at the library.`,
           relatedEntityType: "BORROWING_REQUEST",
           relatedEntityId: created.request_id,
           transaction,
@@ -317,12 +340,14 @@ export async function createBorrowRequest(arg1, arg2, arg3) {
         bookId: created.book_id,
         bookTitle: book.title,
         requestedDurationDays: created.requested_days,
+        quantity: created.quantity,
         status: created.status,
         requestedAt: created.request_date,
         approvedAt: created.reviewed_at,
         pickupDeadline: created.pickup_deadline,
         assignedCopyId: copy.copy_id,
         copyBarcode: copy.barcode || copy.accession_no || null,
+        copies: copies.map((c) => ({ id: c.copy_id, barcode: c.barcode || c.accession_no || null })),
         loanId: borrowedBook.borrow_id,
         borrowId: borrowedBook.borrow_id,
         loan: {
@@ -386,13 +411,13 @@ export async function cancelBorrowRequest({ requestId, userId }) {
       );
     }
 
-    // Release any reserved copy if request was Approved
-    const loan = await BorrowedBook.findOne({
+    // Release all reserved copies if request was Approved
+    const loans = await BorrowedBook.findAll({
       where: { request_id: requestId, status: "Reserved" },
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-    if (loan) {
+    for (const loan of loans) {
       await loan.update({ status: "Cancelled" }, { transaction });
       await BookCopy.update(
         { status: "Available" },
@@ -446,12 +471,12 @@ export async function cancelBorrowRequestAsStaff({ requestId, staffId, reason })
       throw new BorrowFlowError(409, "INVALID_STATE", "Only a pending or approved request that was not picked up can be cancelled.");
     }
 
-    const loan = await BorrowedBook.findOne({
+    const loans = await BorrowedBook.findAll({
       where: { request_id: request.request_id, status: "Reserved" },
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-    if (loan) {
+    for (const loan of loans) {
       await loan.update({ status: "Cancelled" }, { transaction });
       await BookCopy.update({ status: "Available" }, { where: { copy_id: loan.copy_id }, transaction });
     }
@@ -483,7 +508,7 @@ export async function cancelBorrowRequestAsStaff({ requestId, staffId, reason })
       status: "Cancelled",
       remarks,
       decisionReason: remarks,
-      copyReleased: Boolean(loan),
+      copyReleased: loans.length > 0,
     };
   });
 
@@ -870,11 +895,18 @@ async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
       );
     }
 
-    const copy = await BookCopy.findByPk(loan.copy_id, {
+    const loans = await BorrowedBook.findAll({
+      where: { request_id: request.request_id, status: "Reserved" },
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-    if (!copy) {
+    const copies = await BookCopy.findAll({
+      where: { copy_id: { [Op.in]: loans.map((l) => l.copy_id) } },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const copy = copies[0];
+    if (!copy || loans.length === 0) {
       throw new BorrowFlowError(
         404,
         "COPY_NOT_FOUND",
@@ -890,13 +922,14 @@ async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
       );
     }
 
-    // Optional barcode verification (e.g. from scanner)
+    // Optional barcode verification (e.g. from scanner): accept any copy reserved under this request
     if (copyBarcode && typeof copyBarcode === "string" && copyBarcode.trim()) {
-      // Case-insensitive like the desk UI: librarians type codes in either case.
       const scanned = copyBarcode.trim().toUpperCase();
-      const matchesBarcode = copy.barcode && copy.barcode.trim().toUpperCase() === scanned;
-      const matchesAccession = copy.accession_no && copy.accession_no.trim().toUpperCase() === scanned;
-      if (!matchesBarcode && !matchesAccession) {
+      const matched = copies.some((c) => (
+        (c.barcode && c.barcode.trim().toUpperCase() === scanned) ||
+        (c.accession_no && c.accession_no.trim().toUpperCase() === scanned)
+      ));
+      if (!matched) {
         throw new BorrowFlowError(
           422,
           "BARCODE_MISMATCH",
@@ -932,18 +965,22 @@ async function pickupBookTx({ borrowId, requestId, issuerId, copyBarcode }) {
     const now = new Date();
     const dueDateStr = addDays(todayInLibraryTz(), Number(request.requested_days));
 
-    await loan.update(
-      {
-        status: "Borrowed",
-        borrow_date: now,
-        due_date: dueDateStr,
-        issued_by: issuerId,
-        picked_up_at: now,
-      },
-      { transaction },
-    );
+    for (const reservedLoan of loans) {
+      await reservedLoan.update(
+        {
+          status: "Borrowed",
+          borrow_date: now,
+          due_date: dueDateStr,
+          issued_by: issuerId,
+          picked_up_at: now,
+        },
+        { transaction },
+      );
+    }
 
-    await copy.update({ status: "Borrowed" }, { transaction });
+    for (const reservedCopy of copies) {
+      await reservedCopy.update({ status: "Borrowed" }, { transaction });
+    }
 
     await BorrowRequest.update(
       { status: "Fulfilled" },
@@ -1049,7 +1086,8 @@ export async function rejectPickupBook({ borrowId, requestId, staffId, remarks, 
       );
     }
 
-    const copy = await BookCopy.findByPk(loan.copy_id, {
+    const loansToCancel = await BorrowedBook.findAll({
+      where: { request_id: request.request_id, status: "Reserved" },
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
@@ -1062,12 +1100,13 @@ export async function rejectPickupBook({ borrowId, requestId, staffId, remarks, 
       );
     }
 
-    // Cancel reserved loan record
-    await loan.update({ status: "Cancelled" }, { transaction });
-
-    // Release copy back to Available
-    if (copy) {
-      await copy.update({ status: "Available" }, { transaction });
+    // Cancel all reserved loan records and release all copies back to Available
+    for (const reservedLoan of loansToCancel) {
+      await reservedLoan.update({ status: "Cancelled" }, { transaction });
+      await BookCopy.update(
+        { status: "Available" },
+        { where: { copy_id: reservedLoan.copy_id }, transaction },
+      );
     }
 
     const formattedRemarks = reasonCode && reasonCode !== cleanRemarks
@@ -1302,6 +1341,7 @@ export async function listMyBorrowRequests(userId, { page = 1, limit = 10 }) {
       ? `${reqRow.book.author.first_name} ${reqRow.book.author.last_name}`
       : null,
     requestedDurationDays: reqRow.requested_days,
+    quantity: Number(reqRow.quantity ?? 1),
     requestedAt: reqRow.request_date,
     status: reqRow.status,
     remarks: reqRow.remarks,
@@ -1373,6 +1413,8 @@ export async function listBorrowRequestsQueue({
 
   const { count, rows } = await BorrowRequest.findAndCountAll({
     where,
+    distinct: true,
+    col: "request_id",
     include: [
       {
         model: Book,
@@ -1432,6 +1474,7 @@ export async function listBorrowRequestsQueue({
         userId: row.user_id,
         bookId: row.book_id,
         requestedDurationDays: row.requested_days,
+        quantity: Number(row.quantity ?? 1),
         requestedAt: row.request_date,
         status: row.status,
         reviewedBy: row.reviewed_by,

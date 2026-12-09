@@ -40,14 +40,33 @@ export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers =
     {
       key: "book",
       header: "Book",
-      render: (request) => showCovers ? (
-        <div className="release-table-book">
-          <BookCover src={request.book.coverImageUrl ?? null} title={request.book.title} className="release-table-cover" />
-          <span className="release-table-book__title">{request.book.title}</span>
-        </div>
-      ) : request.book.title,
+      render: (request) => {
+        const qty = request.quantity ?? 1;
+        const badge = qty > 1 ? <span className="qty-badge" title={`${qty} copies`}>×{qty}</span> : null;
+        return showCovers ? (
+          <div className="release-table-book">
+            <BookCover src={request.book.coverImageUrl ?? null} title={request.book.title} className="release-table-cover" />
+            <span className="release-table-book__title">{request.book.title}</span>
+            {badge}
+          </div>
+        ) : (
+          <span className="request-book-cell">
+            <span>{request.book.title}</span>
+            {badge}
+          </span>
+        );
+      },
     },
-    { key: "copy", header: "Copy", render: (request) => request.copy.barcode || null },
+    {
+      key: "copy",
+      header: "Copy",
+      render: (request) => {
+        if (request.copies && request.copies.length > 1) {
+          return request.copies.map((c) => c.barcode).filter(Boolean).join(", ");
+        }
+        return request.copy.barcode || null;
+      },
+    },
     {
       key: "shelfLocation",
       header: "Shelf",

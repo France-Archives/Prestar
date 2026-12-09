@@ -49,9 +49,11 @@ export interface PenaltyCheck {
 export interface BookToRelease {
   requestId: UUID;
   reservationId: UUID | null;
+  quantity?: number;
   student: { id: UUID; studentNumber: string; firstName: string; lastName: string };
   book: { id: UUID; title: string; coverImageUrl?: string | null };
   copy: CopyRef & CopyLocation & { shelfLocation: string | null };
+  copies?: (CopyRef & CopyLocation & { shelfLocation: string | null })[];
   requestedDurationDays: number | null;
   approvedAt: ISODateTime | null;
   pickupDeadline: ISODateTime | null;

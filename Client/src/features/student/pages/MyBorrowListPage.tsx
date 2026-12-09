@@ -7,6 +7,7 @@ import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import LoadingState from "@/components/feedback/LoadingState";
 import { CheckboxField, SelectField } from "@/components/forms/FormField";
+import QuantityStepper from "@/components/forms/QuantityStepper";
 import PageHero from "@/components/layout/PageHero";
 import { ROUTES } from "@/app/routeConfig";
 import { useBorrowList, type BorrowListItem } from "@/context/BorrowListContext";
@@ -80,32 +81,105 @@ export default function MyBorrowListPage() {
 
   const commitments = dashboard.data?.commitments;
   const maxActive = commitments && commitments.max > 0 ? commitments.max : null;
+  const maxPerBook = commitments?.maxCopiesPerBook ?? null;
   const currentActive = commitments ? commitments.active : 0;
   const remainingSlots = maxActive !== null ? Math.max(0, maxActive - currentActive) : null;
 
-  // Enforce the server's active-borrow cap on selection if more items are currently selected than remaining slots.
+  const heldForBook = (bookId: UUID): number => {
+    const data = dashboard.data;
+    if (!data) return 0;
+    const reqs = data.pickupWaiting
+      .filter((r) => r.bookId === bookId)
+      .reduce((sum, r) => sum + (r.quantity ?? 1), 0);
+    const loans = data.activeLoans.filter((l) => l.bookId === bookId).length;
+    const res = data.reservations.filter((r) => r.bookId === bookId).length;
+    return reqs + loans + res;
+  };
+
+  // Enforce the server's active-borrow cap on selection if more copies are currently selected than remaining slots.
   useEffect(() => {
     if (remainingSlots === null) return;
     const selected = items.filter((item) => item.selected);
-    if (selected.length > remainingSlots) {
-      setSelectedIds(selected.slice(0, remainingSlots).map((item) => item.book.id));
+    let running = 0;
+    const keepIds: UUID[] = [];
+    for (const item of selected) {
+      if (running + item.quantity <= remainingSlots) {
+        keepIds.push(item.book.id);
+        running += item.quantity;
+      }
+    }
+    if (keepIds.length < selected.length) {
+      setSelectedIds(keepIds);
     }
   }, [remainingSlots, items, setSelectedIds]);
 
   const selectedItems = items.filter((item) => item.selected);
   const selectedCount = selectedItems.length;
+  const selectedCopies = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const maxSelectable = remainingSlots !== null ? Math.min(items.length, remainingSlots) : items.length;
-  const allSelectableSelected = maxSelectable > 0 && selectedCount >= maxSelectable;
-  const atSelectionLimit = remainingSlots !== null && selectedCount >= remainingSlots;
+  const allSelectableSelected = maxSelectable > 0 && selectedCount >= items.length;
+  const atSelectionLimit = remainingSlots !== null && selectedCopies >= remainingSlots;
+
+  const itemLimitInfo = (item: BorrowListItem) => {
+    const fresh = freshBooks.get(item.book.id);
+    const available = fresh?.availability.availableCopies ?? 0;
+    const remBook = maxPerBook !== null ? Math.max(0, maxPerBook - heldForBook(item.book.id)) : available;
+    const otherCopies = selectedItems
+      .filter((entry) => entry.book.id !== item.book.id)
+      .reduce((sum, entry) => sum + entry.quantity, 0);
+    const remTotal = remainingSlots !== null ? Math.max(0, remainingSlots - otherCopies) : available;
+    const maxAllowed = Math.min(remBook, remTotal, available);
+    const exceedsLimit = available > 0 && item.quantity > maxAllowed;
+
+    const perBookText = maxPerBook !== null
+      ? `Limit reached: ${maxPerBook} ${maxPerBook === 1 ? "copy" : "copies"} per book.`
+      : null;
+
+    let limitWarning: string | null = null;
+    if (available > 0 && remBook <= 0 && perBookText) {
+      limitWarning = `${perBookText} Remove this title to submit.`;
+    } else if (exceedsLimit) {
+      if (maxAllowed === available) {
+        limitWarning = available === 1
+          ? "Only 1 copy is available now. Lower the quantity to continue."
+          : `Only ${available} copies are available now. Lower the quantity to continue.`;
+      } else if (perBookText && maxAllowed === remBook) {
+        limitWarning = `${perBookText} Lower the quantity to ${maxAllowed}.`;
+      } else {
+        limitWarning = `Exceeds your remaining borrow limit (${remTotal} left). Lower the quantity or unselect another title.`;
+      }
+    }
+
+    let hint: string | null = null;
+    if (!limitWarning && available > 0 && item.quantity >= maxAllowed && maxAllowed > 0) {
+      if (perBookText && maxAllowed === remBook) {
+        hint = perBookText;
+      } else if (maxAllowed === available) {
+        hint = available === 1 ? "Only 1 copy available." : `Only ${available} copies available.`;
+      } else {
+        hint = `${remTotal} left in borrow limit.`;
+      }
+    }
+    return { available, maxAllowed, exceedsLimit, limitWarning, hint };
+  };
 
   const toggleSelectAll = () => {
     if (allSelectableSelected) {
       setSelectedIds([]);
       return;
     }
-    const nextIds = remainingSlots !== null
-      ? items.slice(0, remainingSlots).map((item) => item.book.id)
-      : items.map((item) => item.book.id);
+    if (remainingSlots === null) {
+      setSelectedIds(items.map((item) => item.book.id));
+      return;
+    }
+    let running = 0;
+    const nextIds: UUID[] = [];
+    for (const item of items) {
+      if (running + item.quantity <= remainingSlots) {
+        nextIds.push(item.book.id);
+        running += item.quantity;
+      }
+    }
     setSelectedIds(nextIds);
   };
 
@@ -114,7 +188,7 @@ export default function MyBorrowListPage() {
       updateItem(item.book.id, { selected: false });
       return;
     }
-    if (atSelectionLimit) return;
+    if (remainingSlots !== null && selectedCopies + item.quantity > remainingSlots) return;
     updateItem(item.book.id, { selected: true });
   };
 
@@ -142,15 +216,20 @@ export default function MyBorrowListPage() {
   const canSubmit = !corNotice
     && selectedItems.length > 0
     && !availability.loading
-    && selectedItems.every((item) => freshBooks.has(item.book.id) && (!unavailable(item.book.id) || reserve[item.book.id]));
+    && selectedItems.every((item) => {
+      if (!freshBooks.has(item.book.id)) return false;
+      if (unavailable(item.book.id)) return Boolean(reserve[item.book.id]);
+      const info = itemLimitInfo(item);
+      return !info.exceedsLimit && info.maxAllowed > 0;
+    });
 
   const submitLabel = submitting
     ? "Submitting…"
     : selectedCount === 0
       ? "Submit requests"
-      : selectedCount === 1
-        ? "Submit 1 request"
-        : `Submit ${selectedCount} requests`;
+      : selectedCopies === 1
+        ? "Submit 1 copy"
+        : `Submit ${selectedCopies} copies`;
 
   const submit = async () => {
     if (!canSubmit || submitting) return;
@@ -159,12 +238,12 @@ export default function MyBorrowListPage() {
       const succeededIds: UUID[] = [];
       const failedErrors: Record<UUID, string> = {};
 
-      for (const { book, requestedDurationDays } of selectedItems) {
+      for (const { book, requestedDurationDays, quantity } of selectedItems) {
         try {
           if (unavailable(book.id)) {
             await reservationsService.createReservation({ bookId: book.id, requestedDurationDays });
           } else {
-            await borrowingService.createBorrowingRequest({ bookId: book.id, requestedDurationDays });
+            await borrowingService.createBorrowingRequest({ bookId: book.id, requestedDurationDays, quantity });
           }
           succeededIds.push(book.id);
         } catch (error) {
@@ -208,7 +287,7 @@ export default function MyBorrowListPage() {
 
   return (
     <div className="page">
-      <PageHero title="My Borrow List" description="Review each title and duration before submitting. Each title is processed independently, one copy per title." compact />
+      <PageHero title="My Borrow List" description="Review each title, quantity, and duration before submitting. Each title is processed independently." compact />
 
       {availability.loading && items.length > 0 ? (
         <LoadingState rows={3} />
@@ -227,7 +306,7 @@ export default function MyBorrowListPage() {
               <span>Select all</span>
             </label>
             <span className="borrow-list-count">
-              {selectedCount} of {items.length} selected
+              {selectedCount} of {items.length} selected · {selectedCopies} {selectedCopies === 1 ? "copy" : "copies"}
             </span>
           </div>
 
@@ -248,7 +327,8 @@ export default function MyBorrowListPage() {
               const displayBook = fresh ?? item.book;
               const authors = displayBook.authors.map((author) => author.name).join(", ") || "Unknown author";
               const itemError = itemErrors[item.book.id];
-              const checkboxDisabled = !item.selected && atSelectionLimit;
+              const limit = itemLimitInfo(item);
+              const checkboxDisabled = !item.selected && remainingSlots !== null && selectedCopies + item.quantity > remainingSlots;
               return (
                 <motion.article
                   key={item.book.id}
@@ -284,11 +364,30 @@ export default function MyBorrowListPage() {
                         {authors}
                         {fresh && ` · ${fresh.availability.availableCopies} available now`}
                       </p>
+                      {!unavailable(item.book.id) && (
+                        <p className="subtle borrow-list-item__meta">
+                          {item.quantity} {item.quantity === 1 ? "copy" : "copies"} · {item.requestedDurationDays} days
+                        </p>
+                      )}
                     </div>
+                    {!unavailable(item.book.id) && (
+                      <div className="borrow-list-item__qty">
+                        <QuantityStepper
+                          label="Quantity"
+                          compact
+                          value={item.quantity}
+                          min={1}
+                          max={Math.max(1, limit.maxAllowed)}
+                          disabled={limit.maxAllowed <= 0}
+                          hint={limit.hint}
+                          onChange={(next) => updateItem(item.book.id, { quantity: next })}
+                        />
+                      </div>
+                    )}
                     <div className="borrow-list-item__duration">
                       <SelectField
                         custom
-                        label="Borrowing duration"
+                        label="Loan duration"
                         value={item.requestedDurationDays}
                         onChange={(event) => updateItem(item.book.id, { requestedDurationDays: Number(event.target.value) as typeof item.requestedDurationDays })}
                       >
@@ -300,6 +399,7 @@ export default function MyBorrowListPage() {
                     </div>
                   </div>
                   {itemError && <Alert kind="error">{itemError}</Alert>}
+                  {limit.limitWarning && <Alert kind="warn">{limit.limitWarning}</Alert>}
                   {!fresh && <Alert kind="warn">Availability could not be checked for this title. Remove it, or reload the page to try again.</Alert>}
                   {unavailable(item.book.id) && (
                     <div className="stack">
@@ -336,7 +436,9 @@ export default function MyBorrowListPage() {
                 const title = (freshBooks.get(item.book.id) ?? item.book).title;
                 return {
                   label: title,
-                  value: unavailable(item.book.id) ? "Reservation" : `${item.requestedDurationDays} days`,
+                  value: unavailable(item.book.id)
+                    ? "Reservation"
+                    : `${item.quantity} ${item.quantity === 1 ? "copy" : "copies"} · ${item.requestedDurationDays} days`,
                 };
               })}
               confirmLabel={submitLabel}

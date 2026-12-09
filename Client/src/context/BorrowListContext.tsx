@@ -5,13 +5,16 @@ import { ALLOWED_DURATION_DAYS, type AllowedDurationDays, type BookSummary, type
 export interface BorrowListItem {
   book: BookSummary;
   requestedDurationDays: AllowedDurationDays;
+  quantity: number;
   selected: boolean;
 }
 
 interface BorrowListContextValue {
   items: BorrowListItem[];
-  addBook: (book: BookSummary) => boolean;
-  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "requestedDurationDays" | "selected">>) => void;
+  totalQuantity: number;
+  addBook: (book: BookSummary, quantity?: number, requestedDurationDays?: AllowedDurationDays) => boolean;
+  upsertBook: (book: BookSummary, quantity: number, requestedDurationDays?: AllowedDurationDays) => "added" | "updated";
+  updateItem: (bookId: UUID, updates: Partial<Pick<BorrowListItem, "requestedDurationDays" | "quantity" | "selected">>) => void;
   setSelectedIds: (bookIds: UUID[]) => void;
   removeItem: (bookId: UUID) => void;
   restoreItem: (item: BorrowListItem, index: number) => void;
@@ -35,13 +38,15 @@ function read(userId: UUID | undefined): BorrowListItem[] {
     const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey(userId)) ?? "null");
     if (!Array.isArray(stored)) return [];
     const seen = new Set<string>();
-    return stored.flatMap((entry: { book?: BookSummary; requestedDurationDays?: unknown; selected?: unknown } | null) => {
+    return stored.flatMap((entry: { book?: BookSummary; requestedDurationDays?: unknown; quantity?: unknown; selected?: unknown } | null) => {
       const book = entry?.book;
       if (!book || typeof book.id !== "string" || !book.id || typeof book.title !== "string" || !Array.isArray(book.authors) || seen.has(book.id)) return [];
       seen.add(book.id);
       const days = ALLOWED_DURATION_DAYS.find((allowed) => allowed === entry.requestedDurationDays);
+      const rawQty = Number(entry.quantity);
+      const quantity = Number.isInteger(rawQty) && rawQty >= 1 ? rawQty : 1;
       const selected = typeof entry.selected === "boolean" ? entry.selected : true;
-      return [{ book, requestedDurationDays: days ?? 7, selected }];
+      return [{ book, requestedDurationDays: days ?? 7, quantity, selected }];
     });
   } catch {
     return [];
@@ -71,18 +76,52 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
   const setItems = useCallback((change: (current: BorrowListItem[]) => BorrowListItem[]) =>
     setList((current) => ({ ...current, items: change(current.items) })), []);
 
-  const addBook = useCallback((book: BookSummary) => {
+  const addBook = useCallback((book: BookSummary, quantity = 1, requestedDurationDays: AllowedDurationDays = 7) => {
+    const qty = Math.max(1, Math.trunc(quantity) || 1);
+    const days = ALLOWED_DURATION_DAYS.find((allowed) => allowed === requestedDurationDays) ?? 7;
     let added = false;
     setList((current) => {
       if (current.items.some((item) => item.book.id === book.id)) return current;
       added = true;
-      return { ...current, items: [...current.items, { book, requestedDurationDays: 7, selected: true }] };
+      return { ...current, items: [...current.items, { book, requestedDurationDays: days, quantity: qty, selected: true }] };
     });
     return added;
   }, []);
 
+  const upsertBook = useCallback((book: BookSummary, quantity: number, requestedDurationDays?: AllowedDurationDays): "added" | "updated" => {
+    const qty = Math.max(1, Math.trunc(quantity) || 1);
+    const validDays = requestedDurationDays !== undefined
+      ? ALLOWED_DURATION_DAYS.find((allowed) => allowed === requestedDurationDays)
+      : undefined;
+    let outcome: "added" | "updated" = "added";
+    setList((current) => {
+      const exists = current.items.some((item) => item.book.id === book.id);
+      if (exists) {
+        outcome = "updated";
+        return {
+          ...current,
+          items: current.items.map((item) =>
+            item.book.id === book.id
+              ? { ...item, quantity: qty, requestedDurationDays: validDays ?? item.requestedDurationDays, selected: true }
+              : item,
+          ),
+        };
+      }
+      outcome = "added";
+      return {
+        ...current,
+        items: [...current.items, { book, requestedDurationDays: validDays ?? 7, quantity: qty, selected: true }],
+      };
+    });
+    return outcome;
+  }, []);
+
   const updateItem: BorrowListContextValue["updateItem"] = useCallback((bookId, updates) => {
-    setItems((current) => current.map((item) => item.book.id === bookId ? { ...item, ...updates } : item));
+    setItems((current) => current.map((item) => {
+      if (item.book.id !== bookId) return item;
+      const nextQty = updates.quantity !== undefined ? Math.max(1, Math.trunc(updates.quantity) || 1) : item.quantity;
+      return { ...item, ...updates, quantity: nextQty };
+    }));
   }, [setItems]);
 
   const setSelectedIds = useCallback((bookIds: UUID[]) => {
@@ -106,9 +145,14 @@ export function BorrowListProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(() => setItems(() => []), [setItems]);
 
+  const totalQuantity = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items],
+  );
+
   const value = useMemo<BorrowListContextValue>(
-    () => ({ items, addBook, updateItem, setSelectedIds, removeItem, restoreItem, clear }),
-    [items, addBook, updateItem, setSelectedIds, removeItem, restoreItem, clear],
+    () => ({ items, totalQuantity, addBook, upsertBook, updateItem, setSelectedIds, removeItem, restoreItem, clear }),
+    [items, totalQuantity, addBook, upsertBook, updateItem, setSelectedIds, removeItem, restoreItem, clear],
   );
 
   return <BorrowListContext.Provider value={value}>{children}</BorrowListContext.Provider>;

@@ -30,10 +30,10 @@ export interface StudentDashboardData {
   suspension: AccountSuspension | null;
   emailVerified: boolean;
   cor: { status: EffectiveCorStatus; currentTerm?: { id: UUID; name: string } | null };
-  commitments: { active: number; max: number };
-  pickupWaiting: { id: UUID; status: string }[];
-  activeLoans: Pick<Loan, "id" | "bookTitle" | "status" | "dueAt">[];
-  reservations: { id: UUID; status: string }[];
+  commitments: { active: number; max: number; maxCopiesPerBook?: number };
+  pickupWaiting: { id: UUID; bookId?: UUID; quantity?: number; status: string }[];
+  activeLoans: (Pick<Loan, "id" | "bookTitle" | "status" | "dueAt"> & { bookId?: UUID })[];
+  reservations: { id: UUID; bookId?: UUID; status: string }[];
   recentNotifications: NotificationItem[] | null;
   unreadCount: number | null;
   recommended: BookSummary[] | null;

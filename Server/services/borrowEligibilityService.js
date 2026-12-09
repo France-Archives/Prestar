@@ -72,24 +72,25 @@ export async function lockStudentLimits(userId, transaction) {
 export async function countHeldItems(userId, { bookId = null, excludeRequestId = null, transaction = null } = {}) {
   const [row] = await sequelize.query(
     `WITH open_requests AS (
-       SELECT request_id, book_id, reservation_id FROM public.borrow_requests
+       SELECT request_id, book_id, reservation_id, GREATEST(1, COALESCE(quantity, 1))::int AS qty
+         FROM public.borrow_requests
         WHERE user_id = :userId AND status IN ('Pending', 'Approved') AND request_id <> :excludeRequestId
      ), held AS (
-       SELECT book_id FROM open_requests
+       SELECT book_id, qty FROM open_requests
        UNION ALL
-       SELECT bb.book_id FROM public.borrowed_books bb
+       SELECT bb.book_id, 1 AS qty FROM public.borrowed_books bb
          JOIN public.borrow_requests br ON br.request_id = bb.request_id
         WHERE br.user_id = :userId AND bb.status = 'Borrowed'
        UNION ALL
-       SELECT r.book_id FROM public.reservations r
+       SELECT r.book_id, 1 AS qty FROM public.reservations r
         WHERE r.user_id = :userId AND r.status IN ('Waiting', 'Ready')
           AND NOT (r.status = 'Ready' AND EXISTS (
             SELECT 1 FROM open_requests o
              WHERE o.book_id = r.book_id
                AND (o.reservation_id = r.reservation_id OR o.reservation_id IS NULL)))
      )
-     SELECT COUNT(*)::int AS total,
-            (COUNT(*) FILTER (WHERE book_id = :bookId))::int AS for_book
+     SELECT COALESCE(SUM(qty), 0)::int AS total,
+            COALESCE(SUM(qty) FILTER (WHERE book_id = :bookId), 0)::int AS for_book
        FROM held`,
     {
       replacements: { userId, bookId, excludeRequestId: excludeRequestId ?? 0 },

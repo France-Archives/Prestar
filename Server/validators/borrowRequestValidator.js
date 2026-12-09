@@ -1,5 +1,5 @@
 // Server/validators/borrowRequestValidator.js
-import { MAX_REQUEST_DAYS } from "../config/libraryRules.js";
+import { MAX_COPIES_PER_BOOK, MAX_REQUEST_DAYS } from "../config/libraryRules.js";
 
 const allowedStatuses = new Set([
   "Pending",
@@ -54,6 +54,17 @@ export function validateCreateBorrowRequest(req, res, next) {
     }
   }
 
+  const rawQuantity = req.body.quantity;
+  let quantity = 1;
+  if (rawQuantity !== undefined && rawQuantity !== null && rawQuantity !== "") {
+    quantity = parsePositiveId(rawQuantity);
+    if (quantity === null || quantity < 1 || quantity > MAX_COPIES_PER_BOOK) {
+      return res.status(400).json({
+        error: `quantity must be an integer between 1 and ${MAX_COPIES_PER_BOOK}.`,
+      });
+    }
+  }
+
   req.validatedBookId = bookId;
   req.validatedInput = {
     book_id: bookId,
@@ -61,6 +72,7 @@ export function validateCreateBorrowRequest(req, res, next) {
     requested_days: requestedDays,
     requestedDays: requestedDays,
     requestedDurationDays: requestedDays,
+    quantity,
   };
   return next();
 }

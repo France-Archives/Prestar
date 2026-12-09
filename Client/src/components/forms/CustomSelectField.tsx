@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, Check, ChevronDown, Clock } from "lucide-react";
+import { getModalStack, MODAL_BASE_Z_INDEX, MODAL_Z_STEP } from "@/components/ui/modalStack";
 import "./CustomSelectField.css";
 
 export interface SelectOption<T = string | number> {
@@ -348,6 +349,7 @@ export default function CustomSelectField<T extends string | number = string | n
               left: `${menuStyle.left}px`,
               width: `${menuStyle.width}px`,
               maxHeight: `${menuStyle.maxHeight}px`,
+              zIndex: MODAL_BASE_Z_INDEX + (getModalStack().length + 1) * MODAL_Z_STEP + 5,
             }}
           >
             {options.map((opt, index) => {

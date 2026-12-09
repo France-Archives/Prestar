@@ -70,7 +70,19 @@ export function BorrowingRequestsPanel({
         </div>
       ),
     },
-    { key: "bookTitle", header: "Book" },
+    {
+      key: "bookTitle",
+      header: "Book",
+      render: (r) => {
+        const qty = r.quantity ?? 1;
+        return (
+          <span className="request-book-cell">
+            <span>{r.bookTitle}</span>
+            {qty > 1 && <span className="qty-badge" title={`${qty} copies`}>×{qty}</span>}
+          </span>
+        );
+      },
+    },
     { key: "copy", header: "Copy", render: (r) => r.copy?.barcode ?? null },
     { key: "requestedDurationDays", header: "Loan", render: (r) => `${r.requestedDurationDays} days` },
     { key: "requestedAt", header: "Requested", render: (r) => formatDate(r.requestedAt) },

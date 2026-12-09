@@ -6568,3 +6568,160 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
     justify-content: center;
   }
 }
+
+
+/* ==========================================================================
+   Quantity Stepper & Borrow Quantity Controls
+   ========================================================================== */
+.qty-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qty-stepper__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.qty-stepper__control {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface, #fff);
+  overflow: hidden;
+}
+
+.qty-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.qty-stepper__btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #1d4d34) 10%, transparent);
+  color: var(--accent, #1d4d34);
+}
+
+.qty-stepper__btn:focus-visible {
+  outline: 2px solid var(--accent, #1d4d34);
+  outline-offset: -2px;
+}
+
+.qty-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.qty-stepper__input {
+  width: 48px;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.qty-stepper__input::-webkit-outer-spin-button,
+.qty-stepper__input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.qty-stepper__input:focus-visible {
+  outline: 2px solid var(--accent, #1d4d34);
+  outline-offset: -2px;
+}
+
+.qty-stepper__hint {
+  margin: 0;
+  min-height: 1.25em;
+  font-size: 0.8rem;
+  color: var(--ink-soft, #5a665f);
+}
+
+.qty-stepper__limit-warn {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-amber-ink, #92400e);
+}
+
+.bk-action__add-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.bk-modal__in-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #1d4d34) 28%, var(--border));
+  border-radius: var(--radius-sm, 10px);
+  background: color-mix(in srgb, var(--accent, #1d4d34) 8%, var(--surface, #fff));
+  min-height: 40px;
+}
+
+.bk-modal__in-list-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent, #1d4d34);
+  white-space: nowrap;
+}
+
+.bk-modal__in-list-edit {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+
+.borrow-confirm__layout {
+  min-height: 292px;
+}
+
+.borrow-list-item__qty {
+  flex-shrink: 0;
+}
+
+.request-book-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qty-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--accent, #1d4d34);
+  background: color-mix(in srgb, var(--accent, #1d4d34) 12%, transparent);
+  white-space: nowrap;
+}

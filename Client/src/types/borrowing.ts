@@ -10,6 +10,7 @@ export interface BorrowingRequest {
   bookTitle: string;
   assignedCopyId: UUID | null;
   requestedDurationDays: number;
+  quantity?: number;
   status: BorrowingRequestStatus;
   requestedAt: ISODateTime;
   approvedAt: ISODateTime | null;
@@ -51,6 +52,7 @@ export interface StaffLoan extends Loan {
 export interface CreateBorrowingRequest {
   bookId: UUID;
   requestedDurationDays: AllowedDurationDays;
+  quantity?: number;
 }
 
 /** B1 201 response: the approved request plus a message. */

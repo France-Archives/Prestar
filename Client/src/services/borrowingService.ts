@@ -43,6 +43,7 @@ function mapBackendRequest(value: unknown): BorrowingRequest {
       ? null
       : String(row.assignedCopyId ?? row.copy_id),
     requestedDurationDays,
+    quantity: Math.max(1, Number(row.quantity ?? 1) || 1),
     status: backendStatus(row.status),
     requestedAt: String(row.requestedAt ?? row.request_date ?? ""),
     approvedAt: row.approvedAt == null && row.reviewed_at == null
@@ -118,6 +119,7 @@ export async function createBorrowingRequest(req: CreateBorrowingRequest): Promi
   const response = backendRow((await apiClient.post("/borrow-requests", {
     book_id: bookId,
     requested_days: req.requestedDurationDays,
+    ...(req.quantity != null ? { quantity: req.quantity } : {}),
   })).data);
   if (typeof response.message !== "string") {
     throw new ApiError("UNKNOWN", "The Server created a borrowing request without returning its message.");
