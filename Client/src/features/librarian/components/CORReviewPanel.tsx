@@ -48,18 +48,20 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
 
   // Document preview state
   const [docUrl, setDocUrl] = useState<string | null>(null);
-  const [docLoading, setDocLoading] = useState(false);
+  const [docLoading, setDocLoading] = useState(true);
   const [docError, setDocError] = useState<string | null>(null);
   const [docFileName, setDocFileName] = useState<string>(item.originalFileName || "");
   const [isPdf, setIsPdf] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [, setImageLoaded] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [zoomed, setZoomed] = useState(false);
 
   const pending = item.status === "PENDING";
   const termEnded = item.termStatus === "COMPLETED";
   const hasFile = Boolean(item.originalFileName && item.originalFileName !== "Not provided yet");
   const rawDocumentUrl = verificationService.getCorDocumentRawUrl(item.id);
+  const photoReady = hasFile && !docLoading && !docError && !imageError && Boolean(docUrl) && (isPdf || imageLoaded);
+  const showingImageShimmer = hasFile && !docError && !imageError && (docLoading || (!isPdf && (!docUrl || !imageLoaded)));
 
   const confirmRejection = () => {
     const nextReasonError = reason ? null : "Choose a reason for rejection.";
@@ -200,7 +202,7 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                 <Button
                   onClick={() => setReviewConfirmation("approve")}
                   loading={busy === "approve"}
-                  disabled={rejecting}
+                  disabled={rejecting || !photoReady}
                 >
                   Approve
                 </Button>
@@ -359,18 +361,19 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                 {docFileName || item.originalFileName || "Certificate of Registration"}
               </span>
               <div className="cor-review-photo__tools">
-                {docUrl && !imageError && !docError && !isPdf && (
+                {!isPdf && (
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setZoomed(true)}
+                    disabled={!photoReady}
                     title="Enlarge preview"
                   >
                     <ZoomIn size={14} aria-hidden="true" />
                     Enlarge
                   </Button>
                 )}
-                {docUrl && !imageError && !docError && (
+                {docUrl && photoReady && (
                   <a
                     href={docUrl}
                     target="_blank"
@@ -397,27 +400,14 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                     The student submitted this record without an attached document.
                   </p>
                 </div>
-              ) : docLoading ? (
-                <div className="cor-review-skeleton" aria-label="Loading document preview…">
-                  <div className="cor-review-skeleton__doc">
-                    <div className="cor-review-skeleton__line" style={{ width: "60%" }} />
-                    <div className="cor-review-skeleton__line" style={{ width: "85%" }} />
-                    <div className="cor-review-skeleton__line" style={{ width: "70%" }} />
-                    <div
-                      className="cor-review-skeleton__line"
-                      style={{ width: "90%", marginTop: "auto" }}
-                    />
-                  </div>
-                  <span className="cor-review-skeleton__text">Loading COR document…</span>
-                </div>
               ) : docError || imageError ? (
-                <div className="cor-review-error-card">
+                <div className="cor-review-error-card" role="alert">
                   <div className="cor-review-error-icon">
                     <AlertCircle size={32} aria-hidden="true" />
                   </div>
-                  <p className="cor-review-error-title">Could not load the COR photo.</p>
+                  <p className="cor-review-error-title">Couldn&apos;t load photo</p>
                   <p className="cor-review-error-desc">
-                    The file may be missing from the server or corrupted.
+                    The file may be missing from the server or unavailable right now.
                   </p>
                   <div className="cor-review-error-actions">
                     <Button size="sm" variant="secondary" onClick={() => void loadDocument()}>
@@ -458,25 +448,35 @@ export default function CORReviewPanel({ item, onClose, onDone }: CORReviewPanel
                     </div>
                   </object>
                 </div>
-              ) : docUrl ? (
-                <div className="cor-review-photo__image">
-                  <button
-                    type="button"
-                    className="cor-review-photo__zoom-btn"
-                    onClick={() => setZoomed(true)}
-                    title="Click to zoom / inspect document"
-                    aria-label={`Enlarge Certificate of Registration of ${item.student.name}`}
-                  >
-                    <img
-                      src={docUrl}
-                      alt={`Certificate of Registration of ${item.student.name}`}
-                      className="cor-review-photo__img"
-                      onLoad={() => setImageLoaded(true)}
-                      onError={() => setImageError(true)}
-                    />
-                  </button>
-                </div>
-              ) : null}
+              ) : (
+                <>
+                  {showingImageShimmer && (
+                    <div className="cor-review-shimmer" role="status" aria-label="Loading COR photo">
+                      <span className="sr-only">Loading COR photo…</span>
+                    </div>
+                  )}
+                  {docUrl && (
+                    <div className="cor-review-photo__image">
+                      <button
+                        type="button"
+                        className="cor-review-photo__zoom-btn"
+                        onClick={() => setZoomed(true)}
+                        disabled={!imageLoaded}
+                        title="Click to zoom / inspect document"
+                        aria-label={`Enlarge Certificate of Registration of ${item.student.name}`}
+                      >
+                        <img
+                          src={docUrl}
+                          alt={`Certificate of Registration of ${item.student.name}`}
+                          className={`cor-review-photo__img${imageLoaded ? " is-loaded" : ""}`}
+                          onLoad={() => setImageLoaded(true)}
+                          onError={() => setImageError(true)}
+                        />
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         </div>

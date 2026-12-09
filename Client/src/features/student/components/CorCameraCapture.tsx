@@ -19,6 +19,20 @@ interface CorCameraCaptureProps {
 
 const MAX_SIDE = 1600; // longest edge of the saved photo: small file, text still readable
 const QUALITY_STEPS = [0.9, 0.8, 0.7, 0.6, 0.5]; // retry lower quality if the photo is over the upload size limit
+const EXPOSURE_WARMUP_MS = 1000; // wait ~1s after video starts playing so camera auto-exposure adjusts
+const MIN_AVG_BRIGHTNESS = 18; // 0..255 perceived luminance threshold below which a frame is nearly black
+
+function measureAverageBrightness(ctx: CanvasRenderingContext2D, width: number, height: number): number {
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let sum = 0;
+  let count = 0;
+  // Sample every 4th pixel for fast, accurate luminance check.
+  for (let i = 0; i < data.length; i += 16) {
+    sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    count++;
+  }
+  return count > 0 ? sum / count : 0;
+}
 
 /** Turns a getUserMedia failure into a clear, context-appropriate message. */
 function describeCameraError(err: unknown): string {
@@ -51,18 +65,30 @@ export default function CorCameraCapture({
 }: CorCameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const warmupTimerRef = useRef<number | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [cameraReady, setCameraReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [darkPhotoError, setDarkPhotoError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<{ url: string; name: string; sizeKb: number } | null>(null);
 
   // getUserMedia only exists on HTTPS pages (or localhost) and in browsers with a camera API.
   const supported = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 
+  const clearWarmupTimer = useCallback(() => {
+    if (warmupTimerRef.current !== null) {
+      window.clearTimeout(warmupTimerRef.current);
+      warmupTimerRef.current = null;
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
+    clearWarmupTimer();
+    setCameraReady(false);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
-  }, []);
+  }, [clearWarmupTimer]);
 
   // Safety net: the camera is always released when this component goes away (tab switch, route change, submit).
   useEffect(() => stopCamera, [stopCamera]);
@@ -79,7 +105,10 @@ export default function CorCameraCapture({
       setError("Camera access is needed, but this browser or connection cannot open the camera (HTTPS or localhost required).");
       return;
     }
+    clearWarmupTimer();
+    setCameraReady(false);
     setError(null);
+    setDarkPhotoError(null);
     setPhase("starting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -95,7 +124,41 @@ export default function CorCameraCapture({
       }
       video.srcObject = stream;
       await video.play();
+
+      // Wait until the video has valid dimensions and decoded frame data, then ~1s for auto-exposure.
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        await new Promise<void>((resolve) => {
+          const onReady = () => {
+            if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+              video.removeEventListener("loadeddata", onReady);
+              video.removeEventListener("playing", onReady);
+              resolve();
+            }
+          };
+          video.addEventListener("loadeddata", onReady);
+          video.addEventListener("playing", onReady);
+          window.setTimeout(() => {
+            video.removeEventListener("loadeddata", onReady);
+            video.removeEventListener("playing", onReady);
+            resolve();
+          }, 2500);
+        });
+      }
+
+      if (!streamRef.current) return;
       setPhase("live");
+      warmupTimerRef.current = window.setTimeout(() => {
+        warmupTimerRef.current = null;
+        if (
+          streamRef.current
+          && videoRef.current
+          && videoRef.current.readyState >= 2
+          && videoRef.current.videoWidth > 0
+          && videoRef.current.videoHeight > 0
+        ) {
+          setCameraReady(true);
+        }
+      }, EXPOSURE_WARMUP_MS);
     } catch (err) {
       stopCamera();
       setPhase("idle");
@@ -110,11 +173,12 @@ export default function CorCameraCapture({
 
   const capture = async () => {
     const video = videoRef.current;
-    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
-      setError("The camera is not ready yet. Wait a moment and try again.");
+    if (!cameraReady || !video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setError("The camera is still adjusting. Wait a moment and try again.");
       return;
     }
     setError(null);
+    setDarkPhotoError(null);
 
     // Draw the current frame to a canvas, scaled down so the longest edge is MAX_SIDE.
     const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
@@ -127,6 +191,8 @@ export default function CorCameraCapture({
       return;
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const avgBrightness = measureAverageBrightness(ctx, canvas.width, canvas.height);
 
     // Lower the JPEG quality step by step until the photo fits the upload limit.
     let blob: Blob | null = null;
@@ -143,6 +209,13 @@ export default function CorCameraCapture({
     stopCamera(); // photo taken: release the camera right away
     setPhoto({ url: URL.createObjectURL(file), name: file.name, sizeKb: Math.round(file.size / 1024) });
     setPhase("captured");
+
+    if (avgBrightness < MIN_AVG_BRIGHTNESS) {
+      setDarkPhotoError("Photo is too dark. Retake.");
+      onCapture(null);
+      return;
+    }
+
     onCapture(file);
   };
 
@@ -150,6 +223,7 @@ export default function CorCameraCapture({
     stopCamera();
     setPhoto(null);
     setError(null);
+    setDarkPhotoError(null);
     setPhase("idle");
     onCapture(null); // the old photo can no longer be submitted
   };
@@ -222,11 +296,19 @@ export default function CorCameraCapture({
         )}
       </div>
 
-      <p className="cor-camera-tip">
-        {phase === "captured" && photo
-          ? `Photo ready (${photo.sizeKb} KB). Check that every line is readable, then submit.`
-          : "Lay the COR flat in good light with all four corners inside the guide."}
-      </p>
+      {darkPhotoError ? (
+        <p className="cor-camera-tip cor-camera-tip--error" role="alert">
+          {darkPhotoError}
+        </p>
+      ) : (
+        <p className="cor-camera-tip">
+          {phase === "captured" && photo
+            ? `Photo ready (${photo.sizeKb} KB). Check that every line is readable, then submit.`
+            : phase === "live" && !cameraReady
+              ? "Adjusting camera exposure…"
+              : "Lay the COR flat in good light with all four corners inside the guide."}
+        </p>
+      )}
 
       <div className="cor-camera-bar">
         <div className="cor-camera-bar__left">
@@ -239,7 +321,7 @@ export default function CorCameraCapture({
               className="cor-camera-shutter"
               aria-label="Capture photo"
               onClick={() => void capture()}
-              disabled={disabled}
+              disabled={disabled || !cameraReady}
             >
               <span className="cor-camera-shutter__ring" aria-hidden="true" />
               <span className="sr-only">Capture</span>
