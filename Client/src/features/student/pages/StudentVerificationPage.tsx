@@ -12,7 +12,7 @@ import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as verificationService from "@/services/verificationService";
 import type { CorVerification } from "@/types";
-import { daysUntil, formatDate } from "@/utils/formatDate";
+import { formatDate } from "@/utils/formatDate";
 import CORStatusCard from "../components/CORStatusCard";
 
 export default function StudentVerificationPage() {
@@ -81,8 +81,6 @@ export default function StudentVerificationPage() {
           const isPending = cor.status === "PENDING";
           const isNotYetEffective = cor.status === "NOT_YET_EFFECTIVE";
           const isUrgent = !isApproved && !isPending && !isNotYetEffective;
-          const deadlineDays = cor.currentTerm?.corDeadline ? daysUntil(cor.currentTerm.corDeadline) : null;
-          const deadlineSoon = deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 7;
           const urgentTitle =
             cor.status === "EXPIRED"
               ? "Your COR has expired"
@@ -126,12 +124,12 @@ export default function StudentVerificationPage() {
                 </AttentionBanner>
               ) : (
                 <AttentionBanner
-                  level={deadlineSoon ? "warning" : "success"}
-                  title={deadlineSoon ? "COR approved — term deadline approaching" : "COR approved for this term"}
-                  compact={!deadlineSoon}
+                  level="success"
+                  title="COR approved for this term"
+                  compact
                 >
                   {cor.currentTerm
-                    ? `Active for ${cor.currentTerm.name} (deadline ${formatDate(cor.currentTerm.corDeadline)}). You can borrow, reserve, and renew books.`
+                    ? `Active for ${cor.currentTerm.name}. You can borrow, reserve, and renew books.`
                     : "Your registration is approved. You can borrow, reserve, and renew books."}
                 </AttentionBanner>
               )}

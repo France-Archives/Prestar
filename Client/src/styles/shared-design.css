@@ -3874,29 +3874,38 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
   flex-wrap: wrap;
 }
 
-/* ---------- Submit COR (/app/cor/upload) centered layout ---------- */
+/* ---------- Submit COR (/app/cor/upload) one-screen camera-only layout ---------- */
+.cor-upload-page .page-hero {
+  min-height: 112px;
+  padding: 0.9rem 1.35rem;
+  margin-bottom: 10px;
+}
+
 .cor-upload-shell {
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   margin: 0 auto;
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .cor-upload-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
-  padding: 14px 18px;
+  justify-content: center;
+  gap: 6px 18px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-cream) 65%, var(--color-paper));
 }
 
 .cor-upload-meta__item {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.875rem;
+  gap: 6px;
+  font-size: 0.8125rem;
   color: var(--color-forest);
 }
 
@@ -3905,17 +3914,245 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
   color: var(--color-sage);
 }
 
-.cor-upload-tabs {
+.cor-upload-form {
+  display: grid;
+  gap: 8px;
+}
+
+.cor-camera {
+  display: grid;
+  gap: 8px;
+}
+
+.cor-camera-stage {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  aspect-ratio: 16 / 10;
+  max-height: clamp(230px, calc(100dvh - 340px), 410px);
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(159, 224, 194, 0.16);
+  background: radial-gradient(circle at 50% 42%, #0e2c24 0%, #061813 100%);
+  box-shadow: var(--shadow-card);
+}
+
+.cor-camera-stage__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cor-camera-stage__media--hidden {
+  display: none;
+}
+
+.cor-camera-stage__preview {
+  z-index: 2;
+}
+
+.cor-camera-guide {
+  position: absolute;
+  inset: 9% 10%;
+  border: 1.5px dashed rgba(245, 243, 234, 0.28);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.cor-camera-guide__corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: rgba(245, 243, 234, 0.78);
+  border-style: solid;
+  border-width: 0;
+}
+
+.cor-camera-guide__corner--tl {
+  top: -2px;
+  left: -2px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 10px;
+}
+
+.cor-camera-guide__corner--tr {
+  top: -2px;
+  right: -2px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 10px;
+}
+
+.cor-camera-guide__corner--bl {
+  bottom: -2px;
+  left: -2px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 10px;
+}
+
+.cor-camera-guide__corner--br {
+  bottom: -2px;
+  right: -2px;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 10px;
+}
+
+.cor-camera-overlay {
+  position: absolute;
+  inset: 0;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background: rgba(6, 24, 19, 0.52);
+}
+
+.cor-camera-overlay__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--color-cream);
+}
+
+.cor-camera-overlay__icon--warn {
+  background: rgba(224, 159, 62, 0.2);
+  color: #f7e4be;
+}
+
+.cor-camera-overlay__text {
+  margin: 0;
+  max-width: 38ch;
+  color: rgba(245, 243, 234, 0.92);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.cor-camera-tip {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.cor-camera-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.cor-camera-bar__left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.cor-camera-bar__center {
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-.cor-upload-actions {
+.cor-camera-bar__right {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-line);
+}
+
+.cor-camera-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cor-upload-cancel {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  text-decoration: none;
+  padding: 6px 4px;
+}
+
+.cor-upload-cancel:hover {
+  color: var(--color-forest-deep);
+  text-decoration: underline;
+}
+
+.cor-camera-shutter {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 3px solid var(--color-forest);
+  border-radius: 999px;
+  background: var(--color-paper);
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.cor-camera-shutter__ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--color-forest);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.cor-camera-shutter:hover:not(:disabled) .cor-camera-shutter__ring {
+  background: var(--color-forest-deep);
+}
+
+.cor-camera-shutter:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.cor-camera-shutter:focus-visible {
+  outline: 3px solid var(--color-amber);
+  outline-offset: 3px;
+}
+
+@media (max-width: 767.98px) {
+  .cor-upload-page {
+    padding-bottom: 84px;
+  }
+
+  .cor-camera-stage {
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 52dvh;
+  }
+
+  .cor-camera-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding: 10px 12px;
+    margin: 4px -12px 0;
+    border-top: 1px solid var(--color-line-soft);
+    background: color-mix(in srgb, var(--color-canvas) 96%, var(--color-paper));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cor-camera-shutter,
+  .cor-camera-shutter__ring {
+    transition: none;
+  }
 }
 
 /* ---------- Registration (/app/cor) responsive history cards ---------- */
