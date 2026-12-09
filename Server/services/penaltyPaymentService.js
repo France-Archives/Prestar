@@ -426,7 +426,10 @@ function paymentIncludes() {
 /**
  * Settled Payments API for the frontend Payment Recording screen (Payment History table).
  */
-export async function listStaffPayments({ search, page = 1, limit = 50 } = {}) {
+export async function listStaffPayments({ search, method, page = 1, limit = 50 } = {}) {
+  if (method !== undefined && method !== "CASH" && method !== "ONLINE") {
+    throw new BorrowFlowError(400, "VALIDATION_ERROR", "method must be CASH or ONLINE.");
+  }
   // Voided payments stay in the history, marked Voided with the reason; they never count as paid.
   const payments = await Payment.findAll({
     where: { payment_status: { [Op.in]: ["Completed", "Voided"] } },
@@ -454,6 +457,15 @@ export async function listStaffPayments({ search, page = 1, limit = 50 } = {}) {
     });
   }
 
+  // The summary follows the search only (not the method filter) and counts completed payments only.
+  const sum = (rows) => ({ count: rows.length, amount: Math.round(rows.reduce((t, p) => t + p.amount, 0) * 100) / 100 });
+  const completed = formatted.filter((p) => p.paymentStatus === "Completed");
+  const online = sum(completed.filter((p) => p.paymentMethod === "Online"));
+  const cash = sum(completed.filter((p) => p.paymentMethod !== "Online")); // the desk records everything not online as cash
+  const summary = { online, cash, total: { count: online.count + cash.count, amount: Math.round((online.amount + cash.amount) * 100) / 100 } };
+
+  if (method) formatted = formatted.filter((p) => (p.paymentMethod === "Online") === (method === "ONLINE"));
+
   const numLimit = Math.max(1, Math.min(100, Number(limit) || 50));
   const numPage = Math.max(1, Number(page) || 1);
   const total = formatted.length;
@@ -462,6 +474,7 @@ export async function listStaffPayments({ search, page = 1, limit = 50 } = {}) {
   return {
     data: paginated,
     payments: paginated,
+    summary,
     total,
     page: numPage,
     limit: numLimit,

@@ -204,7 +204,12 @@ export async function getStudentByDeskCode(req, res, next) {
         code: "DESK_CODE_INVALID",
       });
     }
-    return res.status(200).json({ data: { ...studentRow(student), pickedRequestIds: details.requestIds?.map(String) ?? null } });
+    return res.status(200).json({ data: {
+      ...studentRow(student),
+      kind: details.kind,
+      requestIds: details.kind === "PICKUP" ? details.ids.map(String) : null,
+      loanIds: details.kind === "RETURN" ? details.ids.map(String) : null,
+    } });
   } catch (error) {
     return next(error);
   }

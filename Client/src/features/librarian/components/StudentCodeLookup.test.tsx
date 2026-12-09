@@ -11,7 +11,7 @@ vi.mock("@/services/librarianService", () => ({ lookupDeskCode }));
 import StudentCodeLookup, { type FoundStudent } from "./StudentCodeLookup";
 
 const student = (n: string, first: string): FoundStudent => ({
-  id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: `${n}@x.test`, accountStatus: "ACTIVE",
+  id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: `${n}@x.test`, accountStatus: "ACTIVE", kind: "PICKUP", requestIds: ["1"], loanIds: null,
 });
 
 function Harness() {

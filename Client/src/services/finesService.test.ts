@@ -93,14 +93,16 @@ describe("finesService live API mapping", () => {
           student: liveFine.student,
         }],
         total: 3, page: 1, limit: 15,
+        summary: { online: { count: 1, amount: 100 }, cash: { count: 2, amount: 200 }, total: { count: 3, amount: 300 } },
       },
     });
 
-    const result = await service.listPaymentsPage({ search: "OR-123", page: 1, pageSize: 15 });
+    const result = await service.listPaymentsPage({ search: "OR-123", method: "ONLINE", page: 1, pageSize: 15 });
 
     expect(get).toHaveBeenCalledWith("/fines/payments", {
-      params: { search: "OR-123", page: 1, limit: 15 },
+      params: { search: "OR-123", method: "ONLINE", page: 1, limit: 15 },
     });
+    expect(result.summary).toEqual({ online: { count: 1, amount: 100 }, cash: { count: 2, amount: 200 }, total: { count: 3, amount: 300 } });
     expect(result.data[0]).toMatchObject({
       id: "5", fineId: "41", amount: 200, paymentMethod: "CASH",
       receiptNo: "OR-123", recordedByName: "Staff", student: { id: "7" },
@@ -228,6 +230,7 @@ describe("finesService live API mapping", () => {
           fineTypeLabel: "Damaged Book", bookTitle: "Algorithms", paymentStatus: "Completed", student: liveFine.student,
         }],
         total: 1, page: 1, limit: 15,
+        summary: { online: { count: 1, amount: 100 }, cash: { count: 0, amount: 0 }, total: { count: 1, amount: 100 } },
       },
     });
     const result = await service.listPaymentsPage();

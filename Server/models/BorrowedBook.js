@@ -52,6 +52,15 @@ export default function defineBorrowedBook(sequelize) {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      // Demo simulation (services/loanSimulationService.js): the real dates, saved by the first simulation.
+      sim_original_due_date: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      sim_original_borrow_date: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
     },
     {
       tableName: "borrowed_books",

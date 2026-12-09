@@ -18,7 +18,7 @@ const row = (n: string, first: string, id = n): BookToRelease => ({
   copy: { id: n, barcode: `ACC-${id}`, shelfLocation: null, section: null, shelfCode: null, levelOrRow: null, locationNotes: null },
   requestedDurationDays: 7, approvedAt: null, pickupDeadline: null, status: "APPROVED",
 } as BookToRelease);
-const student = (n: string, first: string) => ({ id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: "x@y.z", accountStatus: "ACTIVE" });
+const student = (n: string, first: string) => ({ id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: "x@y.z", accountStatus: "ACTIVE", kind: "PICKUP", requestIds: ["__"], loanIds: null });
 
 afterEach(() => { cleanup(); Object.values(svc).forEach((m) => m.mockReset()); });
 const renderPanel = () => render(<MemoryRouter><BooksToReleasePanel /></MemoryRouter>);
@@ -28,7 +28,7 @@ describe("BooksToReleasePanel", () => {
   it("filters to the found student's pickups by student number, and Clear restores", async () => {
     svc.listBooksToRelease.mockImplementation(async ({ search }: { search?: string }) =>
       search ? [row("2024-0002", "Ben")] : [row("2024-0001", "Ana"), row("2024-0002", "Ben")]);
-    svc.lookupDeskCode.mockResolvedValue(student("2024-0002", "Ben"));
+    svc.lookupDeskCode.mockResolvedValue({ ...student("2024-0002", "Ben"), requestIds: ["2024-0002"] });
     renderPanel();
     await screen.findByText("Book of Ana");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
@@ -42,7 +42,7 @@ describe("BooksToReleasePanel", () => {
 
   it("says so when the found student has nothing waiting", async () => {
     svc.listBooksToRelease.mockImplementation(async ({ search }: { search?: string }) => (search ? [] : [row("2024-0001", "Ana")]));
-    svc.lookupDeskCode.mockResolvedValue(student("2024-0009", "Cy"));
+    svc.lookupDeskCode.mockResolvedValue({ ...student("2024-0009", "Cy"), requestIds: ["404"] });
     renderPanel();
     await screen.findByText("Book of Ana");
     await userEvent.type(lookupBox(), "ZZ-111111{Enter}");
@@ -51,7 +51,7 @@ describe("BooksToReleasePanel", () => {
 
   describe("batch release", () => {
     const waiting = [row("2024-0002", "Ben", "11"), row("2024-0002", "Ben", "12"), row("2024-0002", "Ben", "13")];
-    const found = (picked: string[] | null) => ({ ...student("2024-0002", "Ben"), pickedRequestIds: picked });
+    const found = (picked: string[]) => ({ ...student("2024-0002", "Ben"), requestIds: picked });
     const scan = async () => {
       await screen.findByText("Book of Ben 11");
       await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
@@ -67,18 +67,7 @@ describe("BooksToReleasePanel", () => {
       expect(screen.queryByRole("button", { name: /^Release/ })).toBeNull();
     });
 
-    it("a plain code shows every waiting book, unticked", async () => {
-      svc.listBooksToRelease.mockResolvedValue(waiting);
-      svc.lookupDeskCode.mockResolvedValue(found(null));
-      renderPanel();
-      await scan();
-      expect(screen.getAllByRole("checkbox")).toHaveLength(3);
-      expect(screen.queryByRole("button", { name: /^Release/ })).toBeNull();
-      await userEvent.click(screen.getByRole("checkbox", { name: "Select Book of Ben 12" }));
-      expect(screen.getByRole("button", { name: "Release 1 book" })).toBeTruthy();
-    });
-
-    it("a picked code shows only those books, ticked, with Show all and a note for a missing one", async () => {
+    it("a pickup code shows only its books, ticked, with a note for a missing one and no Show all link", async () => {
       svc.listBooksToRelease.mockResolvedValue(waiting);
       svc.lookupDeskCode.mockResolvedValue(found(["11", "12", "99"]));
       renderPanel();
@@ -86,10 +75,28 @@ describe("BooksToReleasePanel", () => {
       expect(screen.queryByText("Book of Ben 13")).toBeNull();
       expect(screen.getByText("1 of the 3 picked books is no longer waiting.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Release 2 books" })).toBeTruthy();
-      await userEvent.click(screen.getByRole("button", { name: "Show all 3 waiting for Ben" }));
+      expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+    });
+
+    it("a single-book code shows just that book", async () => {
+      svc.listBooksToRelease.mockResolvedValue(waiting);
+      svc.lookupDeskCode.mockResolvedValue(found(["13"]));
+      renderPanel();
+      await scan();
       expect(screen.getByText("Book of Ben 13")).toBeTruthy();
-      expect((screen.getByRole("checkbox", { name: "Select Book of Ben 13" }) as HTMLInputElement).checked).toBe(false);
-      expect(screen.getByRole("button", { name: "Release 2 books" })).toBeTruthy();
+      expect(screen.queryByText("Book of Ben 11")).toBeNull();
+      expect(screen.getByRole("button", { name: "Release 1 book" })).toBeTruthy();
+    });
+
+    it("a return code shows the right message and no books", async () => {
+      svc.listBooksToRelease.mockResolvedValue(waiting);
+      svc.lookupDeskCode.mockResolvedValue({ ...student("2024-0002", "Ben"), kind: "RETURN", requestIds: null, loanIds: ["5"] });
+      renderPanel();
+      await screen.findByText("Book of Ben 11");
+      await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
+      expect(await screen.findByText("This code is for returning books. Use Loans and returns.")).toBeTruthy();
+      expect(screen.queryByText("Book of Ben 11")).toBeNull();
+      expect(screen.queryByText(/Showing/)).toBeNull();
     });
 
     it("Release stays disabled until penalties, ID and every copy match, then reports partial results", async () => {

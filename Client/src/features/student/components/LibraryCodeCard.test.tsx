@@ -26,17 +26,16 @@ afterEach(() => {
 describe("LibraryCodeCard", () => {
   it("shows the code as text and a QR with an accessible name", async () => {
     getDeskCode.mockResolvedValue({ code: "3F-K7P4QX", refreshAt: at(5 * 60_000) });
-    render(<LibraryCodeCard />);
+    render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     expect(screen.getByText("3F-K7P4QX")).toBeTruthy();
     expect(screen.getByRole("img", { name: "QR code for library code 3F-K7P4QX" })).toBeTruthy();
-    expect(screen.getByText("Show this at the library desk to pick up or return books.")).toBeTruthy();
   });
 
   it("fetches a new code at refreshAt", async () => {
     getDeskCode.mockResolvedValueOnce({ code: "AA-111111", refreshAt: at(60_000) });
     getDeskCode.mockResolvedValueOnce({ code: "BB-222222", refreshAt: at(360_000) });
-    render(<LibraryCodeCard />);
+    render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     await advance(59_000);
     expect(getDeskCode).toHaveBeenCalledTimes(1);
@@ -48,7 +47,7 @@ describe("LibraryCodeCard", () => {
   it("refetches when the page becomes visible or focused after the timers slept past refreshAt", async () => {
     getDeskCode.mockResolvedValueOnce({ code: "AA-111111", refreshAt: at(60_000) });
     getDeskCode.mockResolvedValue({ code: "BB-222222", refreshAt: at(600_000) });
-    render(<LibraryCodeCard />);
+    render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     vi.setSystemTime(START + 90_000); // the phone was locked: no timer fired
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
@@ -68,7 +67,7 @@ describe("LibraryCodeCard", () => {
   it("shows an error with Retry, and stops showing a code that has expired", async () => {
     getDeskCode.mockResolvedValueOnce({ code: "AA-111111", refreshAt: at(60_000) });
     getDeskCode.mockRejectedValue(new Error("Cannot reach the server."));
-    render(<LibraryCodeCard />);
+    render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     await advance(60_000);
     expect(screen.getByText("Cannot reach the server.")).toBeTruthy();
@@ -85,7 +84,7 @@ describe("LibraryCodeCard", () => {
 
   it("does not refetch in a tight loop when refreshAt is in the past or invalid", async () => {
     getDeskCode.mockResolvedValue({ code: "AA-111111", refreshAt: "not a date" });
-    render(<LibraryCodeCard />);
+    render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     await advance(29_000);
     expect(getDeskCode).toHaveBeenCalledTimes(1);
@@ -98,7 +97,7 @@ describe("LibraryCodeCard", () => {
 
   it("clears its timers and listeners on unmount", async () => {
     getDeskCode.mockResolvedValue({ code: "AA-111111", refreshAt: at(60_000) });
-    const { unmount } = render(<LibraryCodeCard />);
+    const { unmount } = render(<LibraryCodeCard kind="loans" ids={["5"]} />);
     await flush();
     unmount();
     expect(vi.getTimerCount()).toBe(0);

@@ -299,6 +299,14 @@ describe("Reading Interests & Personalized Recommendations Test Suite", () => {
     assert.ok(!recIds.includes(bookMath.book_id));
   });
 
+  it("7b. GET /api/student-dashboard returns recommended [] (not null) when interests match nothing", async () => {
+    const res = await fetch(`${baseUrl}/api/student-dashboard`, {
+      headers: { Cookie: `auth_token=${otherToken}` },
+    });
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual((await res.json()).recommended, []);
+  });
+
   it("8. GET /api/auth/me includes interests in student profile", async () => {
     const res = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { Cookie: `auth_token=${studentToken}` },

@@ -1,5 +1,6 @@
 // Server/utils/deskCode.js
-// Stateless, signed desk code a student shows at the library desk: "<userId base32>-<MAC>".
+// Stateless, signed QR code for a student's books: "<userB32>-<MAC6>-<P|R>-<id>-<id>..."
+// P = pickup (borrow request ids), R = return (loan ids). There is no per-student code.
 import crypto from "node:crypto";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32
@@ -23,60 +24,45 @@ function decode(text) {
   return n;
 }
 
-function mac(userId, window, requestIds = []) {
-  // Picked ids are part of the signed text, so an edited list fails the check.
-  const picked = requestIds.length ? `:${requestIds.join(",")}` : "";
-  const digest = crypto.createHmac("sha256", process.env.JWT_SECRET).update(`desk:${userId}:${window}${picked}`).digest();
+const KINDS = { PICKUP: "P", RETURN: "R" };
+
+function mac(userId, window, kind, ids) {
+  // Kind and ids are part of the signed text, so an edited code fails the check.
+  const digest = crypto.createHmac("sha256", process.env.JWT_SECRET).update(`desk:${userId}:${window}:${KINDS[kind]}:${ids.join(",")}`).digest();
   return encode(digest.readUInt32BE(0) >>> 2, MAC_LENGTH); // first 30 bits
 }
 
-export function issueDeskCode(userId, nowMs = Date.now(), requestIds = []) {
+/** `kind` is "PICKUP" (borrow request ids) or "RETURN" (loan ids); `ids` is 1-10 distinct positive integers. */
+export function issueDeskCode(userId, kind, ids, nowMs = Date.now()) {
+  if (!KINDS[kind]) throw new Error("Unknown desk code kind");
   const window = Math.floor(nowMs / WINDOW_MS);
-  const ids = [...requestIds].map(Number).sort((a, b) => a - b);
+  const sorted = [...ids].map(Number).sort((a, b) => a - b);
   return {
-    code: [encode(Number(userId)), mac(userId, window, ids), ...ids.map((id) => encode(id))].join("-"),
+    code: [encode(Number(userId)), mac(userId, window, kind, sorted), KINDS[kind], ...sorted.map((id) => encode(id))].join("-"),
     refreshAt: new Date((window + 1) * WINDOW_MS).toISOString(),
   };
 }
 
 const normalize = (t) => t.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
 
-/** `{ userId, requestIds }` (requestIds is null for a plain code) for a code of the current or previous 5-minute window, or null. Never throws. */
+/** `{ userId, kind, ids }` for a code of the current or previous 5-minute window, or null. Never throws. */
 export function readDeskCodeDetails(input, nowMs = Date.now()) {
   try {
     if (typeof input !== "string" || !process.env.JWT_SECRET) return null;
-    const parts = input.split("-").map(normalize);
-    let idPart;
-    let macPart;
-    let requestIds = null;
-    if (parts.length > 2) {
-      // Picked code: <id>-<mac>-<requestId>-<requestId>...
-      [idPart, macPart] = parts;
-      const picked = parts.slice(2);
-      if (macPart.length !== MAC_LENGTH || picked.length < 2 || picked.length > 10) return null;
-      if (picked.some((p) => p.length < 1 || p.length > MAX_ID_LENGTH)) return null;
-      requestIds = picked.map(decode);
-      if (requestIds.some((n) => !Number.isSafeInteger(n) || n < 1) || new Set(requestIds).size !== requestIds.length) return null;
-      requestIds.sort((a, b) => a - b);
-    } else {
-      const text = parts.join("");
-      idPart = text.slice(0, -MAC_LENGTH);
-      macPart = text.slice(-MAC_LENGTH);
-    }
-    if (idPart.length < 1 || idPart.length > MAX_ID_LENGTH) return null;
+    const [idPart, macPart, kindPart, ...picked] = input.split("-").map(normalize);
+    const kind = Object.keys(KINDS).find((k) => KINDS[k] === kindPart);
+    if (!kind || macPart.length !== MAC_LENGTH || picked.length < 1 || picked.length > 10) return null;
+    if ([idPart, ...picked].some((p) => p.length < 1 || p.length > MAX_ID_LENGTH)) return null;
     const userId = decode(idPart);
-    if (!Number.isSafeInteger(userId) || userId < 1) return null;
+    const ids = picked.map(decode);
+    if (![userId, ...ids].every((n) => Number.isSafeInteger(n) && n >= 1) || new Set(ids).size !== ids.length) return null;
+    ids.sort((a, b) => a - b);
     const given = Buffer.from(macPart);
     const window = Math.floor(nowMs / WINDOW_MS);
     // Both windows are always checked so the response time doesn't reveal which one matched.
-    const ok = [window, window - 1].map((w) => crypto.timingSafeEqual(given, Buffer.from(mac(userId, w, requestIds || []))));
-    return ok[0] || ok[1] ? { userId, requestIds } : null;
+    const ok = [window, window - 1].map((w) => crypto.timingSafeEqual(given, Buffer.from(mac(userId, w, kind, ids))));
+    return ok[0] || ok[1] ? { userId, kind, ids } : null;
   } catch {
     return null;
   }
-}
-
-/** The user id a code was issued for, or null. Never throws. */
-export function readDeskCode(input, nowMs = Date.now()) {
-  return readDeskCodeDetails(input, nowMs)?.userId ?? null;
 }

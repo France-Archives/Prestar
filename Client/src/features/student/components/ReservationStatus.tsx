@@ -1,7 +1,6 @@
 import { BookOpen, Check, Hourglass, PackageCheck, X } from "lucide-react";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import BookCover from "@/features/books/components/BookCover";
-import DeskCodeButton from "./DeskCodeButton";
 import { BookStepTracker, DeadlineBar, type TrackerStep } from "./BookTracker";
 import { useStudentBookCovers } from "./useStudentBookCovers";
 import type { Reservation } from "@/types";
@@ -23,7 +22,7 @@ export default function ReservationStatus({ reservation: r, onCancel, highlighte
   const isOffered = r.status === "OFFERED";
   const isCollected = r.status === "COLLECTED";
   const isExpired = r.status === "EXPIRED";
-  const isCancelled = r.status === "CANCELLED" || r.status === "SKIPPED";
+  const isCancelled = r.status === "CANCELLED";
 
   const steps: TrackerStep[] = [
     {
@@ -101,16 +100,11 @@ export default function ReservationStatus({ reservation: r, onCancel, highlighte
         />
       )}
 
-      {(isOffered || (isWaiting && onCancel)) && (
+      {isWaiting && onCancel && (
         <div className="req-card__footer">
-          {isOffered && (
-            <DeskCodeButton purpose={`collect ${r.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
-          )}
-          {isWaiting && onCancel && (
-            <button type="button" className="btn btn-sm req-card__cancel-btn" onClick={() => onCancel(r)}>
-              Cancel reservation
-            </button>
-          )}
+          <button type="button" className="btn btn-sm req-card__cancel-btn" onClick={() => onCancel(r)}>
+            Cancel reservation
+          </button>
         </div>
       )}
     </article>

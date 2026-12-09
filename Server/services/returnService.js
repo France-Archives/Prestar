@@ -300,7 +300,7 @@ export async function returnBorrowedBook({
     createdReturnId = returnRecord.return_id;
 
     // Update BorrowedBook status
-    await loan.update({ status: "Returned" }, { transaction });
+    await loan.update({ status: "Returned", sim_original_due_date: null, sim_original_borrow_date: null }, { transaction });
 
     // Update Copy status based on condition
     const trimmedShelf = typeof shelfLocation === "string" && shelfLocation.trim() ? shelfLocation.trim() : null;
@@ -472,7 +472,7 @@ export async function markBorrowedBookLost({ borrowId, staffId, actorId, actorRo
     bookTitleForNotice = book?.title || "your borrowed book";
 
     // 1. Update loan to 'Lost'
-    await loan.update({ status: "Lost" }, { transaction });
+    await loan.update({ status: "Lost", sim_original_due_date: null, sim_original_borrow_date: null }, { transaction });
 
     // 2. Update copy to 'Lost' (chk_copy_condition allows 'Good' | 'Damaged')
     await copy.update(

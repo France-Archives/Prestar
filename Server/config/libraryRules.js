@@ -44,6 +44,8 @@ export let DAMAGE_FINE_MAJOR = positiveInteger("DAMAGE_FINE_MAJOR", 200);
 // Fee the student pays on top of a fine paid online: percent of the fine plus a fixed amount (pesos).
 export let ONLINE_FEE_PERCENT = nonNegativeInteger("ONLINE_FEE_PERCENT", 3);
 export let ONLINE_FEE_FIXED = nonNegativeInteger("ONLINE_FEE_FIXED", 10);
+// Demo tools switch (0 off, 1 on): lets an admin simulate due dates on active loans. Never read from env.
+export let DEMO_TOOLS = 0;
 
 // Online payment fee for a fine, to the centavo (half up). Work in centavos to avoid float drift.
 export function onlineFee(amount) {
@@ -96,6 +98,10 @@ export const EDITABLE_SETTINGS = {
   ONLINE_FEE_FIXED: {
     min: 0, max: 500, description: "Fixed amount (pesos) added on top of a fine paid online.",
     get: () => ONLINE_FEE_FIXED, set: (v) => { ONLINE_FEE_FIXED = v; },
+  },
+  DEMO_TOOLS: {
+    min: 0, max: 1, description: "Demo tools: lets admins simulate due dates on active loans (1 = on, 0 = off).",
+    get: () => DEMO_TOOLS, set: (v) => { DEMO_TOOLS = v; },
   },
 };
 

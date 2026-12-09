@@ -105,7 +105,7 @@ export default function RequestStatusCard({ request: r, onCancel, onPick, picked
 
           <p className="req-card__hint">
             {r.status === "APPROVED"
-              ? "Show your library code at the desk. Not a loan yet."
+              ? "Show the code for this book at the desk. Not a loan yet."
               : "Waiting for approval from the library."}
           </p>
 
@@ -138,7 +138,7 @@ export default function RequestStatusCard({ request: r, onCancel, onPick, picked
               />
             </div>
           )}
-          <DeskCodeButton purpose={`pick up ${r.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
+          <DeskCodeButton kind="requests" id={r.id} bookTitle={r.bookTitle} className="btn btn-primary btn-sm req-card__primary-btn" />
           {onCancel && (
             <button
               type="button"

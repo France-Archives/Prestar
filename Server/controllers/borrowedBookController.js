@@ -8,6 +8,7 @@ import {
   pickupBook,
   rejectPickupBook,
 } from "../services/borrowFlowService.js";
+import { simulateLoan } from "../services/loanSimulationService.js";
 import {
   getStaffLoanDetails,
   returnBorrowedBook,
@@ -177,3 +178,16 @@ export async function markLoanLostHandler(req, res) {
   }
 }
 
+
+export async function simulateLoanHandler(req, res) {
+  try {
+    const data = await simulateLoan({ borrowId: req.resourceId, scenario: req.body?.scenario, actorId: req.user.id });
+    return res.status(200).json({ data });
+  } catch (error) {
+    if (error instanceof BorrowFlowError) {
+      return res.status(error.status).json({ code: error.code, message: error.message, error: error.message });
+    }
+    console.error("Simulate loan error:", error);
+    return res.status(500).json({ error: "Internal server error." });
+  }
+}

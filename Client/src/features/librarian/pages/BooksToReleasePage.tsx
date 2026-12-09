@@ -27,9 +27,13 @@ export function BooksToReleasePanel({
   const [handoverRequestId, setHandoverRequestId] = useState<string | null>(initialHandoverId ?? null);
 
   const [ticks, setTicks] = useState<Set<string> | null>(null); // null: the student's picked books (if any)
-  const [showAll, setShowAll] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
-  const pick = (s: FoundStudent | null) => { setFound(s); setTicks(null); setShowAll(false); };
+  const [wrongCode, setWrongCode] = useState(false); // a return QR was scanned here
+  const pick = (s: FoundStudent | null) => {
+    setWrongCode(s?.kind === "RETURN");
+    setFound(s?.kind === "PICKUP" ? s : null);
+    setTicks(null);
+  };
 
   useEffect(() => {
     if (initialHandoverId) setHandoverRequestId(initialHandoverId);
@@ -39,15 +43,14 @@ export function BooksToReleasePanel({
   // The server search is a substring match, so keep only this student's own pickups.
   const studentRows = (list.data ?? []).filter((r) => !found || r.student.studentNumber.toLocaleLowerCase() === found.studentNumber.toLocaleLowerCase());
 
-  // The student's picked books only filter what is shown; releasing still needs the librarian's own checks.
-  const picked = found?.pickedRequestIds ?? null;
+  // A pickup QR shows only the books in it; releasing still needs the librarian's own checks.
+  const picked = found?.requestIds ?? null;
   const rows = useMemo(
-    () => (picked && !showAll ? studentRows.filter((r) => picked.includes(r.requestId)) : studentRows),
-    [picked, showAll, studentRows],
+    () => (picked ? studentRows.filter((r) => picked.includes(r.requestId)) : studentRows),
+    [picked, studentRows],
   );
   const missing = picked ? picked.filter((id) => !studentRows.some((r) => r.requestId === id)).length : 0;
-  const hidden = studentRows.length - rows.length;
-  const selected = ticks ?? new Set(picked ? studentRows.filter((r) => picked.includes(r.requestId)).map((r) => r.requestId) : []);
+  const selected = ticks ?? new Set(rows.map((r) => r.requestId));
   const chosen = rows.filter((r) => selected.has(r.requestId));
   const toggle = (r: { requestId: string }, on: boolean) => {
     const next = new Set(selected);
@@ -65,7 +68,9 @@ export function BooksToReleasePanel({
           <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, book or barcode…" />
         </div>
       </div>
-      {list.loading ? (
+      {wrongCode ? (
+        <Alert kind="warn">This code is for returning books. Use Loans and returns.</Alert>
+      ) : list.loading ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
@@ -75,7 +80,7 @@ export function BooksToReleasePanel({
             ? <p className="card-pad subtle">No books waiting for {found.firstName} {found.lastName}.</p>
             : (
               <>
-                {found && (chosen.length > 0 || hidden > 0 || missing > 0) && (
+                {found && (chosen.length > 0 || missing > 0) && (
                   <div className="batch-release-bar">
                     {missing > 0 && picked && (
                       <Alert kind="warn">
@@ -84,11 +89,6 @@ export function BooksToReleasePanel({
                     )}
                     {chosen.length > 0 && (
                       <Button onClick={() => setBatchOpen(true)}>Release {chosen.length} {chosen.length === 1 ? "book" : "books"}</Button>
-                    )}
-                    {hidden > 0 && (
-                      <button type="button" className="link-btn" onClick={() => setShowAll(true)}>
-                        Show all {studentRows.length} waiting for {found.firstName}
-                      </button>
                     )}
                   </div>
                 )}

@@ -392,6 +392,12 @@ export async function listActiveLoans(): Promise<StaffLoan[]> {
   return rows.map(mapStaffLoan).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 }
 
+/** POST /borrowed-books/:id/simulate (admin demo tools): moves the due date; RESET restores the real one. */
+export type SimulateScenario = "DUE_TOMORROW" | "OVERDUE_1" | "OVERDUE_4" | "RESET";
+export async function simulateLoan(loanId: UUID, scenario: SimulateScenario): Promise<StaffLoan> {
+  return mapStaffLoan(await apiPost<unknown>(`/borrowed-books/${positiveIntegerId(loanId, "Loan id")}/simulate`, { scenario }));
+}
+
 /** Returned and lost loans, newest first, one server page at a time. `search` is matched by the Server. */
 export async function listClosedLoansPage(params: { search?: string; page?: number; pageSize?: number } = {}): Promise<Paginated<StaffLoan>> {
   return fetchPage("/borrowed-books", {
@@ -493,8 +499,8 @@ export async function listStudents(params: { search?: string } = {}): Promise<St
 }
 
 /** GET /staff/desk-code/:code: the student who owns a library code shown on their phone (or typed by a scanner). */
-export async function lookupDeskCode(code: string): Promise<StaffStudentRow & { pickedRequestIds?: string[] | null }> {
-  return apiGet<StaffStudentRow & { pickedRequestIds?: string[] | null }>(`/staff/desk-code/${encodeURIComponent(code.trim())}`);
+export async function lookupDeskCode(code: string): Promise<StaffStudentRow & { kind: "PICKUP" | "RETURN"; requestIds: string[] | null; loanIds: string[] | null }> {
+  return apiGet<StaffStudentRow & { kind: "PICKUP" | "RETURN"; requestIds: string[] | null; loanIds: string[] | null }>(`/staff/desk-code/${encodeURIComponent(code.trim())}`);
 }
 
 export interface BatchHandoverResult {

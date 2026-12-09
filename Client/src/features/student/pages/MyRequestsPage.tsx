@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock, QrCode } from "lucide-react";
+import { Clock } from "lucide-react";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
-import Modal from "@/components/ui/Modal";
 import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
 import { ROUTES } from "@/app/routeConfig";
@@ -15,7 +14,7 @@ import { useToast } from "@/hooks/useToast";
 import * as borrowingService from "@/services/borrowingService";
 import type { BorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
-import LibraryCodeCard from "../components/LibraryCodeCard";
+import PickedCodeBar from "../components/PickedCodeBar";
 import RequestStatusCard from "../components/RequestStatusCard";
 
 type Tab = "open" | "closed";
@@ -28,7 +27,6 @@ export function MyRequestsPanel() {
   const [tab, setTab] = useState<Tab>("open");
   const [target, setTarget] = useState<BorrowingRequest | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [codeOpen, setCodeOpen] = useState(false);
 
   // Search runs on the loaded requests; the tab counts follow the search.
   const rows = (list.data ?? []).filter((r) => matchesSearch(q, r.bookTitle, statusLabel(r.status), r.decisionReason));
@@ -87,33 +85,7 @@ export function MyRequestsPanel() {
             />)}
         </div>
       )}
-      {picked.length >= 2 && (
-        <div className="req-pick-bar" role="region" aria-label="Books picked together">
-          <span className="req-pick-bar__count">{picked.length} books picked</span>
-          <div className="req-pick-bar__actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setCodeOpen(true)}>
-              <QrCode size={16} aria-hidden="true" />
-              Show code for {picked.length} books
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setTicked(new Set())}>Clear</button>
-          </div>
-        </div>
-      )}
-      {codeOpen && picked.length >= 2 && (
-        <Modal
-          title="Your library code"
-          subtitle={`For ${picked.length} books. Show this at the library desk.`}
-          onClose={() => setCodeOpen(false)}
-          size="sm"
-          centered
-          className="desk-code-dialog"
-        >
-          <LibraryCodeCard plain requestIds={picked.map((r) => r.id)} />
-          <ul className="req-pick-list">
-            {picked.map((r) => <li key={r.id}>{r.bookTitle}</li>)}
-          </ul>
-        </Modal>
-      )}
+      <PickedCodeBar kind="requests" books={picked.map((r) => ({ id: r.id, title: r.bookTitle }))} onClear={() => setTicked(new Set())} />
       {target && (
         <ConfirmDialog
           title={`Cancel your request for ${target.bookTitle}?`}

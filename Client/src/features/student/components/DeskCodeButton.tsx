@@ -4,18 +4,16 @@ import Modal from "@/components/ui/Modal";
 import LibraryCodeCard from "./LibraryCodeCard";
 
 interface DeskCodeButtonProps {
-  /** What the student is about to do at the desk, e.g. "pick up Animal Farm". */
-  purpose?: string;
+  /** "requests": pickup code for a ready request; "loans": return code for an active loan. */
+  kind: "requests" | "loans";
+  id: string;
+  bookTitle: string;
   label?: string;
   className?: string;
 }
 
-/**
- * Opens the student's library code (QR + short code) for the desk.
- * One code per student, renewed every 5 minutes: the librarian scans it to see all of the
- * student's pickups and returns, then scans each book's copy code.
- */
-export default function DeskCodeButton({ label = "Show library code", className = "btn btn-primary btn-sm" }: DeskCodeButtonProps) {
+/** Opens the QR (plus its short code) for one book, renewed every 5 minutes. The librarian scans it to see just that book. */
+export default function DeskCodeButton({ kind, id, bookTitle, label = "Show code", className = "btn btn-primary btn-sm" }: DeskCodeButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -26,13 +24,13 @@ export default function DeskCodeButton({ label = "Show library code", className 
       {open && (
         <Modal
           title="Your library code"
-          subtitle="Show this at the library desk."
+          subtitle={`${kind === "requests" ? "Pick up" : "Return"} ${bookTitle}. Show this at the library desk.`}
           onClose={() => setOpen(false)}
           size="sm"
           centered
           className="desk-code-dialog"
         >
-          <LibraryCodeCard plain />
+          <LibraryCodeCard kind={kind} ids={[id]} />
           <p className="desk-code__footer">
             <RefreshCw size={14} aria-hidden="true" />
             <span>Refreshes every few minutes. Open it when you&apos;re at the desk.</span>

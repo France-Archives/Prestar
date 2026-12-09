@@ -55,21 +55,22 @@ describe("MyRequestsPanel pick up together", () => {
     await userEvent.click(box("3"));
     await userEvent.click(screen.getByRole("button", { name: /Show code for 2 books/ }));
     await screen.findByText("AB-123456-1-2");
-    expect(getDeskCode).toHaveBeenCalledWith(["1", "3"]);
+    expect(getDeskCode).toHaveBeenCalledWith("requests", ["1", "3"]);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Book 1")).toBeTruthy();
     expect(within(dialog).getByText("Book 3")).toBeTruthy();
     expect(within(dialog).queryByText("Book 2")).toBeNull();
   });
 
-  it("keeps the per-card Show library code button for a plain code", async () => {
+  it("Show code on a ready request asks for requests=<id>; no per-student code anywhere", async () => {
     list.mockResolvedValue([req("1"), req("2")]);
-    getDeskCode.mockResolvedValue({ code: "AB-123456", refreshAt: new Date(Date.now() + 300_000).toISOString() });
+    getDeskCode.mockResolvedValue({ code: "AB-123456-P1", refreshAt: new Date(Date.now() + 300_000).toISOString() });
     renderPanel();
     await screen.findByRole("heading", { name: "Book 1" });
-    await userEvent.click(screen.getAllByRole("button", { name: "Show library code" })[0]);
-    await screen.findByText("AB-123456");
-    expect(getDeskCode).toHaveBeenCalledWith();
+    expect(screen.queryByRole("button", { name: "Show library code" })).toBeNull();
+    await userEvent.click(screen.getAllByRole("button", { name: "Show code" })[0]);
+    await screen.findByText("AB-123456-P1");
+    expect(getDeskCode).toHaveBeenCalledWith("requests", ["1"]);
   });
 
   it("drops ticks of books that are no longer ready after a reload", async () => {

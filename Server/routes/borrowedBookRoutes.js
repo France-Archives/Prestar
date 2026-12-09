@@ -12,6 +12,7 @@ import {
   pickupLoan,
   rejectPickupLoan,
   returnLoanHandler,
+  simulateLoanHandler,
 } from "../controllers/borrowedBookController.js";
 import {
   validateBorrowId,
@@ -102,5 +103,8 @@ router.post(
   validateMarkLost,
   markLoanLostHandler,
 );
+
+// 15. POST /api/borrowed-books/:id/simulate { scenario } [Admin] - demo tool, needs the DEMO_TOOLS setting on
+router.post("/:id/simulate", requirePermission("SETTINGS_MANAGE"), validateBorrowId, simulateLoanHandler);
 
 export default router;

@@ -120,9 +120,9 @@ export async function getStudentDashboard(): Promise<StudentDashboardData> {
   return mapStudentDashboard(await apiGet<StudentDashboardData>("/me/dashboard"));
 }
 
-/** GET /me/desk-code: the student's rotating library code; valid until about 5 minutes after refreshAt. */
-export async function getDeskCode(requestIds?: string[]): Promise<{ code: string; refreshAt: string }> {
-  return apiGet("/me/desk-code", requestIds?.length ? { requests: requestIds.join(",") } : undefined);
+/** GET /me/desk-code: a rotating QR code for the student's own books (pickup: request ids, return: loan ids); valid until about 5 minutes after refreshAt. */
+export async function getDeskCode(kind: "requests" | "loans", ids: string[]): Promise<{ code: string; refreshAt: string }> {
+  return apiGet("/me/desk-code", { [kind]: ids.join(",") });
 }
 
 /** P13 GET /staff/dashboard (proposed), composed from H1, P4, P5, V1. Admin sees it too. */

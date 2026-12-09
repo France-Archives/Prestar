@@ -1195,9 +1195,6 @@ a.stat {
   display: inline-block;
   margin-top: 10px;
 }
-.your-books__empty {
-  font-size: 0.9375rem;
-}
 @media (max-width: 560px) {
   .your-books__row {
     grid-template-columns: auto minmax(0, 1fr);

@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   UserCog,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import Button from "@/components/common/Button";
@@ -27,6 +28,7 @@ import * as adminService from "@/services/adminService";
 import type { Setting } from "@/types";
 import { POLICY_SETTINGS } from "@/utils/constants";
 import { describeError } from "@/utils/errors";
+import { DEMO_TOOLS_KEY } from "@/utils/demoTools";
 
 type SettingGroupKey = "borrowing" | "reservations" | "fines" | "accounts" | "other";
 
@@ -127,6 +129,12 @@ const SETTING_DISPLAY: Record<string, SettingDisplayMeta> = {
     group: "fines",
     icon: CreditCard,
   },
+  DEMO_TOOLS: {
+    name: "Demo tools",
+    description: "Lets admins move a loan's due date on Loans and returns to demonstrate overdue and due-soon.",
+    group: "other",
+    icon: Wrench,
+  },
 };
 
 const GROUP_META: { key: SettingGroupKey; label: string; icon: LucideIcon }[] = [
@@ -173,6 +181,7 @@ export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: ()
   const toast = useToast();
   const policyMeta = POLICY_SETTINGS.find((p) => p.key === setting.key);
   const display = getSettingDisplay(setting);
+  const isSwitch = setting.key === DEMO_TOOLS_KEY;
   const Icon = display.icon;
   const min = setting.min ?? policyMeta?.min;
   const max = setting.max ?? policyMeta?.max;
@@ -259,7 +268,7 @@ export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: ()
       </div>
 
       <div className="setting-row__hint-col">
-        {min != null && max != null && (
+        {!isSwitch && min != null && max != null && (
           <span className="subtle setting-row__hint">
             {min.toLocaleString()} to {max.toLocaleString()}
             {defaultValue !== undefined ? ` · default ${defaultValue.toLocaleString()}` : ""}
@@ -268,7 +277,19 @@ export function SettingRow({ setting, onSaved }: { setting: Setting; onSaved: ()
       </div>
 
       <div className="setting-row__control">
-        {setting.valueType === "NUMBER" ? (
+        {isSwitch ? (
+          <Button
+            variant={value === "1" ? "primary" : "secondary"}
+            size="sm"
+            role="switch"
+            aria-checked={value === "1"}
+            aria-label={display.name}
+            disabled={busy}
+            onClick={() => setValue(value === "1" ? "0" : "1")}
+          >
+            {value === "1" ? "On" : "Off"}
+          </Button>
+        ) : setting.valueType === "NUMBER" ? (
           <div className={`setting-stepper${activeError ? " has-error" : ""}`}>
             <button
               type="button"

@@ -8,12 +8,12 @@ import { getDeskCode } from "./reportsService";
 beforeEach(() => apiGet.mockReset().mockResolvedValue({ code: "AB-123456", refreshAt: "x" }));
 
 describe("getDeskCode", () => {
-  it("sends no query for a plain code", async () => {
-    await getDeskCode();
-    expect(apiGet).toHaveBeenCalledWith("/me/desk-code", undefined);
-  });
-  it("sends requests=<ids> only when ids are given", async () => {
-    await getDeskCode(["12", "15"]);
+  it("asks for a pickup code with requests=<ids>", async () => {
+    await getDeskCode("requests", ["12", "15"]);
     expect(apiGet).toHaveBeenCalledWith("/me/desk-code", { requests: "12,15" });
+  });
+  it("asks for a return code with loans=<ids>", async () => {
+    await getDeskCode("loans", ["5"]);
+    expect(apiGet).toHaveBeenCalledWith("/me/desk-code", { loans: "5" });
   });
 });

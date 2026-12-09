@@ -53,11 +53,15 @@ function Section({ title, note, action, children }: { title: string; note?: stri
 }
 
 export default function StudentDashboardPage() {
-  const { user } = useAuth();
+  const { user, interests } = useAuth();
   const reducedMotion = Boolean(useReducedMotion());
   const [shelfHostEl, setShelfHostEl] = useState<HTMLDivElement | null>(null);
   const { perRow } = useShelfLayout(shelfHostEl);
-  const dash = useAsync(() => reportsService.getStudentDashboard(), []);
+  const dash = useAsync(
+    () => reportsService.getStudentDashboard(),
+    // Any interest editor saving changes this key, which reloads the dashboard (and its recommended shelf).
+    [interests?.map((i) => i.id).join(",")],
+  );
   // Titles and pickup deadlines for books held at the desk (the dashboard summary only has ids).
   const requests = useAsync(() => borrowingService.listMyBorrowingRequests({ status: "APPROVED" }), []);
   // Request enough real books once to supply scrollable ~24-28 book shelves without re-fetching on scroll or sidebar toggle.
@@ -66,7 +70,7 @@ export default function StudentDashboardPage() {
     [],
   );
 
-  if (dash.loading) return <div className="page"><LoadingState rows={4} /></div>;
+  if (dash.loading && !dash.data) return <div className="page"><LoadingState rows={4} /></div>;
   if (dash.error || !dash.data) {
     return <div className="page"><ErrorState message={dash.error ?? "Could not load the dashboard."} onRetry={() => void dash.reload()} /></div>;
   }
@@ -270,17 +274,13 @@ export default function StudentDashboardPage() {
         )}
 
         <Section title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
-          {d.recommended?.length === 0 ? (
-            <p className="subtle your-books__empty">No books match your interests yet. Try adding more topics.</p>
-          ) : (
-            <RecommendedBooks
-              books={d.recommended ?? null}
-              fillerBooks={books}
-              perRow={perRow}
-              targetCount={SCROLL_SHELF_TARGET}
-              scrollable
-            />
-          )}
+          <RecommendedBooks
+            books={d.recommended ?? null}
+            fillerBooks={books}
+            perRow={perRow}
+            targetCount={SCROLL_SHELF_TARGET}
+            scrollable
+          />
         </Section>
 
         <Section

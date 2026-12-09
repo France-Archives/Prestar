@@ -58,12 +58,10 @@ describe("Student desk code endpoints", () => {
     await User.destroy({ where: { user_id: { [Op.in]: ids } } });
   });
 
-  it("a student gets a code that the staff endpoint resolves to that same student", async () => {
+  it("the staff endpoint resolves a book code to that student, with its kind and ids; no query is a 400", async () => {
     const student = await makeUser("Student");
-    const issued = await get("/api/me/desk-code", generateToken(student));
-    assert.equal(issued.status, 200);
-    assert.deepEqual(Object.keys(issued.json.data).sort(), ["code", "refreshAt"]);
-    assert.ok(new Date(issued.json.data.refreshAt) > new Date());
+    assert.equal((await get("/api/me/desk-code", generateToken(student))).status, 400);
+    const issued = { json: { data: issueDeskCode(student.user_id, "PICKUP", [4, 2]) } };
 
     const found = await get(`/api/staff/desk-code/${encodeURIComponent(issued.json.data.code.toLowerCase())}`, libToken);
     assert.equal(found.status, 200);
@@ -75,15 +73,19 @@ describe("Student desk code endpoints", () => {
       program: "BSCS",
       email: student.email,
       accountStatus: "ACTIVE",
-      pickedRequestIds: null,
+      kind: "PICKUP",
+      requestIds: ["2", "4"],
+      loanIds: null,
     });
+    const back = await get(`/api/staff/desk-code/${issueDeskCode(student.user_id, "RETURN", [9]).code}`, libToken);
+    assert.deepEqual([back.json.data.kind, back.json.data.requestIds, back.json.data.loanIds], ["RETURN", null, ["9"]]);
     assert.equal((await get(`/api/staff/desk-code/${issued.json.data.code}`, adminToken)).status, 200);
   });
 
   it("requires sign-in and the right role", async () => {
     const student = await makeUser("Student");
     const studentToken = generateToken(student);
-    const { code } = issueDeskCode(student.user_id);
+    const { code } = issueDeskCode(student.user_id, "PICKUP", [1]);
     assert.equal((await get("/api/me/desk-code")).status, 401);
     assert.equal((await get(`/api/staff/desk-code/${code}`)).status, 401);
     assert.equal((await get(`/api/staff/desk-code/${code}`, studentToken)).status, 403);
@@ -93,8 +95,8 @@ describe("Student desk code endpoints", () => {
 
   it("answers 404 DESK_CODE_INVALID for expired, tampered and garbage codes, never 500", async () => {
     const student = await makeUser("Student");
-    const expired = issueDeskCode(student.user_id, Date.now() - 20 * 60 * 1000).code;
-    const tampered = issueDeskCode(student.user_id).code.replace(/.$/, (c) => (c === "0" ? "1" : "0"));
+    const expired = issueDeskCode(student.user_id, "PICKUP", [1], Date.now() - 20 * 60 * 1000).code;
+    const tampered = issueDeskCode(student.user_id, "PICKUP", [1]).code.replace(/.$/, (c) => (c === "0" ? "1" : "0"));
     for (const code of [expired, tampered, "ABC", "nonsense", encodeURIComponent("'; DROP TABLE users;--"), "%00", "%2F..%2F", "%E0%A4%A", "A".repeat(2000)]) {
       const res = await get(`/api/staff/desk-code/${code}`, libToken);
       assert.ok([400, 404].includes(res.status), `${code.slice(0, 20)} -> ${res.status}`);
@@ -110,18 +112,16 @@ describe("Student desk code endpoints", () => {
     const noRow = await makeUser("Student");
     await Student.destroy({ where: { user_id: noRow.user_id } });
     for (const id of [librarian.user_id, admin.user_id, noRow.user_id, 2_000_000_000]) {
-      const res = await get(`/api/staff/desk-code/${issueDeskCode(id).code}`, libToken);
+      const res = await get(`/api/staff/desk-code/${issueDeskCode(id, "PICKUP", [1]).code}`, libToken);
       assert.equal(res.status, 404, `user ${id}`);
       assert.equal(res.json.code, "DESK_CODE_INVALID");
     }
   });
 
-  it("suspended and deactivated students still get a code and are found with their status", async () => {
+  it("suspended and deactivated students are found with their status", async () => {
     for (const [status, accountStatus] of [["Suspended", "SUSPENDED"], ["Inactive", "DISABLED"]]) {
       const student = await makeUser("Student", status);
-      const issued = await get("/api/me/desk-code", generateToken(student));
-      assert.equal(issued.status, 200, status);
-      const found = await get(`/api/staff/desk-code/${issued.json.data.code}`, libToken);
+      const found = await get(`/api/staff/desk-code/${issueDeskCode(student.user_id, "RETURN", [1]).code}`, libToken);
       assert.equal(found.status, 200, status);
       assert.equal(found.json.data.accountStatus, accountStatus);
       assert.equal(found.json.data.id, String(student.user_id));

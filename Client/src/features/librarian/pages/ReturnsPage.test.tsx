@@ -4,8 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Paginated, StaffLoan } from "@/types";
 
-const svc = vi.hoisted(() => ({ listActiveLoans: vi.fn(), listClosedLoansPage: vi.fn(), lookupDeskCode: vi.fn(), returnLoan: vi.fn(), markLoanLost: vi.fn() }));
+const svc = vi.hoisted(() => ({ listActiveLoans: vi.fn(), listClosedLoansPage: vi.fn(), lookupDeskCode: vi.fn(), returnLoan: vi.fn(), markLoanLost: vi.fn(), simulateLoan: vi.fn() }));
+const auth = vi.hoisted(() => ({ role: "LIBRARIAN" as "LIBRARIAN" | "ADMIN" }));
+const admin = vi.hoisted(() => ({ listSettings: vi.fn() }));
 vi.mock("@/services/librarianService", () => svc);
+vi.mock("@/services/adminService", () => admin);
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: auth.role } }) }));
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
 
 import { ReturnsPanel } from "./ReturnsPage";
@@ -23,7 +27,7 @@ const lastClosedCall = () => svc.listClosedLoansPage.mock.calls.at(-1)![0];
 const ana: [string, string, string, string] = ["s1", "2024-0001", "Ana", "Reyes"];
 const ben: [string, string, string, string] = ["s2", "2024-0002", "Ben", "Cruz"];
 const cy: [string, string, string, string] = ["s3", "2024-0003", "Cy", "Lim"];
-const found = (s: [string, string, string, string]) => ({ id: s[0], studentNumber: s[1], firstName: s[2], lastName: s[3], program: null, email: "x@y.z", accountStatus: "ACTIVE" });
+const found = (s: [string, string, string, string]) => ({ id: s[0], studentNumber: s[1], firstName: s[2], lastName: s[3], program: null, email: "x@y.z", accountStatus: "ACTIVE", kind: "RETURN" as const, requestIds: null, loanIds: null as string[] | null });
 
 beforeEach(() => {
   svc.listActiveLoans.mockResolvedValue([
@@ -32,7 +36,7 @@ beforeEach(() => {
   ]);
   svc.listClosedLoansPage.mockResolvedValue(closedPage([], 0));
 });
-afterEach(() => { cleanup(); Object.values(svc).forEach((m) => m.mockReset()); });
+afterEach(() => { cleanup(); auth.role = "LIBRARIAN"; admin.listSettings.mockReset(); Object.values(svc).forEach((m) => m.mockReset()); });
 
 const search = () => screen.getByPlaceholderText("Search student, number, copy code or book title…");
 const lookupBox = () => screen.getByLabelText("Scan or type the student's code");
@@ -51,13 +55,36 @@ describe("ReturnsPanel", () => {
     render(<ReturnsPanel />);
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
-    expect(await screen.findByText("Refactoring")).toBeTruthy(); // expanded
+    expect((await screen.findAllByText("Refactoring")).length).toBeGreaterThan(0); // her loans open in the modal
     expect(screen.queryByText("Ana Reyes")).toBeNull();
     expect(screen.getByText("Showing", { exact: false }).textContent).toContain("Ben Cruz");
     expect(screen.getByText("Showing", { exact: false }).textContent).toContain("2024-0002");
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Ana Reyes")).toBeTruthy();
     expect((lookupBox() as HTMLInputElement).value).toBe("");
+  });
+
+  it("a return code shows only the loans in it, each with its own Return", async () => {
+    svc.listActiveLoans.mockResolvedValue([loan("1", ana, "Clean Code", "ACC-1"), loan("2", ana, "Refactoring", "ACC-2"), loan("3", ana, "Third Book", "ACC-3")]);
+    svc.lookupDeskCode.mockResolvedValue({ ...found(ana), loanIds: ["1", "3"] });
+    render(<ReturnsPanel />);
+    await screen.findByText("Ana Reyes");
+    await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
+    expect((await screen.findAllByText("Clean Code")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Third Book").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("Refactoring")).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: /^Return/ })).toHaveLength(2);
+  });
+
+  it("a pickup code shows the right message and no loans", async () => {
+    svc.lookupDeskCode.mockResolvedValue({ ...found(ben), kind: "PICKUP", requestIds: ["7"] });
+    render(<ReturnsPanel />);
+    await screen.findByText("Ana Reyes");
+    await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
+    expect(await screen.findByText("This code is for picking up books. Use Books to Release.")).toBeTruthy();
+    expect(screen.queryByText("Ana Reyes")).toBeNull();
+    expect(screen.queryByText("Ben Cruz")).toBeNull();
+    expect(screen.queryByText("Refactoring")).toBeNull();
   });
 
   it("says so when the found student has no active loans", async () => {
@@ -100,7 +127,7 @@ describe("ReturnsPanel", () => {
     await screen.findByText("Ana Reyes");
     await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Ana Reyes/ }));
-    expect(await screen.findByText("Closed Book 1")).toBeTruthy();
+    expect((await screen.findAllByText("Closed Book 1")).length).toBeGreaterThan(0);
     expect(screen.getByText(/1–15 of 40/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(lastClosedCall().page).toBe(2));
@@ -123,11 +150,11 @@ describe("ReturnsPanel", () => {
     await waitFor(() => expect(pending.has("ab")).toBe(true));
     pending.get("ab")!(closedPage([closedLoan("1", ben, "Fresh Title")], 1));
     await userEvent.click(await screen.findByRole("button", { name: /Ben Cruz/ }));
-    await screen.findByText("Fresh Title");
+    await screen.findAllByText("Fresh Title");
     pending.get("a")!(closedPage([closedLoan("2", cy, "Stale Title")], 1));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText("Cy Lim")).toBeNull();
-    expect(screen.getByText("Fresh Title")).toBeTruthy();
+    expect(screen.getAllByText("Fresh Title").length).toBeGreaterThan(0);
   });
 
   it("with a scanned student, Closed asks the server for that student's number and shows only their loans", async () => {
@@ -137,9 +164,10 @@ describe("ReturnsPanel", () => {
     render(<ReturnsPanel />);
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
-    await screen.findByText("Refactoring");
-    await userEvent.click(screen.getByRole("tab", { name: /Closed/ })); // Ben's group stays expanded
-    expect(await screen.findByText("Ben Closed Book")).toBeTruthy();
+    await screen.findAllByText("Refactoring");
+    await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
+    await userEvent.click((await screen.findAllByRole("button", { name: "View loans for Ben Cruz" }))[0]);
+    expect((await screen.findAllByText("Ben Closed Book")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Ana Closed Book")).toBeNull();
     expect(lastClosedCall()).toMatchObject({ search: "2024-0002", page: 1 });
   });
@@ -160,5 +188,48 @@ describe("ReturnsPanel", () => {
     await waitFor(() => expect(svc.listActiveLoans).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(lastClosedCall().page).toBe(2));
     expect(svc.listClosedLoansPage.mock.calls.filter(([p]) => p.page === 2).length).toBe(2);
+  });
+});
+
+describe("ReturnsPanel demo tools (Simulate)", () => {
+  const setting = (value: number) => [{ key: "DEMO_TOOLS", value, valueType: "NUMBER", description: "", updatedAt: null }];
+  const open = async () => {
+    render(<ReturnsPanel />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "View loans for Ana Reyes" }))[0]);
+  };
+
+  it("is hidden when the switch is off", async () => {
+    auth.role = "ADMIN"; admin.listSettings.mockResolvedValue(setting(0));
+    await open();
+    await screen.findAllByText("Clean Code");
+    expect(screen.queryByRole("button", { name: "Simulate" })).toBeNull();
+  });
+
+  it("is hidden for a librarian even with the switch on, and settings are not even read", async () => {
+    admin.listSettings.mockResolvedValue(setting(1));
+    await open();
+    await screen.findAllByText("Clean Code");
+    expect(screen.queryByRole("button", { name: "Simulate" })).toBeNull();
+    expect(admin.listSettings).not.toHaveBeenCalled();
+  });
+
+  it("admin with the switch on sees four choices; one calls the endpoint and refreshes the list", async () => {
+    auth.role = "ADMIN"; admin.listSettings.mockResolvedValue(setting(1)); svc.simulateLoan.mockResolvedValue({});
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Simulate" }));
+    for (const name of ["Due tomorrow", "Overdue (1 day)", "Overdue more than 3 days", "Back to normal"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    const before = svc.listActiveLoans.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Overdue more than 3 days" }));
+    await waitFor(() => expect(svc.simulateLoan).toHaveBeenCalledWith("1", "OVERDUE_4"));
+    await waitFor(() => expect(svc.listActiveLoans.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it("shows the error when the call fails and keeps the menu open", async () => {
+    auth.role = "ADMIN"; admin.listSettings.mockResolvedValue(setting(1)); svc.simulateLoan.mockRejectedValue(new Error("Demo tools are off."));
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Simulate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Due tomorrow" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Demo tools are off.");
+    expect(screen.getByRole("button", { name: "Back to normal" })).toBeTruthy();
   });
 });

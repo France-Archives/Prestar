@@ -130,7 +130,7 @@ function assertPageParams(page: number, pageSize: number, max = 100): void {
   }
 }
 
-async function getLivePage<T>(url: string, params: Record<string, unknown>, map: (row: unknown) => T): Promise<Paginated<T>> {
+async function getLivePage<T>(url: string, params: Record<string, unknown>, map: (row: unknown) => T): Promise<Paginated<T> & { summary?: unknown }> {
   try {
     const response = (await apiClient.get<ServerPage>(url, { params })).data;
     if (!isRecord(response) || !Array.isArray(response.data)) {
@@ -139,6 +139,7 @@ async function getLivePage<T>(url: string, params: Record<string, unknown>, map:
     return {
       data: response.data.map(map),
       meta: pageMeta(response),
+      summary: response.summary,
     };
   } catch (error) {
     throw toApiError(error);
@@ -281,15 +282,28 @@ function mapServerPayment(value: unknown): StaffPayment {
   };
 }
 
-export async function listPaymentsPage(params: { search?: string; page?: number; pageSize?: number } = {}): Promise<Paginated<StaffPayment>> {
+export interface PaymentGroup { count: number; amount: number }
+export interface PaymentSummary { online: PaymentGroup; cash: PaymentGroup; total: PaymentGroup }
+
+function paymentGroup(value: unknown): PaymentGroup {
+  if (!isRecord(value) || typeof value.count !== "number" || typeof value.amount !== "number") {
+    throw new ApiError("UNKNOWN", "The Server returned an invalid payment summary.");
+  }
+  return { count: value.count, amount: value.amount };
+}
+
+export async function listPaymentsPage(params: { search?: string; method?: "CASH" | "ONLINE"; page?: number; pageSize?: number } = {}): Promise<Paginated<StaffPayment> & { summary: PaymentSummary }> {
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 50;
   assertPageParams(page, pageSize);
-  return getLivePage("/fines/payments", {
+  const result = await getLivePage("/fines/payments", {
     ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+    ...(params.method ? { method: params.method } : {}),
     page,
     limit: pageSize,
   }, mapServerPayment);
+  const raw = isRecord(result.summary) ? result.summary : {};
+  return { data: result.data, meta: result.meta, summary: { online: paymentGroup(raw.online), cash: paymentGroup(raw.cash), total: paymentGroup(raw.total) } };
 }
 
 /** Payment history list. */
