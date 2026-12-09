@@ -75,6 +75,7 @@ describe("Student desk code endpoints", () => {
       program: "BSCS",
       email: student.email,
       accountStatus: "ACTIVE",
+      pickedRequestIds: null,
     });
     assert.equal((await get(`/api/staff/desk-code/${issued.json.data.code}`, adminToken)).status, 200);
   });

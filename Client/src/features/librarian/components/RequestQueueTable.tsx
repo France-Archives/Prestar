@@ -13,9 +13,11 @@ interface RequestQueueTableProps {
   onOpen: (request: BookToRelease) => void;
   pageSize?: number;
   showCovers?: boolean;
+  /** Adds a checkbox column (batch release). */
+  selection?: { selected: Set<string>; onToggle: (request: BookToRelease, on: boolean) => void };
 }
 
-export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers = false }: RequestQueueTableProps) {
+export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers = false, selection }: RequestQueueTableProps) {
   // Client-side sort: nearest pickup deadline first.
   const sortedRows = useMemo(() => {
     return [...rows].sort((a, b) => {
@@ -26,6 +28,18 @@ export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers =
   }, [rows]);
 
   const columns: Column<BookToRelease>[] = [
+    ...(selection ? [{
+      key: "select",
+      header: "Pick",
+      render: (request: BookToRelease) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${request.book.title}`}
+          checked={selection.selected.has(request.requestId)}
+          onChange={(e) => selection.onToggle(request, e.target.checked)}
+        />
+      ),
+    }] : []),
     {
       key: "student",
       header: "Student",

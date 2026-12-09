@@ -141,6 +141,7 @@ A request that passes every check is approved at once, a copy is reserved, and t
 | POST | /api/borrow-requests/:id/approve | CIRCULATION | | Approve a pending request |
 | POST | /api/borrow-requests/:id/reject | CIRCULATION | | Reject a pending request |
 | GET | /api/borrow-requests/:id/pickup-check | CIRCULATION | | Eligibility and copy details before handover |
+| POST | /api/borrow-requests/batch-handover | CIRCULATION | | Hand over several of ONE student's books. Body `{ items: [{ requestId, copyBarcode }] }` (1-10, distinct, barcode required). Each item goes through the normal pickup on its own, so one failure does not stop the others. Returns `{ data: { results: [{ requestId, ok: true, loan } \| { requestId, ok: false, code, message }], released, failed } }`. 400 bad shape, 422 `BATCH_MIXED_STUDENTS` (nothing released) |
 | POST | /api/borrow-requests/:id/confirm-handover | CIRCULATION | /:id/pickup | Hand the book over (optional barcode check). After the pickup deadline this returns 409 `PICKUP_EXPIRED` and the reservation stays expired. |
 | POST | /api/borrow-requests/:id/reject-handover | CIRCULATION | | Refuse the handover (`reason_code` and/or `reason`) |
 
@@ -222,11 +223,11 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/me/dashboard | STUDENT_SELF | /api/student-dashboard | Student dashboard. Includes `accountStatus` (`ACTIVE`, `SUSPENDED` or `DISABLED`) and `suspension` (`{ reason, startDate, endDate }` or null), as in `/api/auth/me` |
-| GET | /api/me/desk-code | STUDENT_SELF | | The student's desk code (also shown as a QR). Returns `{ data: { code, refreshAt } }`; the code looks like `3F-K7P4QX`, is signed, valid 5-10 minutes, and `refreshAt` (ISO) is when to fetch a new one. Suspended and deactivated students get one too |
+| GET | /api/me/desk-code | STUDENT_SELF | | The student's desk code (also shown as a QR). Returns `{ data: { code, refreshAt } }`; the code looks like `3F-K7P4QX`, is signed, valid 5-10 minutes, and `refreshAt` (ISO) is when to fetch a new one. Suspended and deactivated students get one too. With `?requests=12,15` (2-10 distinct ids, all the caller's own `Approved` requests, else 400) the code also carries those ids, e.g. `3F-K7P4QX-C-F` |
 | GET | /api/staff/dashboard | CIRCULATION | | Desk dashboard |
 | GET | /api/staff/books-to-release | CIRCULATION | | Approved requests waiting for pickup |
 | GET | /api/staff/students | CIRCULATION | | Student lookup |
-| GET | /api/staff/desk-code/:code | CIRCULATION | | Resolves a student's desk code (typed or scanned; case, spaces, dash and O/0 I/L/1 mix-ups are forgiven) to `{ data: { id, studentNumber, firstName, lastName, program, email, accountStatus } }`. 404 `{ error, code: "DESK_CODE_INVALID" }` if the code is invalid, expired or not a student's |
+| GET | /api/staff/desk-code/:code | CIRCULATION | | Resolves a student's desk code (typed or scanned; case, spaces, dash and O/0 I/L/1 mix-ups are forgiven) to `{ data: { id, studentNumber, firstName, lastName, program, email, accountStatus, pickedRequestIds } }` (`pickedRequestIds` is the ids a student picked in the code, or `null` for a plain code). 404 `{ error, code: "DESK_CODE_INVALID" }` if the code is invalid, expired or not a student's |
 | GET | /api/staff/students/:studentId/penalty-check | CIRCULATION | | A student's fines and borrowing eligibility |
 
 ### Notifications

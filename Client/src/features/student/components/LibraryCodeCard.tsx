@@ -17,7 +17,9 @@ interface Current {
 
 // Shown to every student, including suspended or deactivated ones: they can still return books.
 // `plain` drops the card frame, for use inside the "Show library code" dialog.
-export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) {
+// `requestIds` makes a code for just those ready books (the desk then shows only them).
+export default function LibraryCodeCard({ plain = false, requestIds }: { plain?: boolean; requestIds?: string[] }) {
+  const idsKey = requestIds?.join(",") ?? "";
   const [current, setCurrent] = useState<Current | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null);
@@ -28,7 +30,7 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
   const load = useCallback(async () => {
     const id = ++seq.current;
     try {
-      const data = await getDeskCode();
+      const data = await (idsKey ? getDeskCode(idsKey.split(",")) : getDeskCode());
       if (id !== seq.current) return;
       const now = Date.now();
       const parsed = Date.parse(data.refreshAt);
@@ -42,7 +44,7 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
     } catch (e) {
       if (id === seq.current) setError(describeError(e));
     }
-  }, []);
+  }, [idsKey]);
 
   useEffect(() => {
     void load();

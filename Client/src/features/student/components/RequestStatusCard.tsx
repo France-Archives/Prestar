@@ -1,4 +1,5 @@
 import { BookOpen, Check, PackageCheck, Sparkles } from "lucide-react";
+import { CheckboxField } from "@/components/forms/FormField";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import BookCover from "@/features/books/components/BookCover";
 import DeskCodeButton from "./DeskCodeButton";
@@ -17,9 +18,12 @@ const CLOSED_NOTE: Record<string, string> = {
 interface Props {
   request: BorrowingRequest;
   onCancel?: (r: BorrowingRequest) => void;
+  /** Set by the page when 2+ requests are ready: shows the "Pick up together" checkbox. */
+  onPick?: (r: BorrowingRequest, picked: boolean) => void;
+  picked?: boolean;
 }
 
-export default function RequestStatusCard({ request: r, onCancel }: Props) {
+export default function RequestStatusCard({ request: r, onCancel, onPick, picked = false }: Props) {
   const { lookup } = useStudentBookCovers();
   const isOpen = r.status === "PENDING" || r.status === "APPROVED";
   const cancellable = r.status === "APPROVED";
@@ -124,6 +128,16 @@ export default function RequestStatusCard({ request: r, onCancel }: Props) {
 
       {cancellable && (
         <div className="req-card__footer">
+          {onPick && (
+            <div className="req-card__pick">
+              <CheckboxField
+                label="Pick up together"
+                aria-label={`Pick up together: ${r.bookTitle}`}
+                checked={picked}
+                onChange={(e) => onPick(r, e.target.checked)}
+              />
+            </div>
+          )}
           <DeskCodeButton purpose={`pick up ${r.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
           {onCancel && (
             <button

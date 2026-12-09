@@ -1,3 +1,4 @@
+import { BorrowRequest } from "../models/index.js";
 import {
   BorrowFlowError,
   cancelBorrowRequest,
@@ -216,6 +217,44 @@ export async function confirmHandover(req, res) {
       });
     }
     console.error("Confirm pickup handover error:", error);
+    return res.status(500).json({ error: "Internal server error." });
+  }
+}
+
+export async function batchHandover(req, res) {
+  try {
+    const items = req.batchItems;
+    const rows = await BorrowRequest.findAll({
+      where: { request_id: items.map((i) => i.requestId) },
+      attributes: ["request_id", "user_id"],
+    });
+    if (new Set(rows.map((r) => r.user_id)).size > 1) {
+      const message = "A batch can only release books for one student.";
+      return res.status(422).json({ code: "BATCH_MIXED_STUDENTS", message, error: message });
+    }
+    const known = new Set(rows.map((r) => Number(r.request_id)));
+    const results = [];
+    for (const { requestId, copyBarcode } of items) {
+      if (!known.has(requestId)) {
+        results.push({ requestId, ok: false, code: "REQUEST_NOT_FOUND", message: "Borrow request not found." });
+        continue;
+      }
+      try {
+        const loan = await pickupBook({ requestId, issuerId: req.user.id, copyBarcode });
+        results.push({ requestId, ok: true, loan });
+      } catch (error) {
+        if (error instanceof BorrowFlowError) {
+          results.push({ requestId, ok: false, code: error.code, message: error.message });
+        } else {
+          console.error("Batch pickup error:", error.message);
+          results.push({ requestId, ok: false, code: "INTERNAL", message: "Could not release this book." });
+        }
+      }
+    }
+    const released = results.filter((r) => r.ok).length;
+    return res.status(200).json({ data: { results, released, failed: results.length - released } });
+  } catch (error) {
+    console.error("Batch handover error:", error.message);
     return res.status(500).json({ error: "Internal server error." });
   }
 }

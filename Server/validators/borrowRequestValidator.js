@@ -241,6 +241,26 @@ export function validatePickupHandover(req, res, next) {
   return next();
 }
 
+export function validateBatchHandover(req, res, next) {
+  const items = req.body?.items;
+  const bad = (error) => res.status(400).json({ error });
+  if (!Array.isArray(items) || items.length < 1 || items.length > 10) {
+    return bad("items must list between 1 and 10 books.");
+  }
+  const parsed = items.map((item) => ({
+    requestId: parsePositiveId(item?.requestId),
+    copyBarcode: typeof item?.copyBarcode === "string" ? item.copyBarcode.trim() : "",
+  }));
+  if (parsed.some((i) => i.requestId === null || !i.copyBarcode)) {
+    return bad("Each item needs a requestId and a copyBarcode.");
+  }
+  if (new Set(parsed.map((i) => i.requestId)).size !== parsed.length) {
+    return bad("Each book can only be listed once.");
+  }
+  req.batchItems = parsed;
+  return next();
+}
+
 export function validateRejectPickup(req, res, next) {
   const body = req.body || {};
   const reasonCode = body.reason_code ?? body.reasonCode;

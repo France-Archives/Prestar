@@ -6,7 +6,7 @@ import {
   getStaffDashboardData,
 } from "../services/staffDashboardService.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
-import { readDeskCode } from "../utils/deskCode.js";
+import { readDeskCodeDetails } from "../utils/deskCode.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 
 export async function getStaffDashboard(req, res, next) {
@@ -192,7 +192,8 @@ export async function getStaffStudentPenaltyCheck(req, res, next) {
  */
 export async function getStudentByDeskCode(req, res, next) {
   try {
-    const userId = readDeskCode(req.params.code);
+    const details = readDeskCodeDetails(req.params.code);
+    const userId = details?.userId;
     const student = userId && await Student.findOne({
       where: { user_id: userId },
       include: [{ model: User, as: "user", where: { role: "Student" }, attributes: ["user_id", "email", "first_name", "last_name", "status"] }],
@@ -203,7 +204,7 @@ export async function getStudentByDeskCode(req, res, next) {
         code: "DESK_CODE_INVALID",
       });
     }
-    return res.status(200).json({ data: studentRow(student) });
+    return res.status(200).json({ data: { ...studentRow(student), pickedRequestIds: details.requestIds?.map(String) ?? null } });
   } catch (error) {
     return next(error);
   }

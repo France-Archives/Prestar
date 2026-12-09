@@ -4,6 +4,7 @@ import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
   approveRequest,
+  batchHandover,
   cancelRequest,
   cancelRequestAsStaff,
   confirmHandover,
@@ -18,6 +19,7 @@ import {
 } from "../controllers/borrowRequestController.js";
 import {
   validateApproveBorrowRequest,
+  validateBatchHandover,
   validateCreateBorrowRequest,
   validatePickupHandover,
   validateRejectBorrowRequest,
@@ -35,6 +37,9 @@ router.use(authMiddleware);
 
 // 1. POST /api/borrow-requests [Student]
 router.post("/", studentsOnly, validateCreateBorrowRequest, createRequest);
+
+// 1a. POST /api/borrow-requests/batch-handover { items: [{ requestId, copyBarcode }] } [CIRCULATION]
+router.post("/batch-handover", staffOnly, validateBatchHandover, batchHandover);
 
 // 1b. POST /api/borrow-requests/:id/cancel [Student]
 router.post("/:id/cancel", studentsOnly, validateRequestId, cancelRequest);
