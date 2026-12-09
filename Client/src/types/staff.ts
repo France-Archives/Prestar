@@ -50,7 +50,7 @@ export interface BookToRelease {
   requestId: UUID;
   reservationId: UUID | null;
   student: { id: UUID; studentNumber: string; firstName: string; lastName: string };
-  book: { id: UUID; title: string };
+  book: { id: UUID; title: string; coverImageUrl?: string | null };
   copy: CopyRef & CopyLocation & { shelfLocation: string | null };
   requestedDurationDays: number | null;
   approvedAt: ISODateTime | null;

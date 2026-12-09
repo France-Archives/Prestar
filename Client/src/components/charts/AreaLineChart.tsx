@@ -19,6 +19,9 @@ export interface AreaLineChartProps {
   selectedDay?: string | null;
   onSelectDay?: (date: string | null) => void;
   hideTable?: boolean;
+  periodLabel?: string;
+  emptyOnZero?: boolean;
+  emptyMessage?: string;
   className?: string;
 }
 
@@ -66,6 +69,9 @@ export function AreaLineChart({
   selectedDay = null,
   onSelectDay,
   hideTable = false,
+  periodLabel = "this week",
+  emptyOnZero = false,
+  emptyMessage = "No loans issued or returned during this period.",
   className = "",
 }: AreaLineChartProps) {
   const [mode, setMode] = useState<SeriesMode>("Both");
@@ -97,6 +103,10 @@ export function AreaLineChart({
   const totalIssued = data.reduce((sum, d) => sum + Math.max(0, d.loansIssued), 0);
   const totalReturns = data.reduce((sum, d) => sum + Math.max(0, d.returns), 0);
   const isAllZero = totalIssued === 0 && totalReturns === 0;
+
+  if (emptyOnZero && isAllZero) {
+    return <ChartEmpty message={emptyMessage} />;
+  }
 
   const selectedIdx = selectedDay ? data.findIndex((d) => d.date === selectedDay) : -1;
   const activeIdx = hoveredIdx !== null ? hoveredIdx : selectedIdx >= 0 ? selectedIdx : null;
@@ -193,8 +203,14 @@ export function AreaLineChart({
   };
 
   const shouldShowXLabel = (idx: number) => {
-    if (!isCompact) return true;
     if (idx === 0 || idx === data.length - 1 || idx === activeIdx) return true;
+    if (data.length > 10) {
+      const targetTicks = isCompact ? 5 : 7;
+      const interval = Math.max(2, Math.ceil((data.length - 1) / (targetTicks - 1)));
+      if (data.length - 1 - idx < Math.floor(interval / 2)) return false;
+      return idx % interval === 0;
+    }
+    if (!isCompact) return true;
     return idx % 2 === 0;
   };
 
@@ -233,14 +249,14 @@ export function AreaLineChart({
         ) : (
           <>
             <span className="chart-activity-summary__item">
-              <span className="chart-activity-summary__label">Issued this week:</span>{" "}
+              <span className="chart-activity-summary__label">Issued {periodLabel}:</span>{" "}
               <strong className="chart-activity-summary__val chart-activity-summary__val--issued">
                 {totalIssued.toLocaleString()}
               </strong>
             </span>
             <span className="chart-activity-summary__sep" aria-hidden="true">·</span>
             <span className="chart-activity-summary__item">
-              <span className="chart-activity-summary__label">Returns this week:</span>{" "}
+              <span className="chart-activity-summary__label">Returns {periodLabel}:</span>{" "}
               <strong className="chart-activity-summary__val chart-activity-summary__val--returns">
                 {totalReturns.toLocaleString()}
               </strong>

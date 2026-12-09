@@ -1,4 +1,5 @@
 import type {
+  AdminCirculationOverviewData,
   AdminDashboardData,
   BorrowingReportRow,
   FinesReportRow,
@@ -137,6 +138,11 @@ export async function getStaffDashboardAnalytics(): Promise<StaffDashboardAnalyt
 /** D1 GET /admin/dashboard */
 export async function getAdminDashboard(): Promise<AdminDashboardData> {
   return apiGet<AdminDashboardData>("/admin/dashboard");
+}
+
+/** GET /admin/circulation-overview — read-only chart dashboard data for /admin/circulation. */
+export async function getAdminCirculationOverview(): Promise<AdminCirculationOverviewData> {
+  return apiGet<AdminCirculationOverviewData>("/admin/circulation-overview");
 }
 
 /** GET /admin/reports/popular-books: top `limit` titles (1–50) by loans issued between from and to. */

@@ -449,6 +449,20 @@ const ACTOR_ID_SQL = `COALESCE(a.actor_user_id, ${ACTOR_KEYS.map(([col, k]) =>
 const ACTOR_JOIN = `LEFT JOIN users u ON u.user_id = ${ACTOR_ID_SQL}`;
 const ROLE_SQL = `COALESCE(upper(NULLIF(u.role, '')), CASE WHEN a.entity_table IN ('penalties', 'payments') THEN 'LIBRARIAN' ELSE 'ADMIN' END)`;
 
+const SENSITIVE_AUDIT_KEY = /(pass(word)?|hash|token|secret|salt|otp|pin|api[_-]?key|auth[_-]?code|session)/i;
+
+function sanitizeAuditValues(value) {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return value.map(sanitizeAuditValues);
+  if (typeof value !== "object") return value;
+  const out = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (SENSITIVE_AUDIT_KEY.test(key)) continue;
+    out[key] = sanitizeAuditValues(val);
+  }
+  return out;
+}
+
 function formatRow(raw) {
   const effectiveActorId = extractActorUserId(raw);
   const actorName = raw.actor_found !== null
@@ -463,9 +477,13 @@ function formatRow(raw) {
     actorName,
     actorRole: raw.actor_role_final, // "ADMIN" | "LIBRARIAN" | "STUDENT"
     action: interpreted.action,
+    rawAction: raw.action ? String(raw.action) : interpreted.action,
     entityType: interpreted.entityType,
+    entityTable: raw.entity_table ? String(raw.entity_table) : undefined,
     entityId: raw.entity_id ? String(raw.entity_id) : null,
     summary: interpreted.summary,
+    oldValues: sanitizeAuditValues(raw.old_values),
+    newValues: sanitizeAuditValues(raw.new_values),
     createdAt: raw.created_at ? new Date(raw.created_at).toISOString() : new Date().toISOString(),
   };
 }

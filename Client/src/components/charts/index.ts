@@ -12,3 +12,4 @@ export * from "./AreaLineChart";
 export * from "./HeatStrip";
 export * from "./PendingCorCard";
 export * from "./WorkQueueBarChart";
+export * from "./RequestsByStatusBarChart";

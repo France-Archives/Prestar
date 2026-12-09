@@ -72,7 +72,9 @@ export function MyReservationsPanel() {
           action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Browse books</Link>}
         />
       ) : (
-        <div className="stack">{shown.map((r) => <ReservationStatus key={r.id} reservation={r} onCancel={setTarget} highlighted={r.id === reservationId} />)}</div>
+        <div className={`req-cards-grid${shown.length === 1 ? " is-single" : ""}`}>
+          {shown.map((r) => <ReservationStatus key={r.id} reservation={r} onCancel={setTarget} highlighted={r.id === reservationId} />)}
+        </div>
       )}
       {target && (
         <ConfirmDialog

@@ -1,20 +1,31 @@
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import * as librarianService from "@/services/librarianService";
+import HandoverModal from "../components/HandoverModal";
 import RequestQueueTable from "../components/RequestQueueTable";
 import StudentCodeLookup, { type FoundStudent } from "../components/StudentCodeLookup";
 
-export function BooksToReleasePanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = {}) {
-  const navigate = useNavigate();
+export function BooksToReleasePanel({
+  toolbarHeader,
+  initialHandoverId,
+  onHandoverClose,
+}: {
+  toolbarHeader?: ReactNode;
+  initialHandoverId?: string | null;
+  onHandoverClose?: () => void;
+} = {}) {
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<FoundStudent | null>(null);
+  const [handoverRequestId, setHandoverRequestId] = useState<string | null>(initialHandoverId ?? null);
+
+  useEffect(() => {
+    if (initialHandoverId) setHandoverRequestId(initialHandoverId);
+  }, [initialHandoverId]);
   const query = found?.studentNumber ?? search;
   const list = useAsync(() => librarianService.listBooksToRelease({ search: query || undefined }), [query]);
   // The server search is a substring match, so keep only this student's own pickups.
@@ -38,8 +49,18 @@ export function BooksToReleasePanel({ toolbarHeader }: { toolbarHeader?: ReactNo
         <div className="card staff-white-table-card staff-requests-table-card">
           {found && rows.length === 0
             ? <p className="card-pad subtle">No books waiting for {found.firstName} {found.lastName}.</p>
-            : <RequestQueueTable rows={rows} onOpen={(r) => navigate(ROUTES.staff.handover(r.requestId))} />}
+            : <RequestQueueTable rows={rows} onOpen={(r) => setHandoverRequestId(r.requestId)} />}
         </div>
+      )}
+      {handoverRequestId && (
+        <HandoverModal
+          requestId={handoverRequestId}
+          onClose={() => {
+            setHandoverRequestId(null);
+            onHandoverClose?.();
+          }}
+          onCompleted={() => list.reload()}
+        />
       )}
     </div>
   );

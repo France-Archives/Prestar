@@ -140,9 +140,13 @@ export interface AuditLog {
   actorName: string;
   actorRole: UserRole;
   action: string; // e.g. HANDOVER_CLAIMED, FINE_WAIVED
+  rawAction?: string;
   entityType: string;
+  entityTable?: string;
   entityId?: UUID | null;
   summary: string;
+  oldValues?: Record<string, unknown> | null;
+  newValues?: Record<string, unknown> | null;
   createdAt: ISODateTime;
   auditId?: UUID;
 }

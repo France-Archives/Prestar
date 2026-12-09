@@ -64,10 +64,12 @@ export function MyRequestsPanel() {
                 ? "Request a book from the catalog to hold a copy for pickup."
                 : "Cancelled, declined, or completed requests will appear here."
           }
-          action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Browse books</Link>}
+          action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Find books</Link>}
         />
       ) : (
-        <div className="stack">{shown.map((r) => <RequestStatusCard key={r.id} request={r} onCancel={setTarget} />)}</div>
+        <div className={`req-cards-grid${shown.length === 1 ? " is-single" : ""}`}>
+          {shown.map((r) => <RequestStatusCard key={r.id} request={r} onCancel={setTarget} />)}
+        </div>
       )}
       {target && (
         <ConfirmDialog

@@ -1,4 +1,7 @@
+import { useMemo } from "react";
 import Button from "@/components/common/Button";
+import BookCover from "@/features/books/components/BookCover";
+import { DeadlineCell } from "@/features/student/components/BookTracker";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import type { BookToRelease } from "@/types";
@@ -9,9 +12,19 @@ interface RequestQueueTableProps {
   rows: BookToRelease[];
   onOpen: (request: BookToRelease) => void;
   pageSize?: number;
+  showCovers?: boolean;
 }
 
-export default function RequestQueueTable({ rows, onOpen, pageSize }: RequestQueueTableProps) {
+export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers = false }: RequestQueueTableProps) {
+  // Client-side sort: nearest pickup deadline first.
+  const sortedRows = useMemo(() => {
+    return [...rows].sort((a, b) => {
+      const da = a.pickupDeadline ? new Date(a.pickupDeadline).getTime() : Number.POSITIVE_INFINITY;
+      const db = b.pickupDeadline ? new Date(b.pickupDeadline).getTime() : Number.POSITIVE_INFINITY;
+      return da - db;
+    });
+  }, [rows]);
+
   const columns: Column<BookToRelease>[] = [
     {
       key: "student",
@@ -24,7 +37,16 @@ export default function RequestQueueTable({ rows, onOpen, pageSize }: RequestQue
         </div>
       ),
     },
-    { key: "book", header: "Book", render: (request) => request.book.title },
+    {
+      key: "book",
+      header: "Book",
+      render: (request) => showCovers ? (
+        <div className="release-table-book">
+          <BookCover src={request.book.coverImageUrl ?? null} title={request.book.title} className="release-table-cover" />
+          <span className="release-table-book__title">{request.book.title}</span>
+        </div>
+      ) : request.book.title,
+    },
     { key: "copy", header: "Copy", render: (request) => request.copy.barcode || null },
     {
       key: "shelfLocation",
@@ -33,7 +55,17 @@ export default function RequestQueueTable({ rows, onOpen, pageSize }: RequestQue
     },
     { key: "requestedDurationDays", header: "Loan", render: (request) => request.requestedDurationDays ? `${request.requestedDurationDays} days` : null },
     { key: "approvedAt", header: "Approved", render: (request) => request.approvedAt ? formatDate(request.approvedAt) : null },
-    { key: "pickupDeadline", header: "Pickup by", render: (request) => request.pickupDeadline ? formatDate(request.pickupDeadline) : null },
+    {
+      key: "pickupDeadline",
+      header: "Pickup by",
+      render: (request) => (
+        <DeadlineCell
+          startDate={request.approvedAt}
+          deadlineDate={request.pickupDeadline}
+          open={request.status === "APPROVED" || request.status === "OFFERED"}
+        />
+      ),
+    },
     { key: "status", header: "Status", render: (request) => <StatusBadge status={request.status} /> },
     {
       key: "actions",
@@ -47,5 +79,5 @@ export default function RequestQueueTable({ rows, onOpen, pageSize }: RequestQue
       ),
     },
   ];
-  return <DataTable columns={columns} rows={rows} rowKey={(request) => request.requestId || request.reservationId || request.book.id} empty="No books waiting for release." pageSize={pageSize} />;
+  return <DataTable columns={columns} rows={sortedRows} rowKey={(request) => request.requestId || request.reservationId || request.book.id} empty="No books waiting for release." pageSize={pageSize} />;
 }

@@ -6,9 +6,21 @@ import { STATUS_COLORS } from "./tokens";
 import { ChartEmpty } from "./ChartEmpty";
 import "./charts.css";
 
+export interface DonutChartItem {
+  key: string;
+  label: string;
+  color: string;
+  count: number;
+  route: string;
+}
+
 export interface DonutChartProps {
-  counts: Record<string, number> | null;
+  counts?: Record<string, number> | null;
+  items?: DonutChartItem[] | null;
   caption?: string;
+  unitLabel?: string;
+  emptyMessage?: string;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -34,38 +46,46 @@ const CANONICAL_ORDER = [
 ];
 
 export function DonutChart({
-  counts,
+  counts = null,
+  items = null,
   caption = "total copies",
+  unitLabel = "copies",
+  emptyMessage = "Zero copies recorded across all statuses.",
+  ariaLabel = "Copies by status",
   className = "",
 }: DonutChartProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const reducedMotion = Boolean(useReducedMotion());
 
-  if (!counts || Object.keys(counts).length === 0) {
-    return <ChartEmpty message="No copy status records found." />;
-  }
+  const allItems: DonutChartItem[] = items
+    ? items.map((item) => ({ ...item, count: Math.max(0, item.count) }))
+    : counts && Object.keys(counts).length > 0
+      ? CANONICAL_ORDER.map((key) => {
+          const info = STATUS_COLORS[key] ?? {
+            color: "var(--color-muted, #5e6c64)",
+            label: key.toLowerCase(),
+            tone: "muted",
+          };
+          const count = counts[key] ?? counts[key.replace("_", " ")] ?? 0;
+          return {
+            key,
+            label: info.label,
+            color: info.color,
+            count,
+            route: STATUS_TARGET_ROUTES[key] ?? "/staff/books",
+          };
+        })
+      : [];
 
-  const allItems = CANONICAL_ORDER.map((key) => {
-    const info = STATUS_COLORS[key] ?? {
-      color: "var(--color-muted, #5e6c64)",
-      label: key.toLowerCase(),
-      tone: "muted",
-    };
-    const count = counts[key] ?? counts[key.replace("_", " ")] ?? 0;
-    return {
-      key,
-      label: info.label,
-      color: info.color,
-      count,
-      route: STATUS_TARGET_ROUTES[key] ?? "/staff/books",
-    };
-  });
+  if (allItems.length === 0) {
+    return <ChartEmpty message={emptyMessage} />;
+  }
 
   const total = allItems.reduce((acc, item) => acc + item.count, 0);
 
   if (total === 0) {
-    return <ChartEmpty message="Zero copies recorded across all statuses." />;
+    return <ChartEmpty message={emptyMessage} />;
   }
 
   const positiveItems = allItems.filter((item) => item.count > 0);
@@ -127,7 +147,7 @@ export function DonutChart({
           height={size}
           className="chart-donut__svg"
           role="img"
-          aria-label={`Copies by status: ${positiveItems
+          aria-label={`${ariaLabel}: ${positiveItems
             .map((item) => `${item.label} ${item.count}`)
             .join(", ")}. Total: ${total}.`}
           onClick={(e) => {
@@ -164,7 +184,7 @@ export function DonutChart({
                 tabIndex={0}
                 role="button"
                 aria-pressed={selectedKey === seg.key}
-                aria-label={`${seg.label}: ${seg.count} copies (${Math.round((seg.count / total) * 100)}%). Press Enter to highlight.`}
+                aria-label={`${seg.label}: ${seg.count} ${unitLabel} (${Math.round((seg.count / total) * 100)}%). Press Enter to highlight.`}
                 onPointerEnter={() => setHoveredKey(seg.key)}
                 onPointerLeave={() => setHoveredKey(null)}
                 onFocus={() => setHoveredKey(seg.key)}
@@ -201,7 +221,7 @@ export function DonutChart({
           onClick={resetSelection}
           aria-label={
             activeItem
-              ? `${activeItem.label}: ${activeItem.count} copies, ${activePct}%. Activate to show all copies.`
+              ? `${activeItem.label}: ${activeItem.count} ${unitLabel}, ${activePct}%. Activate to show all.`
               : `${total} ${caption}`
           }
           title={selectedKey ? "Reset selection" : undefined}
@@ -220,7 +240,7 @@ export function DonutChart({
         {selectedKey && activeItem ? (
           <>
             <Link to={activeItem.route} className="chart-donut__inspect-link">
-              <span>View {activeItem.label.toLowerCase()} copies</span>
+              <span>Open {activeItem.label.toLowerCase()}</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
             <button
@@ -237,7 +257,7 @@ export function DonutChart({
       </div>
 
       {/* Interactive Legend (44px touch targets) */}
-      <ul className="chart-donut__legend-grid" aria-label="Copy status breakdown">
+      <ul className="chart-donut__legend-grid" aria-label={`${ariaLabel} breakdown`}>
         {allItems.map((item) => {
           const isSelected = selectedKey === item.key;
           const isDimmed = item.count === 0 || (activeKey !== null && activeKey !== item.key);

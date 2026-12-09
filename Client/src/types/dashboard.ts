@@ -79,6 +79,43 @@ export interface StaffDashboardAnalytics {
   topWaitedBooks: { bookId: string; title: string; count: number }[];
 }
 
+export interface AdminCirculationOverviewData {
+  booksToRelease: BookToRelease[];
+  awaitingRelease: number;
+  releaseByDeadline: {
+    today: number;
+    soon: number;
+    later: number;
+  };
+  activeLoans: number;
+  overdueLoans: number;
+  reservationOffers: {
+    ready: number;
+    waiting: number;
+    fulfilled: number;
+    expired: number;
+  };
+  corSummary: CorSummary;
+  activityLast7Days: { date: string; loansIssued: number; returns: number }[];
+  activityLast30Days: { date: string; loansIssued: number; returns: number }[];
+  requestsByStatusLast7Days: {
+    date: string;
+    pending: number;
+    approved: number;
+    claimed: number;
+    closed: number;
+  }[];
+  screenCounts: {
+    booksToRelease: number;
+    borrowingRequests: number;
+    returnsAndLoans: number;
+    reservationsQueue: number;
+    renewals: number;
+    unpaidFines: number;
+    maintenanceCopies: number;
+  };
+}
+
 export interface AdminDashboardData {
   totalStudents: number;
   totalLibrarians: number;

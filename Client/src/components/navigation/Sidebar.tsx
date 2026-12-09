@@ -1,12 +1,11 @@
 import { useRef, useState, type MouseEvent, type FocusEvent } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { ROUTES } from "@/app/routeConfig";
 import { prefetchRoute } from "@/app/router";
-import { getNavSections } from "@/app/navConfig";
 import { useAuth } from "@/hooks/useAuth";
 import { useAsync } from "@/hooks/useAsync";
-import { iconFor } from "./navIcons";
+import AdminSidebarNav from "./AdminSidebarNav";
 import { useConfirm } from "@/hooks/useConfirm";
 import * as finesService from "@/services/finesService";
 
@@ -34,11 +33,6 @@ export default function Sidebar({ collapsed, drawerOpen, isDesktop, onCloseDrawe
   const signOutConfirmation = useConfirm();
 
   if (!user) return null;
-
-  // "Profile" stays out of the sidebar: the avatar in the header opens it.
-  const sections = getNavSections(user)
-    .map((s) => ({ ...s, items: s.items.filter((i) => i.to !== ROUTES.student.profile) }))
-    .filter((s) => s.items.length > 0);
 
   // Tooltip only while the rail is collapsed on desktop. It is position: fixed, so the scrolling nav cannot clip it.
   const showTip = (label: string, el: HTMLElement) => {
@@ -79,34 +73,14 @@ export default function Sidebar({ collapsed, drawerOpen, isDesktop, onCloseDrawe
       {/* `inert` takes the closed mobile drawer out of the tab order. On desktop the sidebar is always live. */}
       <aside id="app-sidebar" aria-label="Sidebar" className="app-sidebar" inert={!isDesktop && !drawerOpen}>
         <nav className="app-sidebar__nav" aria-label="Main navigation" onScroll={hideTip}>
-          {sections.map((section) => (
-            <div key={section.id} className="app-nav-group">
-              <p className="app-nav-title">{section.title}</p>
-              <ul className="app-nav-list">
-                {section.items.map((item) => {
-                  const Icon = iconFor(item.to);
-                  return (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        aria-label={collapsed && isDesktop ? item.label : undefined}
-                        className={({ isActive }) => `app-nav-item${isActive ? " is-active" : ""}`}
-                        {...tipHandlers(item.label, item.to)}
-                      >
-                        <Icon className="app-nav-icon" strokeWidth={1.9} aria-hidden="true" />
-                        <span className="app-nav-label">{item.label}</span>
-                        {item.to === ROUTES.student.penalties && penalties.data && penalties.data.totalBalance > 0 && (
-                          <span className="badge badge-danger app-nav-badge" aria-label={`${unpaidPenaltyCount} unpaid penalties`}>
-                            {unpaidPenaltyCount}
-                          </span>
-                        )}
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          <AdminSidebarNav
+            user={user}
+            collapsed={collapsed}
+            isDesktop={isDesktop}
+            onCloseDrawer={onCloseDrawer}
+            unpaidPenaltyCount={penalties.data && penalties.data.totalBalance > 0 ? unpaidPenaltyCount : 0}
+            tipHandlers={tipHandlers}
+          />
         </nav>
 
         <div className="app-sidebar__foot">

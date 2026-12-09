@@ -1,31 +1,23 @@
 import { Link } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
-import DataTable, { type Column } from "@/components/data-display/DataTable";
+import { Check, Clock, RefreshCw, X } from "lucide-react";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import PageHero from "@/components/layout/PageHero";
+import BookCover from "@/features/books/components/BookCover";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { matchesSearch, useSearchTerm } from "@/hooks/useSearchTerm";
 import * as renewalsService from "@/services/renewalsService";
-import type { RenewalView } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
-
-const COLUMNS: Column<RenewalView>[] = [
-  { key: "bookTitle", header: "Book" },
-  { key: "requestedAt", header: "Requested", render: (r) => formatDate(r.requestedAt) },
-  { key: "requestedDurationDays", header: "Duration", render: (r) => `${r.requestedDurationDays} days` },
-  { key: "status", header: "Result", render: (r) => <StatusBadge status={r.status} /> },
-  { key: "oldDueAt", header: "Old due date", render: (r) => (r.oldDueAt ? formatDate(r.oldDueAt) : "—") },
-  { key: "newDueAt", header: "New due date", render: (r) => (r.newDueAt ? formatDate(r.newDueAt) : "—") },
-  { key: "decisionReason", header: "Reason", render: (r) => r.decisionReason ?? "—" },
-];
+import { BookStepTracker, type TrackerStep } from "../components/BookTracker";
+import { useStudentBookCovers } from "../components/useStudentBookCovers";
 
 export function RenewalRequestsPanel() {
   const list = useAsync(() => renewalsService.listMyRenewals(), []);
+  const { lookup } = useStudentBookCovers();
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
 
   // Search runs on the loaded renewal records (book, result, reason).
@@ -47,8 +39,59 @@ export function RenewalRequestsPanel() {
   }
 
   return (
-    <div className="card">
-      <DataTable columns={COLUMNS} rows={rows} rowKey={(r) => r.id} empty="No renewals yet." />
+    <div className={`req-cards-grid${rows.length === 1 ? " is-single" : ""}`}>
+      {rows.map((r) => {
+        const resolved = lookup(null, r.bookTitle);
+        const approved = r.status === "APPROVED";
+        const rejected = r.status === "REJECTED";
+        // Only the real steps present in RenewalView: Requested -> Result (Approved / Declined / Pending).
+        const steps: TrackerStep[] = [
+          {
+            key: "requested",
+            label: "Requested",
+            sublabel: formatDate(r.requestedAt),
+            icon: Check,
+            state: "done",
+          },
+          {
+            key: "result",
+            label: approved ? "Approved" : rejected ? "Declined" : "Pending",
+            sublabel: approved && r.newDueAt ? `Due ${formatDate(r.newDueAt)}` : null,
+            icon: approved ? Check : rejected ? X : Clock,
+            state: approved ? "done" : rejected ? "error" : "current",
+          },
+        ];
+
+        return (
+          <article key={r.id} className="card req-card">
+            <div className="req-card__top">
+              <BookCover
+                src={resolved.coverImageUrl}
+                title={r.bookTitle}
+                author={resolved.author ?? undefined}
+                className="req-card__cover"
+              />
+              <div className="req-card__main">
+                <div className="req-card__head">
+                  <div className="req-card__title-group">
+                    <h3 className="req-card__title">{r.bookTitle}</h3>
+                    {resolved.author && <span className="subtle req-card__author">{resolved.author}</span>}
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+                <p className="subtle req-card__meta">
+                  +{r.requestedDurationDays} days
+                  {r.oldDueAt ? ` · Previous due ${formatDate(r.oldDueAt)}` : ""}
+                  {r.newDueAt ? ` · New due ${formatDate(r.newDueAt)}` : ""}
+                </p>
+                {r.decisionReason && <p className="subtle req-card__note">{r.decisionReason}</p>}
+              </div>
+            </div>
+
+            <BookStepTracker steps={steps} ariaLabel="Renewal progress" />
+          </article>
+        );
+      })}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import { DeadlineCell } from "@/features/student/components/BookTracker";
 import type { StaffReservation } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 
@@ -17,7 +18,17 @@ export default function ReservationQueue({ rows, empty = "No reservations here."
     { key: "queuePosition", header: "Position", render: (r) => (r.status === "WAITING" ? r.queuePosition : "—") },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "reservedAt", header: "Reserved", render: (r) => formatDate(r.reservedAt) },
-    { key: "pickupDeadline", header: "Offer expires", render: (r) => (r.pickupDeadline ? formatDate(r.pickupDeadline) : "—") },
+    {
+      key: "pickupDeadline",
+      header: "Offer expires",
+      render: (r) => (
+        <DeadlineCell
+          startDate={r.reservedAt}
+          deadlineDate={r.pickupDeadline}
+          open={r.status === "OFFERED"}
+        />
+      ),
+    },
     { key: "offeredCopy", header: "Held copy", render: (r) => r.offeredCopy?.barcode ?? "—" },
   ];
   return <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} empty={empty} />;

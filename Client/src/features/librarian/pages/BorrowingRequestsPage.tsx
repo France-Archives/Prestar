@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -10,25 +9,38 @@ import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
-import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";
 import * as librarianService from "@/services/librarianService";
 import type { BorrowingRequestStatus, StaffBorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
 import { formatDate } from "@/utils/formatDate";
+import { DeadlineCell } from "@/features/student/components/BookTracker";
+import HandoverModal from "../components/HandoverModal";
 
 const PAGE_SIZE = 15;
 const STATUSES: BorrowingRequestStatus[] = ["PENDING", "APPROVED", "RELEASE_REJECTED", "CLAIMED", "EXPIRED", "CANCELLED"];
 type Action = { kind: "approve" | "reject" | "cancel"; row: StaffBorrowingRequest };
 
 // Reject Handover lives on the handover page. Cancel Request withdraws an open request (Pending or Approved, not picked up).
-export function BorrowingRequestsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = {}) {
-  const navigate = useNavigate();
+export function BorrowingRequestsPanel({
+  toolbarHeader,
+  initialHandoverId,
+  onHandoverClose,
+}: {
+  toolbarHeader?: ReactNode;
+  initialHandoverId?: string | null;
+  onHandoverClose?: () => void;
+} = {}) {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | BorrowingRequestStatus>("");
   const [action, setAction] = useState<Action | null>(null);
+  const [handoverRequestId, setHandoverRequestId] = useState<string | null>(initialHandoverId ?? null);
+
+  useEffect(() => {
+    if (initialHandoverId) setHandoverRequestId(initialHandoverId);
+  }, [initialHandoverId]);
   // The page belongs to the filters it was chosen under, so changing a filter is back to page 1 with no extra request.
   const filterKey = `${status}|${search}`;
   const [paged, setPaged] = useState({ key: filterKey, page: 1 });
@@ -62,7 +74,17 @@ export function BorrowingRequestsPanel({ toolbarHeader }: { toolbarHeader?: Reac
     { key: "copy", header: "Copy", render: (r) => r.copy?.barcode ?? null },
     { key: "requestedDurationDays", header: "Loan", render: (r) => `${r.requestedDurationDays} days` },
     { key: "requestedAt", header: "Requested", render: (r) => formatDate(r.requestedAt) },
-    { key: "pickupDeadline", header: "Pickup by", render: (r) => (r.pickupDeadline ? formatDate(r.pickupDeadline) : null) },
+    {
+      key: "pickupDeadline",
+      header: "Pickup by",
+      render: (r) => (
+        <DeadlineCell
+          startDate={r.approvedAt ?? r.requestedAt}
+          deadlineDate={r.pickupDeadline}
+          open={r.status === "APPROVED"}
+        />
+      ),
+    },
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     {
       key: "actions",
@@ -83,7 +105,7 @@ export function BorrowingRequestsPanel({ toolbarHeader }: { toolbarHeader?: Reac
               </>
             )}
             {open && (
-              <Button size="sm" onClick={() => navigate(ROUTES.staff.handover(r.id))}>
+              <Button size="sm" onClick={() => setHandoverRequestId(r.id)}>
                 Handover
               </Button>
             )}
@@ -180,6 +202,16 @@ export function BorrowingRequestsPanel({ toolbarHeader }: { toolbarHeader?: Reac
           }}
         />
       )}
+      {handoverRequestId && (
+        <HandoverModal
+          requestId={handoverRequestId}
+          onClose={() => {
+            setHandoverRequestId(null);
+            onHandoverClose?.();
+          }}
+          onCompleted={() => list.reload()}
+        />
+      )}
     </div>
   );
 }
@@ -189,6 +221,16 @@ export default function BorrowingRequestsPage() {
     <div className="page">
       <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
       <BorrowingRequestsPanel />
+      {handoverRequestId && (
+        <HandoverModal
+          requestId={handoverRequestId}
+          onClose={() => {
+            setHandoverRequestId(null);
+            onHandoverClose?.();
+          }}
+          onCompleted={() => list.reload()}
+        />
+      )}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import {
   getAdminStudentDetailsHandler,
   updateUserStatusHandler,
 } from "../controllers/adminController.js";
-import { getAdminDashboard } from "../controllers/adminDashboardController.js";
+import { getAdminCirculationOverviewHandler, getAdminDashboard } from "../controllers/adminDashboardController.js";
 import {
   getBorrowingReportHandler,
   getFinesReportHandler,
@@ -51,6 +51,7 @@ const can = requirePermission;
 
 // Dashboard and reports
 router.get("/dashboard", can("REPORTS_VIEW"), getAdminDashboard);
+router.get("/circulation-overview", can("REPORTS_VIEW"), getAdminCirculationOverviewHandler);
 router.get("/reports/borrowing", can("REPORTS_VIEW"), getBorrowingReportHandler);
 router.get("/reports/overdue", can("REPORTS_VIEW"), getOverdueReportHandler);
 router.get("/reports/fines", can("REPORTS_VIEW"), getFinesReportHandler);
