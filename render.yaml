@@ -1,0 +1,63 @@
+# Render Blueprint: the API server and its Postgres database (free plans).
+# Render → New → Blueprint → pick this repo. Values marked sync: false are typed in once in the dashboard.
+databases:
+  - name: prestar-db
+    plan: free
+    databaseName: prestar
+    user: prestar
+
+services:
+  - type: web
+    name: prestar-api
+    runtime: node
+    plan: free
+    rootDir: Server
+    branch: main
+    buildCommand: npm ci
+    # Free plans have no pre-deploy step, so pending migrations run on every start.
+    startCommand: npm run migrate && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LIBRARY_TZ
+        value: Asia/Manila
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: OTP_DAILY_CAP
+        value: "5"
+      - key: DB_SSL
+        value: "false" # internal Render network
+      - key: DB_HOST
+        fromDatabase: { name: prestar-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: prestar-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: prestar-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: prestar-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: prestar-db, property: password }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_SECRET
+        generateValue: true
+      # Set in the dashboard (copy from Server/.env, never commit them):
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: XENDIT_SECRET_KEY
+        sync: false
+      - key: XENDIT_WEBHOOK_TOKEN
+        sync: false
+      # The Vercel address once the website is up, e.g. https://prestar.vercel.app
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: APP_PUBLIC_URL
+        sync: false
