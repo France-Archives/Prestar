@@ -1,6 +1,6 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Course, Librarian, Student, StudentVerification, User, sequelize } from "../models/index.js";
+import { Admin, Course, Librarian, Student, StudentVerification, User, sequelize } from "../models/index.js";
 import { findCourseId } from "../services/signupService.js";
 import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
@@ -89,17 +89,25 @@ export async function getCurrentUser(req, res) {
     if (!user) {
       return res.status(401).json({ error: "User not found." });
     }
-    const student = user.role === "Student" ? await Student.findByPk(user.id) : null;
-    const librarian = user.role === "Librarian" ? await Librarian.findByPk(user.id) : null;
+    // An upgraded student holds a students row AND a librarians row; each shows whenever it exists.
+    const [student, librarian, adminRow] = await Promise.all([
+      Student.findByPk(user.id), Librarian.findByPk(user.id), Admin.findByPk(user.id),
+    ]);
     const access = await getUserAccess(user.id);
+    const accountTypes = [
+      ...(student ? ["STUDENT"] : []),
+      ...(librarian ? ["LIBRARIAN"] : []),
+      ...(adminRow || access.roles.some((r) => r.code === "ADMIN") ? ["ADMIN"] : []),
+    ];
 
-    const interests = user.role === "Student" ? await getUserInterests(user.id) : [];
-    const suspension = user.role === "Student" ? await findActiveSuspension(user.id) : null;
+    const interests = student ? await getUserInterests(user.id) : [];
+    const suspension = student ? await findActiveSuspension(user.id) : null;
 
     const sessionUser = {
       id: user.id,
       email: user.email,
       role: user.role,
+      accountTypes,
       status: user.status,
       accountStatus: accountStatusCode(user.status),
       suspension: suspension

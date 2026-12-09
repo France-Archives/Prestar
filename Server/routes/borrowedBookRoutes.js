@@ -2,6 +2,7 @@
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
+import { refuseSelfAction } from "../middleware/selfAction.js";
 import {
   getPickupCheckDetails,
   getStaffLoanDetailsHandler,
@@ -26,6 +27,7 @@ import { validateCreateRenewal } from "../validators/renewalValidator.js";
 const router = Router();
 const staffOnly = requirePermission("CIRCULATION");
 const studentsOnly = requirePermission("STUDENT_SELF");
+const notOwnLoan = refuseSelfAction("loan");
 
 router.use(authMiddleware);
 
@@ -39,13 +41,14 @@ router.get("/", staffOnly, validateBorrowedBookStaffQuery, listStaffLoans);
 router.get("/:id/pickup-check", staffOnly, validateBorrowId, getPickupCheckDetails);
 
 // 9. POST /api/borrowed-books/:id/pickup [Librarian, Admin]
-router.post("/:id/pickup", staffOnly, validateBorrowId, pickupLoan);
+router.post("/:id/pickup", staffOnly, validateBorrowId, notOwnLoan, pickupLoan);
 
 // 9b. POST /api/borrowed-books/:id/reject-pickup (or /reject) [Librarian, Admin]
 router.post(
   "/:id/reject-pickup",
   staffOnly,
   validateBorrowId,
+  notOwnLoan,
   validateRejectPickup,
   rejectPickupLoan,
 );
@@ -53,6 +56,7 @@ router.post(
   "/:id/reject",
   staffOnly,
   validateBorrowId,
+  notOwnLoan,
   validateRejectPickup,
   rejectPickupLoan,
 );
@@ -74,6 +78,7 @@ router.post(
   "/:id/return",
   staffOnly,
   validateBorrowId,
+  notOwnLoan,
   validateReturnLoan,
   returnLoanHandler,
 );
@@ -83,6 +88,7 @@ router.post(
   "/:id/mark-lost",
   requirePermission("CIRCULATION", "STUDENT_SELF"), // students may report their own loan lost
   validateBorrowId,
+  refuseSelfAction("loan", { onlyStaff: true }),
   validateMarkLost,
   markLoanLostHandler,
 );
@@ -92,6 +98,7 @@ router.post(
   "/:id/report-lost",
   requirePermission("CIRCULATION", "STUDENT_SELF"), // students may report their own loan lost
   validateBorrowId,
+  refuseSelfAction("loan", { onlyStaff: true }),
   validateMarkLost,
   markLoanLostHandler,
 );

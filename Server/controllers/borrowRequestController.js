@@ -1,3 +1,4 @@
+import { SELF_ACTION, isSelfAction } from "../middleware/selfAction.js";
 import { BorrowRequest } from "../models/index.js";
 import {
   BorrowFlowError,
@@ -233,10 +234,15 @@ export async function batchHandover(req, res) {
       return res.status(422).json({ code: "BATCH_MIXED_STUDENTS", message, error: message });
     }
     const known = new Set(rows.map((r) => Number(r.request_id)));
+    const owners = new Map(rows.map((r) => [Number(r.request_id), r.user_id]));
     const results = [];
     for (const { requestId, copyBarcode } of items) {
       if (!known.has(requestId)) {
         results.push({ requestId, ok: false, code: "REQUEST_NOT_FOUND", message: "Borrow request not found." });
+        continue;
+      }
+      if (isSelfAction(req.user.id, owners.get(requestId))) {
+        results.push({ requestId, ok: false, code: SELF_ACTION.code, message: SELF_ACTION.message });
         continue;
       }
       try {

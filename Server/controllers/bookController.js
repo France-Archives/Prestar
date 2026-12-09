@@ -10,6 +10,8 @@ import {
   updateBookDetails,
 } from "../services/bookService.js";
 import { BorrowFlowError } from "../services/borrowFlowService.js";
+import { hasStaffAccess } from "../services/rbacService.js";
+import { loadAccess } from "../middleware/roleMiddleware.js";
 import { Op } from "sequelize";
 import { Author, Book } from "../models/index.js";
 import { deleteFromDrive, downloadFromDrive, parseDriveRef, toDriveRef, uploadToDrive } from "../utils/driveStorage.js";
@@ -80,7 +82,7 @@ export async function getBooks(req, res, next) {
 
 export async function getBook(req, res, next) {
   try {
-    const isStaff = req.user?.role === "Admin" || req.user?.role === "Librarian";
+    const isStaff = hasStaffAccess(await loadAccess(req));
     const book = await getBookDetails(req.resourceId, isStaff);
     if (!book) return res.status(404).json({ error: "Active book not found." });
     return res.status(200).json({

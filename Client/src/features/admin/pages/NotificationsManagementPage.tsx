@@ -78,6 +78,8 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   ACCOUNT_SUSPENDED: "Account suspended",
   ACCOUNT_REACTIVATED: "Account reactivated",
   LIBRARIAN_APPLICATION_SUBMITTED: "Librarian application",
+  LIBRARIAN_APPLICATION_APPROVED: "Librarian application approved",
+  LIBRARIAN_APPLICATION_REJECTED: "Librarian application rejected",
   GENERAL: "General notice",
 };
 

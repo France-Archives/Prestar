@@ -13,6 +13,7 @@ import {
 } from "../models/index.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
 import { getActivityLast7Days, getActivityLastNDays, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
+import { getUserAccess, hasStaffAccess } from "./rbacService.js";
 
 const toId = (value) => String(value);
 
@@ -170,13 +171,14 @@ export async function getStaffDashboardData(userId) {
   const user = await User.findByPk(userId, {
     attributes: ["user_id", "role", "status"],
   });
-  if (!user || !["Librarian", "Admin"].includes(user.role)) {
+  const access = user ? await getUserAccess(userId) : null;
+  if (!user || !hasStaffAccess(access)) {
     const error = new Error("Staff access required.");
     error.status = 403;
     throw error;
   }
 
-  const canReviewCor = user.role === "Admin" || user.role === "Librarian";
+  const canReviewCor = access.permissions.includes("COR_REVIEW");
 
   // 1) Books to release: Approved borrow requests + Offered reservations
   const booksToRelease = await getBooksToReleaseList();

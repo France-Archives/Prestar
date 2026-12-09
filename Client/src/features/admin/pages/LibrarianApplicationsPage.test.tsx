@@ -22,7 +22,7 @@ vi.mock("@/services/adminService", () => ({
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ success: m.success, info: m.info, error: m.error }) }));
 
 const base: LibrarianApplication = {
-  id: "7", email: "rae@wmsu.edu.ph", firstName: "Rae", lastName: "Santos", employeeNumber: "E-100",
+  id: "7", email: "rae@wmsu.edu.ph", firstName: "Rae", lastName: "Santos", studentNumber: "2021-0007", note: "I help at the desk", employeeNumber: null,
   status: "Pending", submittedAt: "2026-12-01T03:00:00Z", reviewedAt: null, reviewedBy: null, reason: null, roleCode: null, userId: null,
 };
 const approved: LibrarianApplication = {
@@ -46,11 +46,12 @@ describe("LibrarianApplicationsPage", () => {
   });
 
   // CA4
-  it("renders rows for each tab and never shows a password", async () => {
+  it("renders rows for each tab and shows applicant fields and no employee-number or password input", async () => {
     const user = userEvent.setup();
     open();
     expect(await screen.findByText("Rae Santos")).toBeTruthy();
-    expect(screen.getByText("E-100")).toBeTruthy();
+    expect(screen.getByText("2021-0007")).toBeTruthy();
+    expect(screen.getByText("I help at the desk")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
 
     await user.click(screen.getByRole("tab", { name: /Approved/ }));
@@ -63,6 +64,7 @@ describe("LibrarianApplicationsPage", () => {
     expect(await screen.findByText("Missing ID")).toBeTruthy();
     expect(m.list).toHaveBeenLastCalledWith("Rejected", 1);
     expect(document.body.textContent).not.toMatch(/password/i);
+    expect(screen.queryByLabelText(/employee/i)).toBeNull();
   });
 
   // CA5
@@ -71,6 +73,7 @@ describe("LibrarianApplicationsPage", () => {
     open();
     await user.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByLabelText(/employee/i)).toBeNull();
     const submit = within(dialog).getByRole("button", { name: "Approve" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     await user.click(submit);
@@ -79,7 +82,7 @@ describe("LibrarianApplicationsPage", () => {
     await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_CIRCULATION");
     await user.click(submit);
     await waitFor(() => expect(m.approve).toHaveBeenCalledWith("7", "LIBRARIAN_CIRCULATION"));
-    await waitFor(() => expect(m.success).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph can now sign in."));
+    await waitFor(() => expect(m.success).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph now has librarian access."));
     expect(m.info).not.toHaveBeenCalled();
     await waitFor(() => expect(m.list).toHaveBeenCalledTimes(2));
   });
@@ -111,19 +114,19 @@ describe("LibrarianApplicationsPage", () => {
     const dialog = await screen.findByRole("dialog");
     await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_FULL");
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(m.info).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph can now sign in, but the email could not be sent."));
+    await waitFor(() => expect(m.info).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph now has librarian access, but the email could not be sent."));
     expect(m.success).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open and shows the server error on a 409", async () => {
     const user = userEvent.setup();
     const { ApiError } = await import("@/utils/errors");
-    m.approve.mockRejectedValue(new ApiError("CONFLICT", "Employee number already used.", 409));
+    m.approve.mockRejectedValue(new ApiError("CONFLICT", "This account is not active.", 409));
     open();
     await user.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
     await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_FULL");
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
-    expect(await within(dialog).findByText("Employee number already used.")).toBeTruthy();
+    expect(await within(dialog).findByText("This account is not active.")).toBeTruthy();
   });
 });

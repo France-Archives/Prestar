@@ -4,33 +4,32 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 export const APPLICATION_ROLE_CODES = ["LIBRARIAN_CIRCULATION", "LIBRARIAN_FULL"] as const;
 export type ApplicationRoleCode = (typeof APPLICATION_ROLE_CODES)[number];
 
+/** Admin list row: the applicant is an existing student account. */
 export interface LibrarianApplication {
   id: string;
   email: string;
   firstName: string;
   lastName: string;
-  employeeNumber: string;
+  studentNumber: string | null;
+  note: string | null;
   status: ApplicationStatus;
   submittedAt: string;
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
   reason: string | null;
   roleCode: string | null;
+  employeeNumber: string | null;
   userId: string | null;
 }
 
-export interface ApplyAsLibrarianRequest {
-  firstName: string;
-  lastName: string;
-  email: string;
-  employeeNumber: string;
-  password: string;
-}
-
-export interface ApplicationCodeSent {
-  message: string;
-  email: string;
-  cooldownSeconds: number;
+/** The signed-in student's own latest application (GET /me/librarian-application). */
+export interface MyLibrarianApplication {
+  id: string;
+  status: ApplicationStatus;
+  note: string | null;
+  submittedAt: string;
+  reviewReason: string | null;
+  approvedRoleCode: string | null;
 }
 
 export interface ApplicationReviewResult {

@@ -1,4 +1,5 @@
 // Server/controllers/borrowedBookController.js
+import { loadAccess } from "../middleware/roleMiddleware.js";
 import {
   BorrowFlowError,
   getPickupCheck,
@@ -158,7 +159,8 @@ export async function markLoanLostHandler(req, res) {
       borrowId: req.resourceId,
       staffId: req.user.id,
       actorId: req.user.id,
-      actorRole: req.user.role,
+      // Staff by permission, not account type, so an upgraded student can mark other people's loans lost.
+      actorRole: (await loadAccess(req)).permissions.includes("CIRCULATION") ? "Staff" : req.user.role,
       notes: req.lostNotes,
     });
     return res.status(200).json(result);

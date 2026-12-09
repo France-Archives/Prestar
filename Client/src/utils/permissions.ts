@@ -45,11 +45,12 @@ export function can(user: SessionUser | null | undefined, capability: Capability
   const role = normalizeUserRole(user.role);
   if (!role) return false;
 
+  // Student view stays student-only even when the account also holds staff permissions.
+  if (role === "STUDENT") return capability === "STUDENT_AREA";
   const permission = CAPABILITY_PERMISSION[capability];
   if (permission && user.permissions) return user.permissions.includes(permission);
 
   if (role === "ADMIN") return capability !== "STUDENT_AREA"; // Admin = Librarian + Admin-only
-  if (role === "STUDENT") return capability === "STUDENT_AREA";
   if (role !== "LIBRARIAN") return false;
 
   switch (capability) {

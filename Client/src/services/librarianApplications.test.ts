@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/services/apiClient", () => ({
-  apiClient: { post: vi.fn() },
+  apiClient: { post: vi.fn(), get: vi.fn() },
   apiGet: vi.fn(),
   apiGetPage: vi.fn(),
   apiPatch: vi.fn(),
@@ -11,13 +11,14 @@ vi.mock("@/services/apiClient", () => ({
 
 import { apiClient, apiGetPage } from "@/services/apiClient";
 import { approveLibrarianApplication, listLibrarianApplications, rejectLibrarianApplication } from "@/services/adminService";
-import { applyAsLibrarian, resendLibrarianApplicationCode, verifyLibrarianApplication } from "@/services/authService";
+import { applyForLibrarian, getMyLibrarianApplication } from "@/services/authService";
 
 const post = vi.mocked(apiClient.post);
+const get = vi.mocked(apiClient.get);
 const getPage = vi.mocked(apiGetPage);
 
 const app = {
-  id: "7", email: "rae@wmsu.edu.ph", firstName: "Rae", lastName: "Santos", employeeNumber: "E-100", status: "Pending",
+  id: "7", email: "rae@wmsu.edu.ph", firstName: "Rae", lastName: "Santos", studentNumber: "2021-0007", note: null, employeeNumber: null, status: "Pending",
   submittedAt: "2026-12-01T03:00:00Z", reviewedAt: null, reviewedBy: null, reason: null, roleCode: null, userId: null,
 };
 const reply = (data: unknown) => ({ data }) as never;
@@ -25,22 +26,24 @@ const reply = (data: unknown) => ({ data }) as never;
 describe("librarian application services", () => {
   beforeEach(() => {
     post.mockReset();
+    get.mockReset();
     getPage.mockReset();
   });
 
   it("sends the contract paths and bodies and parses good replies", async () => {
-    post.mockResolvedValueOnce(reply({ message: "ok", email: "rae@wmsu.edu.ph", cooldownSeconds: 120 }));
-    const body = { firstName: "Rae", lastName: "Santos", email: "rae@wmsu.edu.ph", employeeNumber: "E-100", password: "x" };
-    expect(await applyAsLibrarian(body)).toEqual({ message: "ok", email: "rae@wmsu.edu.ph", cooldownSeconds: 120 });
-    expect(post).toHaveBeenLastCalledWith("/auth/librarian-applications", body);
+    const mine = { id: "3", status: "Pending", note: "hi", submittedAt: "2026-12-01T03:00:00Z", reviewReason: null, approvedRoleCode: null };
+    post.mockResolvedValueOnce(reply({ data: mine }));
+    expect((await applyForLibrarian("hi")).status).toBe("Pending");
+    expect(post).toHaveBeenLastCalledWith("/me/librarian-application", { note: "hi" });
+    post.mockResolvedValueOnce(reply({ data: mine }));
+    await applyForLibrarian();
+    expect(post).toHaveBeenLastCalledWith("/me/librarian-application", {});
 
-    post.mockResolvedValueOnce(reply({ message: "Application sent." }));
-    await verifyLibrarianApplication({ email: "a@wmsu.edu.ph", code: "123456" });
-    expect(post).toHaveBeenLastCalledWith("/auth/librarian-applications/verify", { email: "a@wmsu.edu.ph", code: "123456" });
-
-    post.mockResolvedValueOnce(reply({ message: "ok", cooldownSeconds: 120 }));
-    await resendLibrarianApplicationCode("a@wmsu.edu.ph");
-    expect(post).toHaveBeenLastCalledWith("/auth/librarian-applications/resend", { email: "a@wmsu.edu.ph" });
+    get.mockResolvedValueOnce(reply({ data: null }));
+    expect(await getMyLibrarianApplication()).toBeNull();
+    get.mockResolvedValueOnce(reply({ data: mine }));
+    expect((await getMyLibrarianApplication())?.note).toBe("hi");
+    expect(get).toHaveBeenLastCalledWith("/me/librarian-application");
 
     getPage.mockResolvedValueOnce({ data: [app], meta: { page: 1, pageSize: 20, total: 1 } } as never);
     expect((await listLibrarianApplications("Pending", 2)).data[0].id).toBe("7");
@@ -57,12 +60,10 @@ describe("librarian application services", () => {
 
   // CA8
   it("rejects malformed server data", async () => {
-    post.mockResolvedValueOnce(reply({ message: "ok" }));
-    await expect(applyAsLibrarian({ firstName: "a", lastName: "b", email: "c", employeeNumber: "d", password: "e" })).rejects.toThrow();
-    post.mockResolvedValueOnce(reply({}));
-    await expect(verifyLibrarianApplication({ email: "a", code: "1" })).rejects.toThrow();
-    post.mockResolvedValueOnce(reply({ message: "ok", cooldownSeconds: "120" }));
-    await expect(resendLibrarianApplicationCode("a")).rejects.toThrow();
+    get.mockResolvedValueOnce(reply({ data: { id: "1", status: "Weird" } }));
+    await expect(getMyLibrarianApplication()).rejects.toThrow();
+    post.mockResolvedValueOnce(reply({ data: null }));
+    await expect(applyForLibrarian()).rejects.toThrow();
 
     getPage.mockResolvedValueOnce({ data: [{ ...app, status: "Weird" }], meta: { page: 1, pageSize: 20, total: 1 } } as never);
     await expect(listLibrarianApplications("all", 1)).rejects.toThrow(/invalid librarian application/);

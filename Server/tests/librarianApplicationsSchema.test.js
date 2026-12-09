@@ -7,57 +7,60 @@ const created = [];
 const mkUser = async () => {
   const u = await User.create({
     email: `la-schema-${Date.now()}-${created.length}@wmsu.edu.ph`,
-    password_hash: "x", role: "Librarian", first_name: "A", last_name: "B",
+    password_hash: "x", role: "Student", first_name: "A", last_name: "B",
   });
   created.push(u.user_id);
   return u;
 };
-const base = (over = {}) => ({
-  email: "la-schema@wmsu.edu.ph", first_name: "Ann", last_name: "Lee", employee_number: "E-1",
-  password_hash: "hash", ...over,
+const approved = (reviewer, over = {}) => ({
+  status: "Approved", reviewed_by: reviewer.user_id, reviewed_at: new Date(),
+  approved_role_code: "LIBRARIAN_FULL", employee_number: "LIB-X", ...over,
 });
-// Insert with raw SQL so a bad value reaches the DB CHECK, not Sequelize validation.
-const insert = (row) => LibrarianApplication.create(row);
-const clean = () => sequelize.query("DELETE FROM librarian_applications WHERE email ILIKE 'la-schema%' OR email ILIKE 'foo@wmsu.edu.ph'");
+const rejected = (reviewer, over = {}) => ({
+  status: "Rejected", reviewed_by: reviewer.user_id, reviewed_at: new Date(), review_reason: "No", ...over,
+});
 
-// The shared preload closes the pool in its own after() hook, so cleanup runs as the last test instead.
-await clean();
-
-test("DB1 Pending with reviewed_at set is rejected", async () => {
-  await assert.rejects(insert(base({ reviewed_at: new Date() })), /check constraint/i);
-});
-test("DB2 Pending without password_hash is rejected", async () => {
-  await assert.rejects(insert(base({ password_hash: null })), /check constraint/i);
-});
-test("DB3 Rejected with blank reason is rejected", async () => {
-  for (const review_reason of [null, "", "   "]) {
-    await assert.rejects(
-      insert(base({ status: "Rejected", reviewed_at: new Date(), password_hash: null, review_reason })),
-      /check constraint/i,
-    );
+test("DB1 Pending with review fields set is rejected", async () => {
+  const [u, r] = [await mkUser(), await mkUser()];
+  for (const extra of [{ reviewed_at: new Date() }, { reviewed_by: r.user_id }, { review_reason: "x" }, { employee_number: "E" }, { approved_role_code: "LIBRARIAN_FULL" }]) {
+    await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, ...extra }), /check constraint/i);
   }
 });
-test("DB4 Approved without user_id or approved_role_code is rejected", async () => {
+test("DB2 Approved needs reviewer, time, role code and employee number", async () => {
+  const [u, r] = [await mkUser(), await mkUser()];
+  for (const missing of ["reviewed_by", "reviewed_at", "approved_role_code", "employee_number"]) {
+    await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, ...approved(r), [missing]: null }), /check constraint/i);
+  }
+  assert.equal((await LibrarianApplication.create({ user_id: u.user_id, ...approved(r) })).status, "Approved");
+});
+test("DB3 Rejected needs reviewer, time and a non-blank reason", async () => {
+  const [u, r] = [await mkUser(), await mkUser()];
+  for (const over of [{ review_reason: null }, { review_reason: "   " }, { reviewed_by: null }, { reviewed_at: null }]) {
+    await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, ...rejected(r, over) }), /check constraint/i);
+  }
+});
+test("DB4 bad status and bad role code are rejected", async () => {
+  const [u, r] = [await mkUser(), await mkUser()];
+  await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, status: "Maybe" }), /check constraint/i);
+  await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, ...approved(r, { approved_role_code: "ADMIN" }) }), /check constraint/i);
+});
+test("DB5 one Pending per user; a finished one does not block a new one", async () => {
+  const [u, r] = [await mkUser(), await mkUser()];
+  await LibrarianApplication.create({ user_id: u.user_id });
+  await assert.rejects(LibrarianApplication.create({ user_id: u.user_id }), /uq_librarian_applications_pending_user|unique/i);
+  await LibrarianApplication.create({ user_id: r.user_id, ...rejected(u) });
+  await LibrarianApplication.create({ user_id: r.user_id });
+});
+test("DB6 note is limited to 500 characters; user_id is required", async () => {
   const u = await mkUser();
-  const ok = { status: "Approved", reviewed_at: new Date(), password_hash: null };
-  await assert.rejects(insert(base({ ...ok, approved_role_code: "LIBRARIAN_FULL" })), /check constraint/i);
-  await assert.rejects(insert(base({ ...ok, user_id: u.user_id })), /check constraint/i);
-  const row = await insert(base({ ...ok, user_id: u.user_id, approved_role_code: "LIBRARIAN_FULL" }));
-  assert.equal(row.status, "Approved");
+  await assert.rejects(LibrarianApplication.create({ user_id: u.user_id, note: "x".repeat(501) }), /too long|value too long/i);
+  await assert.rejects(LibrarianApplication.create({ note: "x" }), /notNull|null/i);
 });
-test("DB5 bad status is rejected", async () => {
-  await assert.rejects(insert(base({ status: "Maybe", reviewed_at: new Date() })), /check constraint/i);
-});
-test("DB6 second Pending for the same email (any case) is refused", async () => {
-  await insert(base({ email: "Foo@wmsu.edu.ph" }));
-  await assert.rejects(insert(base({ email: "foo@wmsu.edu.ph" })), /uq_librarian_applications_pending_email|unique/i);
-});
-test("Pending + Rejected for the same email is allowed", async () => {
-  await insert(base({ email: "la-schema-two@wmsu.edu.ph" }));
-  await insert(base({
-    email: "la-schema-two@wmsu.edu.ph", status: "Rejected", reviewed_at: new Date(),
-    password_hash: null, review_reason: "No ID",
-  }));
+test("deleting the user deletes their applications", async () => {
+  const u = await mkUser();
+  await LibrarianApplication.create({ user_id: u.user_id });
+  await User.destroy({ where: { user_id: u.user_id } });
+  assert.equal(await LibrarianApplication.count({ where: { user_id: u.user_id } }), 0);
 });
 test("no trigger exists on librarian_applications", async () => {
   const rows = await sequelize.query(
@@ -66,14 +69,8 @@ test("no trigger exists on librarian_applications", async () => {
   );
   assert.deepEqual(rows, []);
 });
-test("default scope hides password_hash; unscoped returns it", async () => {
-  const row = await LibrarianApplication.findOne({ where: { email: "la-schema-two@wmsu.edu.ph", status: "Pending" } });
-  assert.equal(row.get("password_hash"), undefined);
-  assert.equal(JSON.stringify(row).includes("hash"), false);
-  const full = await LibrarianApplication.unscoped().findOne({ where: { application_id: row.application_id } });
-  assert.equal(full.password_hash, "hash");
-});
+// The shared preload closes the pool in its own after() hook, so cleanup runs as the last test instead.
 test("cleanup", async () => {
-  await clean();
-  if (created.length) await User.destroy({ where: { user_id: created } });
+  await sequelize.query("DELETE FROM librarian_applications WHERE user_id IN (:ids)", { replacements: { ids: created } });
+  await User.destroy({ where: { user_id: created } });
 });

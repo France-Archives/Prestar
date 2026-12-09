@@ -6,8 +6,8 @@ import { College, Course, EmailOtp, sequelize, Student, User } from "../models/i
 import { sendOtpEmail } from "./gmailService.js";
 import { assignRoles } from "./rbacService.js";
 
-export const PASSWORD_COST = 12;
-export const OTP_HASH_COST = 10;
+const PASSWORD_COST = 12;
+const OTP_HASH_COST = 10;
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const COOLDOWN_MS = 1 * 60 * 1000; // 1 minute (60 seconds)
 const MAX_OTP_COUNT = 5;
@@ -44,14 +44,12 @@ export async function findCourseId(CourseModel, college, course, transaction) {
   return row?.course_id ?? null;
 }
 
-// A purpose-tagged row (librarian application, ...) is never a student signup.
 function isSignupOtp(record) {
-  return !record?.signup_payload?.purpose
-    && typeof record?.signup_payload?.email === "string"
+  return typeof record?.signup_payload?.email === "string"
     && typeof record.signup_payload.password_hash === "string";
 }
 
-export function nextSendCount(record, now) {
+function nextSendCount(record, now) {
   const windowEndsAt = new Date(record.created_at).getTime() + OTP_WINDOW_MS;
   const windowExpired = now.getTime() >= windowEndsAt;
   if (!windowExpired && record.resend_count >= MAX_OTP_COUNT) {
@@ -65,7 +63,7 @@ export function nextSendCount(record, now) {
   return { count: windowExpired ? 1 : record.resend_count + 1, windowExpired };
 }
 
-export function snapshotOtp(record) {
+function snapshotOtp(record) {
   return {
     otp_hash: record.otp_hash,
     signup_payload: record.signup_payload,
@@ -77,7 +75,7 @@ export function snapshotOtp(record) {
   };
 }
 
-export async function deliverOtp(sendEmail, email, code, firstName) {
+async function deliverOtp(sendEmail, email, code, firstName) {
   try {
     const result = await sendEmail(email, code, firstName);
     if (result?.sent !== true) throw new Error("Email sender did not confirm delivery.");
@@ -86,7 +84,7 @@ export async function deliverOtp(sendEmail, email, code, firstName) {
   }
 }
 
-export async function restoreOtpAfterDeliveryFailure(EmailOtpModel, email, newHash, previous) {
+async function restoreOtpAfterDeliveryFailure(EmailOtpModel, email, newHash, previous) {
   if (previous) {
     await EmailOtpModel.update(previous, { where: { email, otp_hash: newHash } });
   } else {

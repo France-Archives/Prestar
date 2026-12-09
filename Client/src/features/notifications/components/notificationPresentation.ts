@@ -53,6 +53,8 @@ const PRESENTATION: Record<string, NotificationPresentation> = {
   EMAIL_VERIFICATION_REQUIRED: { icon: Bell, tone: "warning", attentionLevel: "warning", actionLabel: "Verify email" },
   EMAIL_VERIFIED: { icon: CircleCheck, tone: "success", attentionLevel: "info" },
   LIBRARIAN_APPLICATION_SUBMITTED: { icon: Bell, tone: "info", attentionLevel: "info", actionLabel: "Review application" },
+  LIBRARIAN_APPLICATION_APPROVED: { icon: CircleCheck, tone: "success", attentionLevel: "info", actionLabel: "View application" },
+  LIBRARIAN_APPLICATION_REJECTED: { icon: CircleX, tone: "danger", attentionLevel: "info", actionLabel: "View application" },
   GENERAL: { icon: Bell, tone: "info", attentionLevel: "info" },
 };
 
@@ -62,6 +64,7 @@ export function getNotificationPresentation(type: string): NotificationPresentat
 
 export function getNotificationLink(item: Pick<NotificationItem, "type" | "relatedEntityType" | "relatedEntityId">, role: UserRole): string | null {
   if (item.type === "LIBRARIAN_APPLICATION_SUBMITTED" && role === "ADMIN") return ROUTES.admin.librarianApplications;
+  if (item.type === "LIBRARIAN_APPLICATION_APPROVED" || item.type === "LIBRARIAN_APPLICATION_REJECTED") return ROUTES.student.applyLibrarian;
   if (role !== "STUDENT") {
     return item.relatedEntityType === "STUDENT_VERIFICATION" ? ROUTES.staff.corReview : null;
   }

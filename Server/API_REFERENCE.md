@@ -59,12 +59,11 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | POST | /api/auth/signup | Public, rate limited | /api/auth/register | Start student signup. Needs a `@wmsu.edu.ph` email and accepted terms and privacy policy. Emails a 6-digit code. |
 | POST | /api/auth/signup/verify-otp | Public, rate limited | | Verify the code and create the Active student account |
 | POST | /api/auth/signup/resend-otp | Public, rate limited | | Send a new code (2-minute cooldown, limited resends) |
-| POST | /api/auth/librarian-applications | Public, rate limited | | Apply as a librarian (`firstName`, `lastName`, `email` @wmsu.edu.ph, `employeeNumber`, `password`). Emails a 6-digit code; returns `cooldownSeconds` |
-| POST | /api/auth/librarian-applications/verify | Public, rate limited | | Confirm the code (`email`, `code`); the application then waits for an admin (201) |
-| POST | /api/auth/librarian-applications/resend | Public, rate limited | | Send a new code (2-minute cooldown, 3 per 24 hours) |
 | POST | /api/auth/login | Public, rate limited | | Sign in; sets the `auth_token` cookie |
 | POST | /api/auth/logout | Public | | Clear the cookie |
-| GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
+| GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountTypes` lists every type held (`STUDENT`, `LIBRARIAN`, `ADMIN`); `role` is the primary one. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
+| GET | /api/me/librarian-application | Login | | The caller's latest librarian application `{ data: { id, status, note, submittedAt, reviewReason, approvedRoleCode } | null }` |
+| POST | /api/me/librarian-application | STUDENT_SELF | | Apply for librarian access with optional `{ note }` (max 500). 201 `{ data }`; 403 not a student, 409 already a librarian or already Pending. Admins are notified |
 | PATCH | /api/auth/me | Login | /api/auth/profile | Update own profile |
 | POST | /api/auth/me/avatar | Login | | Upload a profile photo (multipart field `avatar`, JPEG/PNG/WebP, max 2 MB). Stored on Google Drive (`Prestar/Avatars`); replaces and deletes the old one. Returns `avatarUrl`. 503 when Drive is unavailable |
 | DELETE | /api/auth/me/avatar | Login | | Remove the profile photo |
@@ -246,8 +245,8 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/admin/users | USER_MANAGE | /api/users | Users with their roles |
-| GET | /api/admin/librarian-applications | USER_MANAGE | | Applications, newest first (`status` Pending/Approved/Rejected/all, default Pending; `page`, `pageSize`) as `{ data, meta }` |
-| POST | /api/admin/librarian-applications/:id/approve | USER_MANAGE | | Approve a Pending application with `{ roleCode }` (`LIBRARIAN_CIRCULATION` or `LIBRARIAN_FULL`): creates the librarian, emails them. Returns `{ data, emailSent }` |
+| GET | /api/admin/librarian-applications | USER_MANAGE | | Applications with applicant `firstName`, `lastName`, `email`, `studentNumber`, `note`, newest first (`status` Pending/Approved/Rejected/all, default Pending; `page`, `pageSize`) as `{ data, meta }` |
+| POST | /api/admin/librarian-applications/:id/approve | USER_MANAGE | | Approve a Pending application with `{ roleCode }` (`LIBRARIAN_CIRCULATION` or `LIBRARIAN_FULL`): adds that role and a `librarians` row (auto employee number `LIB-000123`) to the applicant, who keeps the student role; notifies and emails them. Returns `{ data, emailSent }` |
 | POST | /api/admin/librarian-applications/:id/reject | USER_MANAGE | | Reject a Pending application with `{ reason }` (1-500 chars); emails the reason. Returns `{ data, emailSent }` |
 | PATCH | /api/admin/users/:id/status | USER_MANAGE | PUT | Set account status (`ACTIVE`, `SUSPENDED` or `DISABLED`) with a `reason`; not on your own account |
 | PUT | /api/admin/users/:id/roles | USER_MANAGE | | Replace a user's roles (`{ roles: [codes] }`) |

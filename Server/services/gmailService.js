@@ -209,28 +209,11 @@ async function sendHtmlEmail(toEmail, subject, html, label) {
   }
 }
 
-export async function sendLibrarianApplicationCodeEmail(toEmail, otpCode, firstName = "") {
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
-      <h2 style="color: #1e293b; margin-top: 0;">Prestar Library — Librarian Application</h2>
-      <p style="color: #475569; font-size: 16px;">Hello, ${firstName ? escapeHtml(firstName) : "there"}!</p>
-      <p style="color: #475569; font-size: 16px;">Use the code below to confirm your email and send your librarian application:</p>
-      <div style="background-color: #fef3c7; padding: 16px; border-radius: 6px; text-align: center; margin: 24px 0; border: 1px solid #fcd34d;">
-        <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #92400e;">${escapeHtml(otpCode)}</span>
-      </div>
-      <p style="color: #64748b; font-size: 14px;">This code is valid for <strong>10 minutes</strong>. If you did not apply, you can safely ignore this email.</p>
-      <p style="color: #94a3b8; font-size: 12px; margin-top: 24px;">For your security, never share this code with anyone.</p>
-    </div>
-  `;
-  return sendHtmlEmail(toEmail, "Your Prestar librarian application code", html, "librarian application code");
-}
-
 /** Builds the subject and HTML of the approval / rejection email (exported so tests can check the escaping). */
-export function buildLibrarianApplicationDecisionEmail({ firstName = "", approved, reason = "", loginUrl = "" }) {
+export function buildLibrarianApplicationDecisionEmail({ firstName = "", approved, reason = "" }) {
   const greeting = `<p style="color: #475569; font-size: 16px;">Hello, ${firstName ? escapeHtml(firstName) : "there"}!</p>`;
   const body = approved
-    ? `<p style="color: #475569; font-size: 16px;">Good news: your librarian application was approved. You can now sign in with the email and password you applied with.</p>
-      <p style="margin: 24px 0;"><a href="${escapeHtml(loginUrl)}" style="background-color: #1e293b; color: #ffffff; padding: 10px 18px; border-radius: 6px; text-decoration: none;">Sign in to Prestar</a></p>`
+    ? `<p style="color: #475569; font-size: 16px;">Good news: your librarian application was approved. You now have librarian access. Use Switch role in your profile menu.</p>`
     : `<p style="color: #475569; font-size: 16px;">Your librarian application was not approved. The reviewer left this reason:</p>
       <blockquote style="margin: 16px 0; padding: 12px 16px; background-color: #f1f5f9; border-left: 4px solid #94a3b8; color: #334155;">${escapeHtml(reason)}</blockquote>
       <p style="color: #64748b; font-size: 14px;">You are welcome to apply again.</p>`;

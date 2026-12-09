@@ -18,6 +18,7 @@ import {
   RENEWAL_LIMIT,
 } from "../config/libraryRules.js";
 import { checkBorrowEligibility } from "./borrowEligibilityService.js";
+import { getUserAccess, hasStaffAccess } from "./rbacService.js";
 import withActor from "../utils/withActor.js";
 import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 import { createNotification } from "./notificationService.js";
@@ -352,7 +353,7 @@ export async function listLoanRenewals(loanId, user) {
     throw new RenewalError(404, "NOT_FOUND", "We could not find that loan.");
   }
 
-  const isStaff = user?.role === "Admin" || user?.role === "Librarian";
+  const isStaff = hasStaffAccess(await getUserAccess(user?.id ?? user?.user_id));
   const currentUserId = user?.id ?? user?.user_id;
   if (!isStaff && String(loan.request?.user_id) !== String(currentUserId)) {
     throw new RenewalError(404, "NOT_FOUND", "We could not find that loan.");

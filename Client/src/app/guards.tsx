@@ -57,16 +57,31 @@ export function GuestOnly() {
   return <Outlet />;
 }
 
-function Forbidden() {
-  const { user } = useAuth();
+const VIEW_LABEL: Record<string, string> = { STUDENT: "student", LIBRARIAN: "librarian", ADMIN: "admin" };
+
+function Forbidden({ capability }: { capability: Capability }) {
+  const { user, accountTypes, switchRole } = useAuth();
+  // A link (e.g. a notification) can lead to a page of another role this account holds: offer that view.
+  const other = user ? accountTypes.find((r) => r !== user.role && can({ ...user, role: r }, capability)) : undefined;
   return (
     <div className="page">
       <div className="empty">
         <h1>You do not have access to this page</h1>
-        <p className="subtle">Your account does not have the permission this screen needs. Ask an Admin if you think this is a mistake.</p>
-        <Link className="btn btn-primary" to={user ? homePathFor(user) : ROUTES.home}>
-          Go to my dashboard
-        </Link>
+        {other ? (
+          <>
+            <p className="subtle">This page is in your {VIEW_LABEL[other] ?? other.toLowerCase()} view.</p>
+            <button className="btn btn-primary" type="button" onClick={() => switchRole(other)}>
+              Switch to {VIEW_LABEL[other] ?? other.toLowerCase()} view
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="subtle">Your account does not have the permission this screen needs. Ask an Admin if you think this is a mistake.</p>
+            <Link className="btn btn-primary" to={user ? homePathFor(user) : ROUTES.home}>
+              Go to my dashboard
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );
@@ -82,6 +97,6 @@ export function RequireCapability({ capability }: { capability: Capability }) {
   ) {
     return <Navigate to={ROUTES.verificationPending} replace state={{ email: user.email }} />;
   }
-  if (!user || !can(user, capability)) return <Forbidden />;
+  if (!user || !can(user, capability)) return <Forbidden capability={capability} />;
   return <Outlet />;
 }

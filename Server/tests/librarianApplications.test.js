@@ -1,598 +1,386 @@
-// Librarian applications: public apply + email code, admin review. Real HTTP against the app, fake mailers (never Gmail).
+// Librarian upgrade: a student applies, an admin approves (adds a role, keeps STUDENT) or rejects.
+// Also /auth/me accountTypes and "no acting on yourself". Real HTTP against the app; fake mailer (never Gmail).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import bcrypt from "bcrypt";
 import { Op, QueryTypes } from "sequelize";
-import { EmailOtp, Librarian, LibrarianApplication, Notification, Student, User, sequelize } from "../models/index.js";
+import {
+  Author, Book, BookCopy, BorrowedBook, BorrowRequest, Category, Librarian, LibrarianApplication, Notification,
+  Penalty, Student, StudentVerification, User, sequelize,
+} from "../models/index.js";
 import { setLibrarianApplicationMailer } from "../services/librarianApplicationService.js";
 import { buildLibrarianApplicationDecisionEmail } from "../services/gmailService.js";
-import { signupOtpPolicy } from "../services/signupService.js";
+import { assignRoles } from "../services/rbacService.js";
+import { createBorrowRequest } from "../services/borrowRequestService.js";
+import { getOrCreateTermForDate } from "../services/academicTermService.js";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
 
 const stamp = Date.now();
-const PASSWORD = "Sup3rSecret99";
-const PREFIX = `lat_${stamp}_`;
-const emailOf = (tag) => `${PREFIX}${tag}@wmsu.edu.ph`;
-const LIKE = "lat\\_%@wmsu.edu.ph";
+const SELF = "You can't do this on your own record. Ask another librarian.";
 let seq = 0;
-let ipSeq = 0;
+const users = [];
+const books = [];
 
-// ─── fakes and helpers ────────────────────────────────────────────────────────
-const codes = [];
 const decisions = [];
-const failures = { code: false, decision: false };
+let mailFails = false;
 setLibrarianApplicationMailer({
-  sendCode: async (to, code, firstName) => {
-    if (failures.code) throw new Error("smtp down");
-    codes.push({ to, code, firstName });
-    return { sent: true };
-  },
   sendDecision: async (to, details) => {
-    if (failures.decision) throw new Error("smtp down");
+    if (mailFails) throw new Error("smtp down");
     decisions.push({ to, ...details });
     return { sent: true };
   },
 });
-function reset() {
-  codes.length = 0;
-  decisions.length = 0;
-  failures.code = false;
-  failures.decision = false;
-}
 
-// Every call comes from its own address (trust proxy = 1) so the per-IP limiters stay out of the way.
-async function http(method, url, { token, body } = {}) {
-  ipSeq += 1;
+async function call(method, url, token, body) {
   const server = app.listen(0);
   try {
-    await new Promise((resolve) => server.once("listening", resolve));
     const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
       method,
-      headers: {
-        "X-Forwarded-For": `10.${stamp % 200}.${Math.floor(ipSeq / 250)}.${(ipSeq % 250) + 1}`,
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "content-type": "application/json" } : {}),
-      },
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const text = await res.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch { /* not json */ }
-    return { status: res.status, json, text };
+    return { status: res.status, json: await res.json().catch(() => null) };
   } finally {
     server.close();
   }
 }
 
-const applyBody = (email, over = {}) => ({
-  firstName: "Lia", lastName: `Reyes${stamp}`, email, employeeNumber: `EMP-${stamp}-${(seq += 1)}`, password: PASSWORD, ...over,
+const term = await getOrCreateTermForDate(new Date());
+const category = await Category.create({ category_name: `LA ${stamp}` });
+const author = await Author.create({ first_name: "La", last_name: `Author ${stamp}` });
+
+async function makeUser(role, { student = false, status = "Active" } = {}) {
+  seq += 1;
+  const user = await User.create({
+    email: `la_${stamp}_${seq}@wmsu.edu.ph`, password_hash: "x", role, status,
+    first_name: "Lia", last_name: `${role}${seq}`, email_verified: true,
+  });
+  users.push(user);
+  if (student || role === "Student") {
+    await Student.create({ user_id: user.user_id, student_number: `LA-${String(stamp).slice(-6)}-${seq}`, college: "CCS", course: "BSCS", year_level: 2 });
+  }
+  if (role === "Librarian") await Librarian.create({ user_id: user.user_id, employee_number: `LA-E-${stamp}-${seq}` });
+  return { user, token: generateToken(user) };
+}
+const approveCor = (user) => StudentVerification.create({
+  user_id: user.user_id, term_id: term.term_id, proof_file: "cor.pdf", status: "Approved",
+  reviewed_by: admin.user.user_id, reviewed_at: new Date(), valid_from: addDays(todayInLibraryTz(), -1), valid_until: term.end_date,
 });
-const apply = (email, over) => http("POST", "/api/auth/librarian-applications", { body: applyBody(email, over) });
-const verify = (email, code) => http("POST", "/api/auth/librarian-applications/verify", { body: { email, code } });
-const otpRow = (email) => EmailOtp.findOne({ where: { email: email.toLowerCase() } });
-const otpCount = (email) => EmailOtp.count({ where: { email: email.toLowerCase() } });
-const lastCode = () => codes[codes.length - 1].code;
-const userCount = (email) => User.count({ where: { email: email.toLowerCase() } });
-const appRows = (email) => LibrarianApplication.unscoped().findAll({ where: { email: email.toLowerCase() } });
-const approve = (token, id, roleCode = "LIBRARIAN_FULL") =>
-  http("POST", `/api/admin/librarian-applications/${id}/approve`, { token, body: roleCode === undefined ? {} : { roleCode } });
-const reject = (token, id, reason) =>
-  http("POST", `/api/admin/librarian-applications/${id}/reject`, { token, body: reason === undefined ? {} : { reason } });
-const auditRows = (action, entityId) => sequelize.query(
-  "SELECT * FROM audit_logs WHERE entity_table = 'librarian_applications' AND action = :action AND entity_id = :entityId",
-  { replacements: { action, entityId: String(entityId) }, type: QueryTypes.SELECT },
-);
-const roleCodesOf = (userId) => sequelize.query(
+
+const admin = await makeUser("Admin");
+const lib = await makeUser("Librarian");
+const otherLib = await makeUser("Librarian");
+
+const apply = (who, note) => call("POST", "/api/me/librarian-application", who.token, note === undefined ? {} : { note });
+const mine = (who) => call("GET", "/api/me/librarian-application", who.token);
+const approve = (id, roleCode = "LIBRARIAN_FULL", token = admin.token) => call("POST", `/api/admin/librarian-applications/${id}/approve`, token, { roleCode });
+const reject = (id, reason, token = admin.token) => call("POST", `/api/admin/librarian-applications/${id}/reject`, token, reason === undefined ? {} : { reason });
+const me = (who) => call("GET", "/api/auth/me", who.token).then((r) => r.json.data);
+const roleCodes = (userId) => sequelize.query(
   "SELECT r.code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE ur.user_id = :userId ORDER BY r.code",
   { replacements: { userId }, type: QueryTypes.SELECT },
 ).then((rows) => rows.map((r) => r.code));
+const audit = (action, id) => sequelize.query(
+  "SELECT 1 FROM audit_logs WHERE action = :action AND entity_table = 'librarian_applications' AND entity_id = :id",
+  { replacements: { action, id: String(id) }, type: QueryTypes.SELECT },
+);
+const notices = (userId, type) => Notification.count({ where: { user_id: userId, type } });
 
-/** Apply + verify through the API; returns the Pending application. */
-async function submit(tag, over) {
-  const email = emailOf(tag);
-  const body = applyBody(email, over);
-  assert.equal((await http("POST", "/api/auth/librarian-applications", { body })).status, 200);
-  assert.equal((await verify(email, lastCode())).status, 201);
-  const [row] = await appRows(email);
-  return { email, id: String(row.application_id), employeeNumber: body.employeeNumber };
+async function newApplicant(note) {
+  const who = await makeUser("Student");
+  const res = await apply(who, note);
+  assert.equal(res.status, 201);
+  return { ...who, id: res.json.data.id };
 }
 
-const makeUser = async (tag, role, extra = {}) => User.create({
-  email: emailOf(tag), password_hash: "x", role, status: "Active", first_name: "Test", last_name: tag, email_verified: true, ...extra,
+// ─── apply ────────────────────────────────────────────────────────────────────
+test("LA1 a student applies; the note is optional and limited to 500 characters", async () => {
+  const a = await makeUser("Student");
+  const bare = await apply(a);
+  assert.equal(bare.status, 201);
+  assert.deepEqual(Object.keys(bare.json.data).sort(), ["approvedRoleCode", "id", "note", "reviewReason", "status", "submittedAt"]);
+  assert.equal(bare.json.data.status, "Pending");
+  assert.equal(bare.json.data.note, null);
+  assert.equal((await audit("LIBRARIAN_APPLICATION_SUBMITTED", bare.json.data.id)).length, 1);
+  assert.equal(await notices(admin.user.user_id, "LIBRARIAN_APPLICATION_SUBMITTED") >= 1, true);
+
+  const b = await makeUser("Student");
+  assert.equal((await apply(b, "x".repeat(501))).status, 400);
+  const ok = await apply(b, "x".repeat(500));
+  assert.equal(ok.status, 201);
+  assert.equal(ok.json.data.note.length, 500);
+  assert.equal(await LibrarianApplication.count({ where: { user_id: b.user.user_id } }), 1);
 });
 
-async function cleanup() {
-  const users = await User.findAll({ where: { email: { [Op.like]: PREFIX.replace(/_/g, "\\_") + "%" } }, attributes: ["user_id"] });
-  const staleUsers = await User.findAll({ where: sequelize.literal(`email LIKE '${LIKE}'`), attributes: ["user_id"] });
-  const ids = [...new Set([...users, ...staleUsers].map((u) => u.user_id))];
-  const apps = await LibrarianApplication.findAll({ where: sequelize.literal(`email LIKE '${LIKE}'`), attributes: ["application_id"] });
-  const appIds = apps.map((a) => String(a.application_id));
-  if (appIds.length) {
-    await sequelize.query("DELETE FROM notifications WHERE related_entity_type = 'LIBRARIAN_APPLICATION' AND related_entity_id::text IN (:appIds)", { replacements: { appIds } });
-    await sequelize.query("DELETE FROM audit_logs WHERE entity_table = 'librarian_applications' AND entity_id IN (:appIds)", { replacements: { appIds } });
+test("LA2 a librarian or admin account cannot apply (403)", async () => {
+  assert.equal((await apply(lib)).status, 403);
+  assert.equal((await apply(admin)).status, 403);
+  assert.equal((await call("POST", "/api/me/librarian-application", undefined, {})).status, 401);
+});
+
+test("LA3 a second Pending application is refused (409)", async () => {
+  const a = await newApplicant();
+  const again = await apply(a);
+  assert.equal(again.status, 409);
+  assert.equal(await LibrarianApplication.count({ where: { user_id: a.user.user_id } }), 1);
+});
+
+test("LA4 someone who already has a librarians row gets 409", async () => {
+  const s = await makeUser("Student");
+  await Librarian.create({ user_id: s.user.user_id, employee_number: `LA-X-${stamp}` });
+  const res = await apply(s);
+  assert.equal(res.status, 409);
+  assert.equal(res.json.error, "You already have librarian access.");
+});
+
+test("LA5 GET /me/librarian-application returns the latest or null", async () => {
+  const a = await makeUser("Student");
+  assert.deepEqual((await mine(a)).json, { data: null });
+  const { json } = await apply(a, "hello");
+  const got = await mine(a);
+  assert.equal(got.json.data.id, json.data.id);
+  assert.equal(got.json.data.note, "hello");
+});
+
+test("LA6 the admin list shows applicant name, email, student number and note", async () => {
+  const a = await newApplicant("please");
+  const res = await call("GET", "/api/admin/librarian-applications?status=Pending&pageSize=100", admin.token);
+  assert.equal(res.status, 200);
+  const row = res.json.data.find((r) => r.id === a.id);
+  const student = await Student.findByPk(a.user.user_id);
+  assert.deepEqual(row, {
+    id: a.id, userId: String(a.user.user_id), firstName: a.user.first_name, lastName: a.user.last_name, email: a.user.email,
+    studentNumber: student.student_number, note: "please", employeeNumber: null, status: "Pending",
+    submittedAt: row.submittedAt, reviewedAt: null, reviewedBy: null, reason: null, roleCode: null,
+  });
+});
+
+test("LA7 only users with USER_MANAGE can list, approve or reject (403)", async () => {
+  const a = await newApplicant();
+  assert.equal((await call("GET", "/api/admin/librarian-applications", lib.token)).status, 403);
+  assert.equal((await approve(a.id, "LIBRARIAN_FULL", lib.token)).status, 403);
+  assert.equal((await reject(a.id, "no", a.token)).status, 403);
+  assert.equal((await LibrarianApplication.findByPk(a.id)).status, "Pending");
+});
+
+// ─── approve ──────────────────────────────────────────────────────────────────
+test("LA8 approving adds the role, keeps STUDENT, gives LIB-00xxxx and the person works in both views", async () => {
+  const a = await newApplicant();
+  await approveCor(a.user);
+  const res = await approve(a.id, "LIBRARIAN_CIRCULATION");
+  assert.equal(res.status, 200);
+  assert.equal(res.json.emailSent, true);
+  const expected = `LIB-${String(a.user.user_id).padStart(6, "0")}`;
+  assert.match(expected, /^LIB-\d{6}$/);
+  assert.equal(res.json.data.status, "Approved");
+  assert.equal(res.json.data.employeeNumber, expected);
+  assert.equal(res.json.data.roleCode, "LIBRARIAN_CIRCULATION");
+  assert.equal((await Librarian.findByPk(a.user.user_id)).employee_number, expected);
+  assert.deepEqual(await roleCodes(a.user.user_id), ["LIBRARIAN_CIRCULATION", "STUDENT"]);
+  assert.equal((await User.findByPk(a.user.user_id)).role, "Student");
+  assert.equal((await audit("LIBRARIAN_APPLICATION_APPROVED", a.id)).length, 1);
+  assert.equal(await notices(a.user.user_id, "LIBRARIAN_APPLICATION_APPROVED"), 1);
+  assert.equal(decisions.at(-1).to, a.user.email);
+  assert.equal(decisions.at(-1).approved, true);
+  assert.equal((await mine(a)).json.data.status, "Approved");
+
+  // still a student: can borrow ...
+  const book = await Book.create({ title: `LA Book ${stamp}`, isbn: `LA-${stamp}`, category_id: category.category_id, author_id: author.author_id, status: "Active" });
+  books.push(book);
+  await BookCopy.create({ book_id: book.book_id, accession_no: `LA-${stamp}-0`, status: "Available", condition_status: "Good" });
+  const borrow = await call("POST", "/api/borrow-requests", a.token, { book_id: book.book_id, bookId: book.book_id });
+  assert.equal(borrow.status, 201);
+  // ... and a librarian: can open a librarian endpoint
+  assert.equal((await call("GET", "/api/borrow-requests?status=Approved", a.token)).status, 200);
+});
+
+test("LA9 an employee number that is taken gets a -2 suffix", async () => {
+  const a = await newApplicant();
+  const holder = await makeUser("Librarian");
+  await holder.user.update({ role: "Librarian" });
+  const taken = `LIB-${String(a.user.user_id).padStart(6, "0")}`;
+  await Librarian.update({ employee_number: taken }, { where: { user_id: holder.user.user_id } });
+  const res = await approve(a.id);
+  assert.equal(res.json.data.employeeNumber, `${taken}-2`);
+});
+
+test("LA10 rejecting needs a reason (1-500); the student is told and may apply again", async () => {
+  const a = await newApplicant();
+  for (const reason of [undefined, "", "   ", "x".repeat(501)]) assert.equal((await reject(a.id, reason)).status, 400);
+  assert.equal((await LibrarianApplication.findByPk(a.id)).status, "Pending");
+  const res = await reject(a.id, "Not <b>yet</b>");
+  assert.equal(res.status, 200);
+  assert.equal(res.json.data.reason, "Not <b>yet</b>");
+  assert.equal((await audit("LIBRARIAN_APPLICATION_REJECTED", a.id)).length, 1);
+  assert.equal(await notices(a.user.user_id, "LIBRARIAN_APPLICATION_REJECTED"), 1);
+  assert.equal(decisions.at(-1).reason, "Not <b>yet</b>");
+  assert.equal((await mine(a)).json.data.reviewReason, "Not <b>yet</b>");
+  assert.equal((await apply(a, "second try")).status, 201);
+  assert.equal((await mine(a)).json.data.status, "Pending");
+});
+
+test("LA11 deciding twice gives 409", async () => {
+  const a = await newApplicant();
+  assert.equal((await approve(a.id)).status, 200);
+  assert.equal((await approve(a.id)).status, 409);
+  assert.equal((await reject(a.id, "late")).status, 409);
+  assert.equal(await Librarian.count({ where: { user_id: a.user.user_id } }), 1);
+});
+
+test("LA12 approving an inactive account gives 409 and changes nothing", async () => {
+  const a = await newApplicant();
+  await a.user.update({ status: "Inactive" });
+  const res = await approve(a.id);
+  assert.equal(res.status, 409);
+  assert.equal(res.json.error, "This account is not active.");
+  assert.equal(await Librarian.count({ where: { user_id: a.user.user_id } }), 0);
+  assert.equal((await LibrarianApplication.findByPk(a.id)).status, "Pending");
+});
+
+test("LA13 a failing email keeps the decision and reports emailSent false", async () => {
+  const a = await newApplicant();
+  mailFails = true;
+  try {
+    const res = await approve(a.id);
+    assert.equal(res.status, 200);
+    assert.equal(res.json.emailSent, false);
+    assert.equal((await LibrarianApplication.findByPk(a.id)).status, "Approved");
+  } finally {
+    mailFails = false;
   }
-  await sequelize.query("DELETE FROM notifications WHERE message LIKE :m", { replacements: { m: `%Reyes${stamp}%` } });
-  await sequelize.query("DELETE FROM librarian_applications WHERE email LIKE :like", { replacements: { like: LIKE } });
-  if (ids.length) {
-    await sequelize.query("DELETE FROM audit_logs WHERE actor_user_id IN (:ids) OR (entity_table IN ('users','librarians','students','user_roles') AND entity_id IN (:sids))",
-      { replacements: { ids, sids: ids.map(String) } });
-    await Notification.destroy({ where: { user_id: ids } });
-    await sequelize.query("DELETE FROM user_roles WHERE user_id IN (:ids)", { replacements: { ids } });
-    await Librarian.destroy({ where: { user_id: ids } });
-    await Student.destroy({ where: { user_id: ids } });
+});
+
+test("LA14 the rejection email escapes the reason and the approval email has no sign-in link", () => {
+  const rejected = buildLibrarianApplicationDecisionEmail({ approved: false, reason: "<script>x</script>" });
+  assert.equal(rejected.html.includes("<script>"), false);
+  const ok = buildLibrarianApplicationDecisionEmail({ approved: true });
+  assert.match(ok.html, /Switch role/);
+});
+
+test("LA15 the old public endpoints are gone (404)", async () => {
+  for (const path of ["", "/verify", "/resend"]) {
+    assert.equal((await call("POST", `/api/auth/librarian-applications${path}`, undefined, { email: "a@wmsu.edu.ph" })).status, 404);
   }
-  await sequelize.query("DELETE FROM librarians WHERE employee_number LIKE :e", { replacements: { e: `EMP-${stamp}-%` } });
-  await sequelize.query("DELETE FROM email_otps WHERE email LIKE :like", { replacements: { like: LIKE } });
-  if (ids.length) await User.destroy({ where: { user_id: ids } });
+});
+
+// ─── /auth/me ─────────────────────────────────────────────────────────────────
+test("LA16 /auth/me lists accountTypes for a student, an upgraded student and a librarian", async () => {
+  const plain = await makeUser("Student");
+  const m1 = await me(plain);
+  assert.deepEqual(m1.accountTypes, ["STUDENT"]);
+  assert.equal(m1.role, "Student");
+
+  const a = await newApplicant();
+  await approve(a.id);
+  const m2 = await me(a);
+  assert.deepEqual(m2.accountTypes, ["STUDENT", "LIBRARIAN"]);
+  assert.equal(m2.role, "Student");
+  assert.equal(m2.student.studentNumber.startsWith("LA-"), true);
+  assert.match(m2.librarian.employeeNumber, /^LIB-\d{6}$/);
+
+  const m3 = await me(lib);
+  assert.deepEqual(m3.accountTypes, ["LIBRARIAN"]);
+  assert.equal(m3.student, null);
+  assert.deepEqual((await me(admin)).accountTypes, ["ADMIN"]);
+});
+
+// ─── no acting on yourself ────────────────────────────────────────────────────
+async function upgraded({ cor = true } = {}) {
+  const a = await newApplicant();
+  if (cor) await approveCor(a.user);
+  assert.equal((await approve(a.id)).status, 200);
+  return a;
 }
+async function readyRequest(student) {
+  seq += 1;
+  const book = await Book.create({ title: `LA Self ${stamp}-${seq}`, isbn: `LAS-${stamp}-${seq}`, category_id: category.category_id, author_id: author.author_id, status: "Active" });
+  books.push(book);
+  await BookCopy.create({ book_id: book.book_id, accession_no: `LAS-${stamp}-${seq}-0`, status: "Available", condition_status: "Good" });
+  const request = await createBorrowRequest(student.user.user_id, book.book_id);
+  const copy = await BookCopy.findByPk(request.assignedCopyId);
+  return { id: request.requestId, borrowId: request.borrowId, barcode: copy.accession_no };
+}
+const isSelf = (res) => res.status === 403 && res.json.code === "SELF_ACTION" && res.json.error === SELF;
 
-// The shared preload closes the pool in its own after() hook, so cleanup also runs as the last test.
-await cleanup();
-const admin = await makeUser("admin", "Admin");
-const otherAdmin = await makeUser("admin2", "Admin");
-const inactiveAdmin = await makeUser("admin3", "Admin", { status: "Inactive" });
-const student = await makeUser("student", "Student");
-const circ = await makeUser("librarian", "Librarian");
-const adminToken = generateToken(admin);
-const studentToken = generateToken(student);
-const librarianToken = generateToken(circ);
-
-// ─── LA1–LA7 apply and verify ─────────────────────────────────────────────────
-test("LA1 apply rejects bad input with 400 and stores nothing", async () => {
-  reset();
-  const cases = {
-    "non-wmsu email": { email: `${PREFIX}a1@gmail.com` },
-    "short password": { password: "abc1" },
-    "no digit": { password: "OnlyLettersHere" },
-    "no letter": { password: "123456789" },
-    "missing first name": { firstName: "" },
-    "blank last name": { lastName: "   " },
-    "last name too long": { lastName: "x".repeat(101) },
-    "missing employee number": { employeeNumber: undefined },
-    "employee number too long": { employeeNumber: "9".repeat(51) },
-  };
-  for (const [label, over] of Object.entries(cases)) {
-    const email = over.email ?? emailOf("la1");
-    const res = await apply(email, over);
-    assert.equal(res.status, 400, `${label}: ${res.text}`);
-    assert.equal(await otpCount(email), 0, `${label} left an OTP row`);
+test("LA17 an upgraded student cannot approve, reject, review or cancel their own borrow request", async () => {
+  const u = await upgraded();
+  const r = await readyRequest(u);
+  for (const [action, body] of [["approve", {}], ["reject", { reason: "no" }], ["review", { decision: "approve" }], ["staff-cancel", { reason: "no" }]]) {
+    assert.equal(isSelf(await call("POST", `/api/borrow-requests/${r.id}/${action}`, u.token, body)), true, action);
   }
-  assert.equal(codes.length, 0);
+  const other = await call("POST", `/api/borrow-requests/${r.id}/staff-cancel`, lib.token, { reason: "no" });
+  assert.notEqual(other.json?.code, "SELF_ACTION");
 });
 
-test("LA2 apply with an existing account's email is 409 and stores nothing", async () => {
-  reset();
-  for (const email of [student.email, student.email.toUpperCase()]) {
-    const res = await apply(email);
-    assert.equal(res.status, 409, res.text);
-  }
-  assert.equal(await otpCount(student.email), 0);
-  assert.equal(codes.length, 0);
+test("LA18 handover of your own request is refused (single and batch); another librarian can release it", async () => {
+  const u = await upgraded();
+  const r = await readyRequest(u);
+  assert.equal(isSelf(await call("POST", `/api/borrow-requests/${r.id}/confirm-handover`, u.token, { copyBarcode: r.barcode })), true);
+  assert.equal(isSelf(await call("POST", `/api/borrow-requests/${r.id}/reject-handover`, u.token, { remarks: "no" })), true);
+  const batch = await call("POST", "/api/borrow-requests/batch-handover", u.token, { items: [{ requestId: r.id, copyBarcode: r.barcode }] });
+  assert.equal(batch.status, 200);
+  assert.equal(batch.json.data.results[0].code, "SELF_ACTION");
+  assert.equal(batch.json.data.released, 0);
+  assert.equal(isSelf(await call("POST", `/api/borrowed-books/${r.borrowId}/pickup`, u.token, {})), true);
+  assert.equal(isSelf(await call("POST", `/api/borrowed-books/${r.borrowId}/return`, u.token, {})), true);
+  assert.equal(isSelf(await call("POST", `/api/borrowed-books/${r.borrowId}/mark-lost`, u.token, {})), true);
+
+  const done = await call("POST", `/api/borrow-requests/${r.id}/confirm-handover`, otherLib.token, { copyBarcode: r.barcode });
+  assert.equal(done.status, 200);
 });
 
-test("LA3 apply emails one 6-digit code and stores only hashes under the librarian_application purpose", async () => {
-  reset();
-  const email = emailOf("la3");
-  const res = await apply(email);
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.cooldownSeconds, signupOtpPolicy.cooldownMs / 1000);
-  assert.equal(res.json.email, email);
-  assert.equal(codes.length, 1);
-  assert.equal(codes[0].to, email);
-  assert.match(codes[0].code, /^\d{6}$/);
-  const row = await otpRow(email);
-  assert.equal(row.signup_payload.purpose, "librarian_application");
-  assert.equal(row.signup_payload.employee_number.startsWith("EMP-"), true);
-  assert.match(row.signup_payload.password_hash, /^\$2[aby]\$/);
-  assert.notEqual(row.signup_payload.password_hash, PASSWORD);
-  assert.equal(await bcrypt.compare(PASSWORD, row.signup_payload.password_hash), true);
-  assert.equal(JSON.stringify(row.toJSON()).includes(PASSWORD), false);
-  assert.equal(await bcrypt.compare(codes[0].code, row.otp_hash), true);
-  assert.equal(res.text.includes(PASSWORD), false);
-  // A different password may not take over the waiting application; same password gets the cooldown.
-  assert.equal((await apply(email, { password: "Another1Pass" })).status, 409);
-  assert.equal((await apply(email)).status, 429);
-  assert.equal(codes.length, 1);
+test("LA19 you cannot waive or take payment on your own fine; another librarian can", async () => {
+  const u = await upgraded();
+  const r = await readyRequest(u);
+  await assignRoles(u.user.user_id, { accountType: "Admin", roleCodes: ["ADMIN"] }); // waiving needs FINE_WAIVE
+  const fine = await Penalty.create({ borrow_id: r.borrowId, penalty_type: "Late Return", reason: "late", amount: 10, created_by: lib.user.user_id });
+  assert.equal(isSelf(await call("POST", `/api/fines/${fine.penalty_id}/waive`, u.token, { remarks: "mine" })), true);
+  assert.equal(isSelf(await call("POST", `/api/fines/${fine.penalty_id}/payments`, u.token, { amount: 10 })), true);
+  assert.equal((await Penalty.findByPk(fine.penalty_id)).status, "Unpaid");
+  const done = await call("POST", `/api/fines/${fine.penalty_id}/waive`, admin.token, { reason: "ok" });
+  assert.equal(done.status, 200);
 });
 
-test("LA4 student signup, password reset and the application flow never act on each other's rows", async () => {
-  reset();
-  // application row vs student endpoints
-  const email = emailOf("la4");
-  assert.equal((await apply(email)).status, 200);
-  const code = lastCode();
-  const before = (await otpRow(email)).toJSON();
-  const stuVerify = await http("POST", "/api/auth/signup/verify-otp", { body: { email, otp: code } });
-  assert.notEqual(stuVerify.status, 200, stuVerify.text);
-  assert.notEqual(stuVerify.status, 201, stuVerify.text);
-  assert.equal(await userCount(email), 0);
-  const stuSignup = await http("POST", "/api/auth/signup", {
-    body: {
-      studentNumber: `LA4-${stamp}`, firstName: "Sam", lastName: "Student", email, password: PASSWORD, college: "College of Computer Studies", course: "BS Information Technology", yearLevel: 1,
-      termsAccepted: true, privacyPolicyAccepted: true,
-    },
-  });
-  assert.equal(stuSignup.status, 409, stuSignup.text);
-  const stuResend = await http("POST", "/api/auth/signup/resend-otp", { body: { email } });
-  assert.equal(stuResend.status, 200);
-  const reset1 = await http("POST", "/api/auth/reset-password", { body: { email, otp: code, password: "Brand1NewPass", confirmPassword: "Brand1NewPass" } });
-  assert.ok(reset1.status >= 400, reset1.text);
-  const standalone = await http("POST", "/api/otp/verify", { body: { email, otp: code } });
-  assert.ok(standalone.status >= 400, standalone.text);
-  const after = (await otpRow(email)).toJSON();
-  assert.deepEqual(after, before, "the application row must be untouched");
-  assert.equal(await Student.count({ where: { student_number: `LA4-${stamp}` } }), 0);
-  assert.equal(codes.length, 1, "no other flow may email on this row");
-
-  // student-signup row and password-reset row vs the application endpoints
-  const rows = {
-    student: { email: emailOf("la4s"), payload: { email: emailOf("la4s"), password_hash: await bcrypt.hash(PASSWORD, 4), first_name: "S", last_name: "S", student_number: "S-1" } },
-    reset: { email: emailOf("la4r"), payload: { purpose: "password_reset" } },
-  };
-  for (const { email: rowEmail, payload } of Object.values(rows)) {
-    await EmailOtp.create({
-      email: rowEmail, otp_hash: await bcrypt.hash("654321", 4), signup_payload: payload,
-      expires_at: new Date(Date.now() + 600000), attempts: 0, resend_count: 1, last_sent_at: new Date(Date.now() - 600000), created_at: new Date(),
-    });
-    const snapshot = (await otpRow(rowEmail)).toJSON();
-    assert.equal((await verify(rowEmail, "654321")).status, 404);
-    assert.equal((await http("POST", "/api/auth/librarian-applications/resend", { body: { email: rowEmail } })).status, 200);
-    assert.equal((await apply(rowEmail)).status, 409);
-    assert.deepEqual((await otpRow(rowEmail)).toJSON(), snapshot, "a foreign row must be untouched");
-    assert.equal((await appRows(rowEmail)).length, 0);
-    assert.equal(await userCount(rowEmail), 0);
-  }
-  assert.equal(codes.length, 1);
+test("LA20 you cannot approve or reject your own COR; another librarian can", async () => {
+  const u = await upgraded({ cor: false });
+  const cor = await StudentVerification.create({ user_id: u.user.user_id, term_id: term.term_id, proof_file: "cor2.pdf", status: "Pending", submitted_at: new Date() });
+  assert.equal(isSelf(await call("POST", `/api/staff/verifications/${cor.verification_id}/approve`, u.token, {})), true);
+  assert.equal(isSelf(await call("POST", `/api/verifications/${cor.verification_id}/reject`, u.token, { remarks: "no" })), true);
+  assert.equal((await StudentVerification.findByPk(cor.verification_id)).status, "Pending");
+  const done = await call("POST", `/api/staff/verifications/${cor.verification_id}/approve`, otherLib.token, {});
+  assert.notEqual(done.json?.code, "SELF_ACTION");
 });
 
-test("LA5 verify: wrong code counts attempts and locks, expired code is refused", async () => {
-  reset();
-  const email = emailOf("la5");
-  assert.equal((await apply(email)).status, 200);
-  const good = lastCode();
-  const wrong = good === "111111" ? "222222" : "111111";
-  for (let n = 1; n <= 5; n += 1) {
-    const res = await verify(email, wrong);
-    assert.equal(res.status, 400, res.text);
-    assert.equal((await otpRow(email)).attempts, n);
-  }
-  // At the limit even the right code no longer works.
-  assert.equal((await verify(email, good)).status, 400);
-  assert.equal((await appRows(email)).length, 0);
-
-  const email2 = emailOf("la5b");
-  assert.equal((await apply(email2)).status, 200);
-  await EmailOtp.update({ expires_at: new Date(Date.now() - 1000) }, { where: { email: email2 } });
-  assert.equal((await verify(email2, lastCode())).status, 400);
-  assert.equal((await appRows(email2)).length, 0);
+test("LA21 a plain student reporting their own loan lost is not blocked by the self rule", async () => {
+  const s = await makeUser("Student");
+  await approveCor(s.user);
+  const r = await readyRequest(s);
+  const res = await call("POST", `/api/borrowed-books/${r.borrowId}/report-lost`, s.token, {});
+  assert.notEqual(res.json?.code, "SELF_ACTION");
 });
 
-test("LA6 verify with the right code creates one Pending application and notifies every active admin", async () => {
-  reset();
-  const tag = "la6";
-  const email = emailOf(tag);
-  assert.equal((await apply(`${PREFIX}LA6@WMSU.edu.ph`)).status, 200);
-  const res = await verify(`${PREFIX}LA6@WMSU.edu.ph`, lastCode());
-  assert.equal(res.status, 201, res.text);
-  assert.deepEqual(res.json, { message: "Application sent. You will get an email once an admin reviews it." });
-  assert.equal(/password|hash/i.test(res.text), false);
-  const rows = await appRows(email);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].status, "Pending");
-  assert.equal(rows[0].email, email);
-  assert.match(rows[0].password_hash, /^\$2/);
-  assert.equal(await otpCount(email), 0);
-  const id = String(rows[0].application_id);
-
-  const audits = await auditRows("LIBRARIAN_APPLICATION_SUBMITTED", id);
-  assert.equal(audits.length, 1);
-  assert.equal(audits[0].actor_user_id, null);
-  assert.equal(JSON.stringify(audits[0]).includes(rows[0].password_hash), false);
-
-  // notifications run after commit; give them a moment
-  const admins = await User.findAll({ where: { role: "Admin", status: "Active" }, attributes: ["user_id"] });
-  assert.ok(admins.length >= 2);
-  for (let i = 0; i < 20; i += 1) {
-    if (await Notification.count({ where: { type: "LIBRARIAN_APPLICATION_SUBMITTED", related_entity_id: id } }) >= admins.length) break;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  for (const a of admins) {
-    const n = await Notification.findOne({ where: { user_id: a.user_id, type: "LIBRARIAN_APPLICATION_SUBMITTED", related_entity_id: id } });
-    assert.ok(n, `admin ${a.user_id} got no notification`);
-    assert.equal(n.title, "New librarian application");
-    assert.equal(n.related_entity_type, "LIBRARIAN_APPLICATION");
-    assert.equal(n.message, `Lia Reyes${stamp} applied to be a librarian.`);
-  }
-  for (const other of [inactiveAdmin, student, circ]) {
-    assert.equal(await Notification.count({ where: { user_id: other.user_id, type: "LIBRARIAN_APPLICATION_SUBMITTED" } }), 0);
-  }
-});
-
-test("LA7 a Pending application blocks apply and verify; concurrent verifies make exactly one", async () => {
-  reset();
-  const first = await submit("la7");
-  assert.equal((await apply(first.email)).status, 409);
-  assert.equal(codes.length, 1);
-  // A code that was already waiting cannot turn into a second Pending application.
-  await EmailOtp.create({
-    email: first.email, otp_hash: await bcrypt.hash("123456", 4), expires_at: new Date(Date.now() + 600000), attempts: 0,
-    resend_count: 1, last_sent_at: new Date(), created_at: new Date(),
-    signup_payload: { purpose: "librarian_application", email: first.email, first_name: "L", last_name: "R", employee_number: "X-1", password_hash: await bcrypt.hash(PASSWORD, 4) },
-  });
-  assert.equal((await verify(first.email, "123456")).status, 409);
-  assert.equal((await appRows(first.email)).length, 1);
-
-  const email = emailOf("la7b");
-  assert.equal((await apply(email)).status, 200);
-  const code = lastCode();
-  const results = await Promise.all([verify(email, code), verify(email, code)]);
-  assert.equal(results.filter((r) => r.status === 201).length, 1);
-  assert.equal(results.filter((r) => r.status >= 400).length, 1);
-  assert.equal((await appRows(email)).length, 1);
-});
-
-// ─── LA8–LA14 admin review ────────────────────────────────────────────────────
-test("LA8 approving creates the librarian with exactly the chosen role and the applicant can sign in", async () => {
-  reset();
-  const a = await submit("la8");
-  const res = await approve(adminToken, a.id, "LIBRARIAN_FULL");
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.emailSent, true);
-  assert.equal(res.json.data.status, "Approved");
-  assert.equal(res.json.data.roleCode, "LIBRARIAN_FULL");
-  assert.equal(/password|hash/i.test(res.text), false);
-  const user = await User.findOne({ where: { email: a.email } });
-  assert.equal(user.role, "Librarian");
-  assert.equal(user.status, "Active");
-  assert.equal(user.email_verified, true);
-  assert.equal((await Librarian.findByPk(user.user_id)).employee_number, a.employeeNumber);
-  assert.deepEqual(await roleCodesOf(user.user_id), ["LIBRARIAN_FULL"]);
-  const login = await http("POST", "/api/auth/login", { body: { email: a.email, password: PASSWORD } });
-  assert.equal(login.status, 200, login.text);
-  const [row] = await appRows(a.email);
-  assert.equal(row.status, "Approved");
-  assert.equal(row.password_hash, null);
-  assert.equal(String(row.user_id), String(user.user_id));
-  assert.equal(String(row.reviewed_by), String(admin.user_id));
-  assert.equal(row.approved_role_code, "LIBRARIAN_FULL");
-  assert.equal(decisions.length, 1);
-  assert.equal(decisions[0].approved, true);
-  assert.equal(decisions[0].to, a.email);
-  assert.equal(decisions[0].loginUrl.endsWith("/login"), true);
-  const audits = await auditRows("LIBRARIAN_APPLICATION_APPROVED", a.id);
-  assert.equal(audits.length, 1);
-  assert.equal(String(audits[0].actor_user_id), String(admin.user_id));
-
-  const b = await submit("la8b");
-  assert.equal((await approve(adminToken, b.id, "LIBRARIAN_CIRCULATION")).status, 200);
-  const userB = await User.findOne({ where: { email: b.email } });
-  assert.deepEqual(await roleCodesOf(userB.user_id), ["LIBRARIAN_CIRCULATION"]);
-});
-
-test("LA9 approving with a missing or unsupported role is 400 and creates nothing", async () => {
-  reset();
-  const a = await submit("la9");
-  for (const roleCode of ["ADMIN", "STUDENT", "librarian_full", "", undefined, 7]) {
-    const res = await http("POST", `/api/admin/librarian-applications/${a.id}/approve`, { token: adminToken, body: roleCode === undefined ? {} : { roleCode } });
-    assert.equal(res.status, 400, `${roleCode}: ${res.text}`);
-  }
-  assert.equal(await userCount(a.email), 0);
-  assert.equal(await Librarian.count({ where: { employee_number: a.employeeNumber } }), 0);
-  assert.equal((await appRows(a.email))[0].status, "Pending");
-  assert.equal(decisions.length, 0);
-});
-
-test("LA10 an application can be decided only once, even concurrently", async () => {
-  reset();
-  const a = await submit("la10");
-  assert.equal((await approve(adminToken, a.id)).status, 200);
-  assert.equal((await approve(adminToken, a.id)).status, 409);
-  assert.equal((await reject(adminToken, a.id, "late")).status, 409);
-  assert.equal((await appRows(a.email))[0].status, "Approved");
-  assert.equal(decisions.length, 1);
-
-  const b = await submit("la10b");
-  const results = await Promise.all([approve(adminToken, b.id), approve(adminToken, b.id)]);
-  assert.equal(results.filter((r) => r.status === 200).length, 1, JSON.stringify(results.map((r) => r.status)));
-  assert.equal(results.filter((r) => r.status === 409).length, 1);
-  assert.equal(await userCount(b.email), 1);
-  assert.equal(await Librarian.count({ where: { employee_number: b.employeeNumber } }), 1);
-
-  const c = await submit("la10c");
-  assert.equal((await reject(adminToken, c.id, "no")).status, 200);
-  assert.equal((await approve(adminToken, c.id)).status, 409);
-  assert.equal(await userCount(c.email), 0);
-});
-
-test("LA11 an account created before approval makes approval 409 and leaves the application Pending", async () => {
-  reset();
-  const a = await submit("la11");
-  await makeUser("la11", "Student");
-  const res = await approve(adminToken, a.id);
-  assert.equal(res.status, 409, res.text);
-  assert.equal((await appRows(a.email))[0].status, "Pending");
-  assert.equal(await userCount(a.email), 1);
-  assert.equal(decisions.length, 0);
-});
-
-test("LA12 an employee number already used by a librarian makes approval 409", async () => {
-  reset();
-  const a = await submit("la12");
-  const holder = await makeUser("la12holder", "Librarian");
-  await Librarian.create({ user_id: holder.user_id, employee_number: a.employeeNumber });
-  const res = await approve(adminToken, a.id);
-  assert.equal(res.status, 409, res.text);
-  assert.equal(await userCount(a.email), 0);
-  assert.equal((await appRows(a.email))[0].status, "Pending");
-  assert.equal(decisions.length, 0);
-});
-
-test("LA13 rejecting needs a reason, stores it, drops the hash and emails it escaped", async () => {
-  reset();
-  const a = await submit("la13");
-  for (const reason of [undefined, "", "   ", "x".repeat(501)]) {
-    const res = await reject(adminToken, a.id, reason);
-    assert.equal(res.status, 400, `${String(reason).slice(0, 5)}: ${res.text}`);
-  }
-  assert.equal((await appRows(a.email))[0].status, "Pending");
-  const res = await reject(adminToken, a.id, "  <b>Missing ID</b>  ");
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.emailSent, true);
-  assert.equal(res.json.data.status, "Rejected");
-  assert.equal(res.json.data.reason, "<b>Missing ID</b>");
-  const [row] = await appRows(a.email);
-  assert.equal(row.status, "Rejected");
-  assert.equal(row.review_reason, "<b>Missing ID</b>");
-  assert.equal(row.password_hash, null);
-  assert.equal(String(row.reviewed_by), String(admin.user_id));
-  assert.equal(await userCount(a.email), 0);
-  assert.equal(decisions.length, 1);
-  assert.equal(decisions[0].approved, false);
-  assert.equal(decisions[0].reason, "<b>Missing ID</b>");
-  assert.equal((await auditRows("LIBRARIAN_APPLICATION_REJECTED", a.id)).length, 1);
-
-  const { html, subject } = buildLibrarianApplicationDecisionEmail({ firstName: "<i>Li</i>", approved: false, reason: "<b>Missing ID</b>" });
-  assert.equal(html.includes("&lt;b&gt;Missing ID&lt;/b&gt;"), true);
-  assert.equal(html.includes("<b>"), false);
-  assert.equal(html.includes("<i>"), false);
-  assert.equal(subject, "Update on your Prestar librarian application");
-  const ok = buildLibrarianApplicationDecisionEmail({ firstName: "Li", approved: true, loginUrl: "http://x.test/login" });
-  assert.equal(ok.subject, "Your Prestar librarian application was approved");
-  assert.equal(ok.html.includes("http://x.test/login"), true);
-});
-
-test("LA14 a failing decision email never undoes the decision", async () => {
-  reset();
-  failures.decision = true;
-  const a = await submit("la14");
-  const res = await approve(adminToken, a.id);
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.emailSent, false);
-  assert.equal(res.json.data.status, "Approved");
-  assert.equal(await userCount(a.email), 1);
-  assert.equal((await appRows(a.email))[0].status, "Approved");
-  const b = await submit("la14b");
-  const rej = await reject(adminToken, b.id, "nope");
-  assert.equal(rej.status, 200);
-  assert.equal(rej.json.emailSent, false);
-  assert.equal((await appRows(b.email))[0].status, "Rejected");
-});
-
-// ─── LA15–LA18 access, list, re-apply, login ──────────────────────────────────
-test("LA15 admin endpoints need USER_MANAGE", async () => {
-  reset();
-  const a = await submit("la15");
-  const calls = [
-    ["GET", "/api/admin/librarian-applications", undefined],
-    ["POST", `/api/admin/librarian-applications/${a.id}/approve`, { roleCode: "LIBRARIAN_FULL" }],
-    ["POST", `/api/admin/librarian-applications/${a.id}/reject`, { reason: "no" }],
-  ];
-  for (const [method, url, body] of calls) {
-    assert.equal((await http(method, url, { body })).status, 401, `anon ${url}`);
-    assert.equal((await http(method, url, { body, token: studentToken })).status, 403, `student ${url}`);
-    assert.equal((await http(method, url, { body, token: librarianToken })).status, 403, `librarian ${url}`);
-  }
-  assert.equal((await appRows(a.email))[0].status, "Pending");
-  assert.equal(await userCount(a.email), 0);
-});
-
-test("LA16 list filters by status, pages with meta and never leaks a password", async () => {
-  reset();
-  const p1 = await submit("la16a");
-  const p2 = await submit("la16b");
-  const rej = await submit("la16c");
-  assert.equal((await reject(adminToken, rej.id, "Not staff")).status, 200);
-  const appr = await submit("la16d");
-  assert.equal((await approve(adminToken, appr.id, "LIBRARIAN_CIRCULATION")).status, 200);
-  await sequelize.query("UPDATE librarian_applications SET submitted_at = now() + interval '1 day' WHERE application_id = :id", { replacements: { id: p2.id } });
-
-  const list = (qs = "") => http("GET", `/api/admin/librarian-applications${qs}`, { token: adminToken });
-  const dflt = await list();
-  assert.equal(dflt.status, 200, dflt.text);
-  assert.ok(dflt.json.data.every((x) => x.status === "Pending"));
-  const ids = dflt.json.data.map((x) => x.id);
-  assert.ok(ids.includes(p1.id) && ids.includes(p2.id));
-  assert.ok(!ids.includes(rej.id) && !ids.includes(appr.id));
-  assert.ok(ids.indexOf(p2.id) < ids.indexOf(p1.id), "newest first");
-  const pendingTotal = await LibrarianApplication.count({ where: { status: "Pending" } });
-  assert.deepEqual(dflt.json.meta, { page: 1, pageSize: 20, total: pendingTotal });
-  const shape = dflt.json.data.find((x) => x.id === p1.id);
-  assert.deepEqual(Object.keys(shape).sort(), ["email", "employeeNumber", "firstName", "id", "lastName", "reason", "reviewedAt", "reviewedBy", "roleCode", "status", "submittedAt", "userId"]);
-  assert.equal(shape.reviewedBy, null);
-
-  const rejected = await list("?status=Rejected&pageSize=100");
-  const rr = rejected.json.data.find((x) => x.id === rej.id);
-  assert.ok(rejected.json.data.every((x) => x.status === "Rejected"));
-  assert.equal(rr.reason, "Not staff");
-  assert.deepEqual(rr.reviewedBy, { id: String(admin.user_id), name: `${admin.first_name} ${admin.last_name}` });
-  assert.ok(rr.reviewedAt);
-  const approved = await list("?status=Approved&pageSize=100");
-  const ar = approved.json.data.find((x) => x.id === appr.id);
-  assert.equal(ar.roleCode, "LIBRARIAN_CIRCULATION");
-  assert.ok(ar.userId);
-
-  const all = await list("?status=all&pageSize=100");
-  assert.equal(all.json.meta.total, await LibrarianApplication.count());
-  const paged = await list("?status=all&page=2&pageSize=1");
-  assert.deepEqual(paged.json.meta, { page: 2, pageSize: 1, total: all.json.meta.total });
-  assert.equal(paged.json.data.length, 1);
-  assert.equal(paged.json.data[0].id, all.json.data[1].id);
-
-  for (const res of [dflt, rejected, approved, all, paged]) assert.equal(/password|hash|\$2[aby]\$/i.test(res.text), false);
-  assert.equal((await list("?status=bogus")).status, 400);
-  assert.equal((await list("?page=0")).status, 400);
-  assert.equal((await list("?page=abc")).status, 400);
-});
-
-test("LA17 a rejected person can apply and verify again", async () => {
-  reset();
-  const a = await submit("la17");
-  assert.equal((await reject(adminToken, a.id, "Resubmit with the right ID")).status, 200);
-  assert.equal((await apply(a.email, { employeeNumber: a.employeeNumber })).status, 200);
-  assert.equal((await verify(a.email, lastCode())).status, 201);
-  const rows = await appRows(a.email);
-  assert.deepEqual(rows.map((r) => r.status).sort(), ["Pending", "Rejected"]);
-});
-
-test("LA18 an applicant cannot sign in while Pending or after rejection", async () => {
-  reset();
-  const a = await submit("la18");
-  const pending = await http("POST", "/api/auth/login", { body: { email: a.email, password: PASSWORD } });
-  assert.equal(pending.status, 401, pending.text);
-  assert.equal((await reject(adminToken, a.id, "no")).status, 200);
-  const rejected = await http("POST", "/api/auth/login", { body: { email: a.email, password: PASSWORD } });
-  assert.equal(rejected.status, 401, rejected.text);
-});
-
-// ─── extra: delivery failure and resend ───────────────────────────────────────
-test("LA19 a code that cannot be emailed is 503 and leaves no row; resend restores the old code on failure", async () => {
-  reset();
-  const email = emailOf("la19");
-  failures.code = true;
-  assert.equal((await apply(email)).status, 503);
-  assert.equal(await otpCount(email), 0);
-  failures.code = false;
-
-  assert.equal((await apply(email)).status, 200);
-  const resend = () => http("POST", "/api/auth/librarian-applications/resend", { body: { email } });
-  const tooSoon = await resend();
-  assert.equal(tooSoon.status, 429);
-  const old = (await otpRow(email)).otp_hash;
-  await EmailOtp.update({ last_sent_at: new Date(Date.now() - 200000) }, { where: { email } });
-  failures.code = true;
-  assert.equal((await resend()).status, 503);
-  assert.equal((await otpRow(email)).otp_hash, old);
-  failures.code = false;
-  const ok = await resend();
-  assert.equal(ok.status, 200, ok.text);
-  assert.equal(ok.json.cooldownSeconds, signupOtpPolicy.cooldownMs / 1000);
-  assert.equal(codes.length, 2);
-  assert.equal((await verify(email, lastCode())).status, 201);
-});
-
-test("LA99 cleanup", async () => {
-  setLibrarianApplicationMailer(null);
-  await cleanup();
-  assert.equal(await LibrarianApplication.count({ where: sequelize.literal(`email LIKE '${LIKE}'`) }), 0);
+// The shared preload closes the pool in its own after() hook, so cleanup runs as the last test.
+test("cleanup", async () => {
+  const ids = users.map((u) => u.user_id);
+  const bookIds = books.map((b) => b.book_id);
+  const loans = await BorrowedBook.findAll({ where: { book_id: bookIds }, attributes: ["borrow_id"] });
+  await sequelize.query("DELETE FROM payments WHERE penalty_id IN (SELECT penalty_id FROM penalties WHERE borrow_id IN (:b))", { replacements: { b: loans.map((l) => l.borrow_id).concat(0) } });
+  await Penalty.destroy({ where: { borrow_id: loans.map((l) => l.borrow_id) } });
+  await sequelize.query("DELETE FROM notifications WHERE related_entity_type = 'LIBRARIAN_APPLICATION' AND user_id IN (:ids)", { replacements: { ids } });
+  await Notification.destroy({ where: { user_id: { [Op.in]: ids } } });
+  await LibrarianApplication.destroy({ where: { user_id: ids } });
+  await StudentVerification.destroy({ where: { user_id: ids } });
+  await sequelize.query("DELETE FROM returned_books WHERE borrow_id IN (:b)", { replacements: { b: loans.map((l) => l.borrow_id).concat(0) } });
+  await BorrowedBook.destroy({ where: { book_id: bookIds } });
+  await BorrowRequest.destroy({ where: { book_id: bookIds } });
+  await BookCopy.destroy({ where: { book_id: bookIds } });
+  await Book.destroy({ where: { book_id: bookIds } });
+  await sequelize.query("DELETE FROM audit_logs WHERE actor_user_id IN (:ids)", { replacements: { ids } });
+  await sequelize.query("DELETE FROM user_roles WHERE user_id IN (:ids)", { replacements: { ids } });
+  await Librarian.destroy({ where: { user_id: ids } });
+  await Student.destroy({ where: { user_id: ids } });
+  await User.destroy({ where: { user_id: ids } });
+  await author.destroy();
+  await category.destroy();
 });

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Interest, LoginRequest, SessionUser, UpdateInterestsRequest } from "@/types";
+import type { Interest, LoginRequest, SessionUser, UpdateInterestsRequest, UserRole } from "@/types";
 import * as authService from "@/services/authService";
 import { UNAUTHENTICATED_EVENT } from "@/services/apiClient";
 import { clearBookCatalogSnapshot } from "@/features/books/catalogSnapshot";
@@ -19,6 +19,11 @@ export interface AuthContextValue {
   interests: Interest[] | null;
   interestsStatus: InterestsStatus;
   interestsError: string | null;
+  /** Account types this login holds. */
+  accountTypes: UserRole[];
+  /** The role the app uses for layouts, nav, guards and home path. `user.role` below is this value. */
+  activeRole: UserRole | null;
+  switchRole: (role: UserRole) => void;
   login: (req: LoginRequest) => Promise<SessionUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -26,15 +31,35 @@ export interface AuthContextValue {
   updateInterests: (request: UpdateInterestsRequest) => Promise<Interest[]>;
 }
 
+const roleKey = (id: string) => `prestar.activeRole.${id}`;
+
+/** The stored choice if the account still holds it, else the primary role. */
+export function resolveActiveRole(user: SessionUser): UserRole {
+  let stored: string | null = null;
+  try { stored = localStorage.getItem(roleKey(user.id)); } catch { /* storage blocked */ }
+  const held = user.accountTypes ?? [user.role];
+  return held.find((t) => t === stored) ?? user.role;
+}
+
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [rawUser, setUser] = useState<SessionUser | null>(null);
+  const [chosen, setChosen] = useState<{ id: string; role: UserRole } | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [interests, setInterests] = useState<Interest[] | null>(null);
   const [interestsStatus, setInterestsStatus] = useState<InterestsStatus>("not-required");
   const [interestsError, setInterestsError] = useState<string | null>(null);
+  // Everything downstream reads `user.role`, so it carries the active role; the primary one stays in rawUser.
+  const activeRole = rawUser ? (chosen?.id === rawUser.id && (rawUser.accountTypes ?? [rawUser.role]).includes(chosen.role) ? chosen.role : resolveActiveRole(rawUser)) : null;
+  const user = useMemo(() => (rawUser && activeRole ? { ...rawUser, role: activeRole } : null), [rawUser, activeRole]);
+  const accountTypes = rawUser?.accountTypes ?? (rawUser ? [rawUser.role] : []);
+  const switchRole = useCallback((role: UserRole) => {
+    if (!rawUser || !(rawUser.accountTypes ?? [rawUser.role]).includes(role)) return;
+    try { localStorage.setItem(roleKey(rawUser.id), role); } catch { /* storage blocked */ }
+    setChosen({ id: rawUser.id, role });
+  }, [rawUser]);
   // Newest request wins, so a slow refresh can never overwrite a newer login or logout.
   const seq = useRef(0);
   const interestsSeq = useRef(0);
@@ -144,6 +169,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
+    accountTypes,
+    activeRole,
+    switchRole,
     status,
     sessionError,
     interests,
@@ -154,6 +182,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh,
     refreshInterests,
     updateInterests,
-  }), [user, status, sessionError, interests, interestsStatus, interestsError, login, logout, refresh, refreshInterests, updateInterests]);
+  }), [user, accountTypes, activeRole, switchRole, status, sessionError, interests, interestsStatus, interestsError, login, logout, refresh, refreshInterests, updateInterests]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

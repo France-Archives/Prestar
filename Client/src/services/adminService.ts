@@ -509,14 +509,17 @@ function parseApplication(v: unknown): LibrarianApplication {
   const by = v.reviewedBy;
   if (
     typeof v.id !== "string" || typeof v.email !== "string" || typeof v.firstName !== "string"
-    || typeof v.lastName !== "string" || typeof v.employeeNumber !== "string"
+    || typeof v.lastName !== "string" || !nullableString(v.employeeNumber ?? null)
+    || !nullableString(v.studentNumber ?? null) || !nullableString(v.note ?? null)
     || !["Pending", "Approved", "Rejected"].includes(String(v.status))
     || typeof v.submittedAt !== "string" || !nullableString(v.reviewedAt)
     || !nullableString(v.reason) || !nullableString(v.roleCode) || !nullableString(v.userId)
     || !(by === null || (isObj(by) && typeof by.id === "string" && typeof by.name === "string"))
   ) return bad();
   return {
-    id: v.id, email: v.email, firstName: v.firstName, lastName: v.lastName, employeeNumber: v.employeeNumber,
+    id: v.id, email: v.email, firstName: v.firstName, lastName: v.lastName,
+    studentNumber: (v.studentNumber as string | null) ?? null, note: (v.note as string | null) ?? null,
+    employeeNumber: (v.employeeNumber as string | null) ?? null,
     status: v.status as ApplicationStatus, submittedAt: v.submittedAt, reviewedAt: v.reviewedAt as string | null,
     reviewedBy: by === null ? null : { id: (by as { id: string }).id, name: (by as { name: string }).name },
     reason: v.reason as string | null, roleCode: v.roleCode as string | null, userId: v.userId as string | null,

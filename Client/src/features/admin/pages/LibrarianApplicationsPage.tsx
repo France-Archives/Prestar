@@ -91,7 +91,7 @@ export default function LibrarianApplicationsPage() {
 
   const done = ({ application, emailSent }: ApplicationReviewResult) => {
     const approved = application.status === "Approved";
-    const text = approved ? `Approved — ${application.email} can now sign in.` : "Application rejected.";
+    const text = approved ? `Approved — ${application.email} now has librarian access.` : "Application rejected.";
     if (emailSent) toast.success(text);
     else toast.info(`${text.replace(/\.$/, "")}, but the email could not be sent.`);
     setReview(null);
@@ -101,7 +101,8 @@ export default function LibrarianApplicationsPage() {
   const columns: Column<LibrarianApplication>[] = [
     { key: "name", header: "Name", render: (a) => `${a.firstName} ${a.lastName}` },
     { key: "email", header: "Email" },
-    { key: "employeeNumber", header: "Employee no." },
+    { key: "studentNumber", header: "Student no." },
+    { key: "note", header: "Note", render: (a) => a.note ?? "-" },
     { key: "submittedAt", header: "Submitted", render: (a) => formatDate(a.submittedAt) },
     ...(tab === "Pending"
       ? [{
@@ -123,7 +124,7 @@ export default function LibrarianApplicationsPage() {
 
   return (
     <div className="page">
-      <PageHero title="Librarian applications" description="People who applied to be librarians. Approving creates the account." compact />
+      <PageHero title="Librarian applications" description="Students who asked for librarian access. Approving adds the role to their account." compact />
       <Tabs<ApplicationStatus> tabs={TABS} active={tab} onChange={(t) => { setTab(t); setPage(1); }} ariaLabel="Application status" />
       {list.loading && !list.data ? (
         <LoadingState rows={4} />

@@ -30,7 +30,7 @@ const P = {
   NotFound: page(() => import("@/features/public-site/pages/NotFoundPage")),
   // auth
   Login: page(() => import("@/features/auth/pages/LoginPage")),
-  ApplyLibrarian: page(() => import("@/features/auth/pages/LibrarianApplicationPage")),
+  ApplyLibrarian: page(() => import("@/features/student/pages/ApplyLibrarianPage")),
   Signup: page(() => import("@/features/auth/pages/SignupPage")),
   VerifyEmail: page(() => import("@/features/auth/pages/VerifyEmailPage")),
   VerificationPending: page(() => import("@/features/auth/pages/VerificationPendingPage")),
@@ -128,6 +128,7 @@ export const studentRoutes: RouteObject[] = [
   { path: "cor", element: el(P.StudentVerification) },
   { path: "cor/upload", element: el(P.UploadCOR) },
   { path: "profile", element: el(P.StudentProfile) },
+  { path: "apply-librarian", element: el(P.ApplyLibrarian) },
   { path: "settings", element: el(P.Settings) },
   { path: "notifications", element: el(P.Notifications) },
 ];
@@ -238,7 +239,6 @@ export const router = createBrowserRouter([
     children: [
       { path: ROUTES.login, element: el(P.Login) },
       { path: ROUTES.signup, element: el(P.Signup) },
-      { path: ROUTES.applyLibrarian, element: el(P.ApplyLibrarian) },
       { path: ROUTES.forgotPassword, element: el(P.ForgotPassword) },
     ],
   },

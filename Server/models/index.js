@@ -165,7 +165,7 @@ User.hasMany(AuditLog, { foreignKey: "actor_user_id", as: "auditLogs" });
 
 // Librarian applications
 LibrarianApplication.belongsTo(User, { as: "reviewer", foreignKey: "reviewed_by" });
-LibrarianApplication.belongsTo(User, { as: "account", foreignKey: "user_id" });
+LibrarianApplication.belongsTo(User, { as: "applicant", foreignKey: "user_id" });
 
 // RBAC: users have many roles, roles have many permissions
 User.belongsToMany(Role, { through: UserRole, foreignKey: "user_id", otherKey: "role_id", as: "roles" });
