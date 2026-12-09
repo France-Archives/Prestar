@@ -256,7 +256,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             </span>
           </Link>
           {!isStudent && (
-            <span className="badge badge-neutral">{user.role}</span>
+            <span className="badge badge-neutral app-header__role-badge">{user.role}</span>
           )}
         </div>
 
@@ -301,7 +301,7 @@ export default function AppNavbar({ collapsed, drawerOpen, isDesktop, onToggleMe
             >
               <BookCopy size={20} strokeWidth={1.8} aria-hidden="true" />
               {borrowListCount > 0 && (
-                <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber px-1 text-[10px] font-bold leading-none text-forest-deep">
+                <b className="app-header__borrow-badge" aria-hidden="true">
                   {borrowListCount > 99 ? "99+" : borrowListCount}
                 </b>
               )}

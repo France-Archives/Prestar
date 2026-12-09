@@ -329,7 +329,7 @@ export default function AdminSidebarNav({
       {/* Dashboard (single) */}
       <Link
         to={dashboardRoute}
-        aria-label={isRail ? "Dashboard" : undefined}
+        aria-label="Dashboard"
         className={`app-nav-item admin-nav-top-item${isDashboardActive ? " is-active" : ""}`}
         onClick={handleLinkClick}
         {...tipHandlers("Dashboard", dashboardRoute)}
@@ -342,7 +342,7 @@ export default function AdminSidebarNav({
       {isStudent && (
         <Link
           to={S.books}
-          aria-label={isRail ? "Find books" : undefined}
+          aria-label="Find books"
           className={`app-nav-item admin-nav-top-item${isFindBooksActive ? " is-active" : ""}`}
           onClick={handleLinkClick}
           {...tipHandlers("Find books", S.books)}
@@ -370,7 +370,7 @@ export default function AdminSidebarNav({
               className={`app-nav-item app-nav-group-trigger${hasActiveChild && !isOpen ? " is-active" : ""}${hasActiveChild && isOpen ? " is-group-active" : ""}`}
               aria-expanded={isRail ? flyout?.groupId === group.id : isOpen}
               aria-controls={isRail ? undefined : panelId}
-              aria-label={isRail ? group.label : undefined}
+              aria-label={group.label}
               onClick={(e) => {
                 if (isRail) {
                   if (flyout?.groupId === group.id) setFlyout(null);
@@ -410,6 +410,7 @@ export default function AdminSidebarNav({
                         <Link
                           to={item.to}
                           tabIndex={isOpen ? 0 : -1}
+                          aria-label={item.label}
                           aria-current={active ? "page" : undefined}
                           className={`admin-nav-sublink${active ? " is-active" : ""}`}
                           onMouseEnter={() => prefetchRoute(item.to.split("?")[0])}
@@ -437,7 +438,7 @@ export default function AdminSidebarNav({
       {showLibrarianCor && (
         <Link
           to={T.corReview}
-          aria-label={isRail ? "Registration review" : undefined}
+          aria-label="Registration review"
           className={`app-nav-item admin-nav-top-item${isCorActive ? " is-active" : ""}`}
           onClick={handleLinkClick}
           {...tipHandlers("Registration review", T.corReview)}
@@ -457,7 +458,7 @@ export default function AdminSidebarNav({
         <>
           <Link
             to={S.cor}
-            aria-label={isRail ? "Registration (COR)" : undefined}
+            aria-label="Registration (COR)"
             className={`app-nav-item admin-nav-top-item${isStudentCorActive ? " is-active" : ""}`}
             onClick={handleLinkClick}
             {...tipHandlers("Registration (COR)", S.cor)}
@@ -470,7 +471,7 @@ export default function AdminSidebarNav({
           </Link>
           <Link
             to={S.penalties}
-            aria-label={isRail ? "Fines" : undefined}
+            aria-label="Fines"
             className={`app-nav-item admin-nav-top-item${isStudentFinesActive ? " is-active" : ""}`}
             onClick={handleLinkClick}
             {...tipHandlers("Fines", S.penalties)}

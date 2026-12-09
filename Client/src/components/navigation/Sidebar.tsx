@@ -87,6 +87,7 @@ export default function Sidebar({ collapsed, drawerOpen, isDesktop, onCloseDrawe
           <button
             type="button"
             className="app-nav-item app-nav-item--danger"
+            aria-label="Sign out"
             onClick={() => signOutConfirmation.ask({
               title: "Sign out?",
               message: "You will be signed out of this session and returned to the login page.",

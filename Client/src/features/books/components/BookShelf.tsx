@@ -485,7 +485,7 @@ export default function BookShelf({
           >
             <div className="bshelf__stage">
               <ul className="bshelf__books">
-                <AnimatePresence initial={false} mode="popLayout">
+                <AnimatePresence initial={false} mode="sync">
                   {row.map((item, idx) => {
                     const enterDelay = reducedMotion ? 0 : Math.max(0, idx - prevPerRowRef.current) * STAGGER_STEP;
                     const exitDelay = reducedMotion ? 0 : Math.max(0, rowLen - 1 - idx) * STAGGER_STEP;
@@ -523,7 +523,7 @@ export default function BookShelf({
               <div className="bshelf__front" aria-hidden="true" />
             </div>
             <ul className="bshelf__labels">
-              <AnimatePresence initial={false} mode="popLayout">
+              <AnimatePresence initial={false} mode="sync">
                 {row.map((item, idx) => {
                   const enterDelay = reducedMotion ? 0 : Math.max(0, idx - prevPerRowRef.current) * STAGGER_STEP;
                   const exitDelay = reducedMotion ? 0 : Math.max(0, rowLen - 1 - idx) * STAGGER_STEP;

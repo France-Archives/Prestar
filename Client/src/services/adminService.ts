@@ -182,8 +182,14 @@ export interface AdminStudentDetails {
 /** Composed view for the student details page (profile + COR + loans + fines + live penalty check). */
 export async function getStudentDetails(studentId: UUID): Promise<AdminStudentDetails> {
   try {
-    const response = await apiGet<AdminStudentDetails>(`/admin/students/${encodeURIComponent(studentId)}`);
-    return response;
+    const res = await apiClient.get<AdminStudentDetails | { data?: AdminStudentDetails }>(
+      `/admin/students/${encodeURIComponent(studentId)}`,
+    );
+    const body = res.data;
+    if (body && typeof body === "object" && "data" in body && body.data) {
+      return body.data;
+    }
+    return body as AdminStudentDetails;
   } catch (error) {
     throw toApiError(error);
   }

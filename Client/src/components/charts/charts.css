@@ -173,6 +173,14 @@
   color: var(--color-forest-deep, #07352c);
 }
 
+@media (max-width: 767.98px) {
+  .chart-legend__item {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+}
+
 .chart-legend__dot {
   width: 8px;
   height: 8px;

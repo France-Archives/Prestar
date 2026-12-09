@@ -60,12 +60,17 @@ export default function UserManagementTable({ rows, currentUserId, onChangeStatu
       render: (u) => {
         const account = asAccountRow(u);
         if (!account) return null;
-        const studentId = "studentId" in u ? u.studentId : null;
+        const isStudent = u.role === "STUDENT" || u.role === "Student";
+        const studentId = ("studentId" in u && u.studentId) ? u.studentId : (isStudent ? account.id : null);
         return (
           <div className="row-actions">
             {studentId && (
-              <Link to={ROUTES.admin.studentDetails(studentId)} className="btn btn-ghost btn-sm" style={{ textDecoration: "none" }}>
-                Details
+              <Link
+                to={ROUTES.admin.studentDetails(studentId)}
+                className="btn btn-ghost btn-sm"
+                style={{ textDecoration: "none", minHeight: 44 }}
+              >
+                View details
               </Link>
             )}
             {onEditRoles && (

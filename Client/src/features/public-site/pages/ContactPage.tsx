@@ -12,7 +12,7 @@ export default function ContactPage() {
           <div><dt>Email</dt><dd>library@university.edu (placeholder)</dd></div>
           <div><dt>Phone</dt><dd>To be confirmed</dd></div>
         </dl>
-        <p className="subtle">Fines, returns and book pickups are handled in person at the library desk.</p>
+        <p className="subtle">Returns and book pickups are handled in person at the library desk. Fines can be paid online or at the library counter.</p>
       </div>
     </div>
   );

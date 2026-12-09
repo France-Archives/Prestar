@@ -12,6 +12,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { getActivityLast7Days, getActivityLastNDays, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
 
 const toId = (value) => String(value);
@@ -85,7 +86,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
       requestId: toId(r.request_id),
       reservationId: null,
       student: studentRef(r.student?.user ?? {}, r.student),
-      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: toCoverUrl(r.book_id, r.book?.cover_image) },
       copy: copy
         ? {
             id: toId(copy.copy_id),
@@ -129,7 +130,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
         firstName: r.student?.first_name ?? "",
         lastName: r.student?.last_name ?? "",
       },
-      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: toCoverUrl(r.book_id, r.book?.cover_image) },
       copy: { id: "", barcode: "", section: null, shelfCode: null, levelOrRow: null, locationNotes: null, shelfLocation: null },
       requestedDurationDays: null,
       approvedAt: null,

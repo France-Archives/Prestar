@@ -1438,27 +1438,50 @@
   }
 
   .table tbody tr {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
   }
 
   .table tbody tr > td {
     min-width: 0;
-    grid-column: auto;
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .table tbody tr > td::before {
+    flex: 0 0 auto;
+    max-width: 45%;
     text-align: left;
+    white-space: normal;
+  }
+
+  .table tbody tr > td > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .table tbody tr > td[data-primary="true"] {
+    display: block;
     grid-column: 1;
     grid-row: 1;
     border-bottom: 0;
     font-weight: 600;
+    text-align: left;
   }
 
   .table tbody tr > td[data-status="true"] {
+    display: flex;
     grid-column: 2;
     grid-row: 1;
-    justify-items: end;
+    justify-content: flex-end;
+    align-items: flex-start;
     border-bottom: 0;
     text-align: right;
   }
@@ -1472,20 +1495,45 @@
     display: none;
   }
 
-  .table tbody tr > td[data-actions="true"] {
+  .table tbody tr > td[data-actions="true"],
+  .table tbody tr > td.table-actions-cell,
+  .table tbody tr > td:has(> .row-actions) {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 1 / -1;
     justify-content: stretch;
     gap: 8px;
+    padding-top: 10px;
     border-bottom: 0;
+    text-align: left;
   }
 
-  .table tbody tr > td[data-actions="true"] .btn {
+  .table tbody tr > td[data-actions="true"]::before,
+  .table tbody tr > td.table-actions-cell::before,
+  .table tbody tr > td:has(> .row-actions)::before {
+    display: none;
+  }
+
+  .table tbody tr > td[data-actions="true"] .table-actions,
+  .table tbody tr > td.table-actions-cell .table-actions,
+  .table tbody tr > td .row-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: stretch;
+    gap: 8px;
+  }
+
+  .table tbody tr > td[data-actions="true"] .btn,
+  .table tbody tr > td.table-actions-cell .btn,
+  .table tbody tr > td .row-actions .btn {
+    flex: 1 1 auto;
     min-height: 44px;
+    justify-content: center;
   }
 
   .table tbody tr > td[data-nowrap="true"] {
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .stat-strip {
@@ -6110,4 +6158,118 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
 
 .handover-modal-tracker .book-tracker__sub {
   font-size: 0.64rem;
+}
+
+/* ---------- Mobile inputs (>=16px, prevents iOS zoom) & >=44px touch targets ---------- */
+@media (max-width: 767.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea,
+  .input,
+  .select {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+
+  .input-wrap .input {
+    padding-right: 48px;
+  }
+
+  .input-wrap__toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    right: 2px;
+  }
+
+  .back-btn,
+  .app-main .back-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .btn,
+  .btn-sm,
+  .btn-xs,
+  .custom-select__trigger,
+  .pill-filter,
+  .filter-pill,
+  .status-pill,
+  .sub-pill,
+  .toolbar-pills button,
+  .filter-pills button,
+  .segmented button,
+  .tab-bar button,
+  [role="tab"],
+  .settings-topic-tab,
+  .settings-group-tab,
+  .settings-stepper__btn,
+  .setting-stepper__btn,
+  .notif-item__read-btn,
+  .notification-item__read,
+  .notif-filter-btn,
+  .notifications-toolbar button,
+  .chart-legend__item,
+  .chart-toggle button,
+  .chart-range button,
+  .chart-pills button {
+    height: auto !important;
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+
+  .custom-select__trigger {
+    font-size: 16px !important;
+  }
+
+  .settings-stepper__btn,
+  .setting-stepper__btn,
+  .notification-item__read {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep checkbox visual size unchanged while expanding tappable hit area to ~44x44 */
+  input[type="checkbox"] {
+    position: relative;
+  }
+  input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+
+  /* Ensure mobile card action cells override desktop width:1% / nowrap / flex-end */
+  .table td[data-actions="true"],
+  .table td.table-actions-cell,
+  .table td:has(> .row-actions) {
+    width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+  .table td[data-actions="true"] > .table-actions,
+  .table td[data-actions="true"] > .row-actions,
+  .table td[data-actions="true"] > .manage-books-actions,
+  .table td.table-actions-cell > .table-actions,
+  .table td.table-actions-cell > .row-actions,
+  .table td > .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 8px;
+    white-space: normal;
+  }
+  .table td[data-actions="true"] .btn,
+  .table td.table-actions-cell .btn,
+  .table td > .row-actions .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
