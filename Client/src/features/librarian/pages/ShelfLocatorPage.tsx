@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { ROUTES } from "@/app/routeConfig";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, CheckCircle2, ChevronDown, MapPinned, PackageCheck, X } from "lucide-react";
 import Button from "@/components/common/Button";
@@ -230,6 +232,7 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
       setBusy(false);
     }
   };
+  const noShelves = (overview.data?.shelves.length ?? 0) === 0;
   const saveBulk = async () => {
     if (!selected.length || !newShelf.trim() || submitting.current) return;
     submitting.current = true;
@@ -449,6 +452,7 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
             <option value="">Choose a shelf</option>
             {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
           </SelectField>
+          {noShelves && <Alert kind="info">Add a shelf first on <Link to={`${ROUTES.staff.books}?tab=shelf-list`}>Books → Shelves</Link>.</Alert>}
           {saveError && <Alert kind="error">{saveError}</Alert>}
         </Modal>
       )}
@@ -465,11 +469,11 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
             </>
           }
         >
-          <label className="field" htmlFor="bulk-shelf">
-            <span className="label">Shelf location</span>
-            <input id="bulk-shelf" className="input" list="shelf-options" value={newShelf} onChange={(event) => setNewShelf(event.target.value)} required />
-            <datalist id="shelf-options">{(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name} />)}</datalist>
-          </label>
+          <SelectField label="Shelf location" value={newShelf} onChange={(event) => setNewShelf(event.target.value)} required>
+            <option value="">Choose a shelf</option>
+            {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
+          </SelectField>
+          {noShelves && <Alert kind="info">Add a shelf first on <Link to={`${ROUTES.staff.books}?tab=shelf-list`}>Books → Shelves</Link>.</Alert>}
         </Modal>
       )}
 

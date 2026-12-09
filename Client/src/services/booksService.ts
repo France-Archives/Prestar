@@ -40,6 +40,7 @@ export interface ShelfCopy {
 }
 
 export interface ShelfSummary {
+  id: string | null;
   shelfLocation: string | null;
   name: string;
   totalCopies: number;
@@ -123,6 +124,7 @@ function mapShelfSummary(value: unknown): ShelfSummary {
     throw new ApiError("UNKNOWN", "The Server returned an invalid shelf summary.");
   }
   return {
+    id: typeof value.id === "number" || typeof value.id === "string" ? String(value.id) : null,
     shelfLocation: typeof value.shelfLocation === "string" ? value.shelfLocation : null,
     name: value.name,
     totalCopies: Number(value.totalCopies),
@@ -192,6 +194,41 @@ export async function listShelfOverview(): Promise<ShelfOverview> {
       totalShelves: Number(body.totalShelves),
       unassigned: mapShelfSummary(body.unassigned),
     };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export interface ShelfRecord { id: string; name: string; copyCount: number }
+
+function mapShelfRecord(value: unknown): ShelfRecord {
+  if (!isRecord(value) || !positiveId(value.id) || typeof value.name !== "string" || !Number.isSafeInteger(value.copyCount)) {
+    throw new ApiError("UNKNOWN", "The Server returned an invalid shelf.");
+  }
+  return { id: String(value.id), name: value.name, copyCount: Number(value.copyCount) };
+}
+
+export async function createShelf(name: string): Promise<ShelfRecord> {
+  if (!name.trim()) fail("VALIDATION_ERROR", "Enter a shelf name.", 422);
+  try {
+    return mapShelfRecord(await apiPost<unknown>("/shelf-locator/shelves", { name: name.trim() }));
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function renameShelf(id: string, name: string): Promise<ShelfRecord> {
+  if (!name.trim()) fail("VALIDATION_ERROR", "Enter a shelf name.", 422);
+  try {
+    return mapShelfRecord(await apiPatch<unknown>(`/shelf-locator/shelves/${apiId(id, "Shelf id")}`, { name: name.trim() }));
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function deleteShelf(id: string): Promise<void> {
+  try {
+    await apiClient.delete(`/shelf-locator/shelves/${apiId(id, "Shelf id")}`);
   } catch (error) {
     throw toApiError(error);
   }

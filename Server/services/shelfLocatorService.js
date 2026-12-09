@@ -11,6 +11,7 @@ import {
 } from "../models/index.js";
 import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
+import { resolveShelfName } from "./shelfService.js";
 
 const bookCopyIncludes = [
   {
@@ -357,16 +358,18 @@ export async function getBooksWithShelfCopies({
  * Returns a list of distinct shelf locations in the library with statistics.
  */
 export async function listDistinctShelves() {
+  // The shelf list itself, so an empty shelf shows with 0 copies; copies match by name, case-insensitively.
   const shelfStats = await sequelize.query(
-    `SELECT 
-       bc.shelf_location AS shelf_location,
+    `SELECT
+       s.shelf_id AS shelf_id,
+       s.name AS shelf_location,
        COUNT(bc.copy_id)::int AS total_copies,
        COUNT(CASE WHEN bc.status = 'Available' AND bc.condition_status = 'Good' THEN 1 END)::int AS available_copies,
        COUNT(DISTINCT bc.book_id)::int AS distinct_titles
-     FROM book_copies bc
-     WHERE bc.shelf_location IS NOT NULL AND bc.shelf_location <> ''
-     GROUP BY bc.shelf_location
-     ORDER BY bc.shelf_location ASC`,
+     FROM shelves s
+     LEFT JOIN book_copies bc ON lower(btrim(bc.shelf_location)) = lower(btrim(s.name))
+     GROUP BY s.shelf_id, s.name
+     ORDER BY s.name ASC`,
     { type: QueryTypes.SELECT },
   );
 
@@ -383,6 +386,7 @@ export async function listDistinctShelves() {
   const unassignedStat = unassigned[0] || { total_copies: 0, available_copies: 0, distinct_titles: 0 };
 
   const shelves = shelfStats.map((row) => ({
+    id: Number(row.shelf_id),
     shelfLocation: row.shelf_location,
     name: row.shelf_location,
     totalCopies: Number(row.total_copies || 0),
@@ -503,10 +507,8 @@ export async function updateCopyShelfLocation(copyId, shelfLocation, actorUserId
     throw new BorrowFlowError(404, "NOT_FOUND", "Book copy not found.");
   }
 
-  const cleanLocation =
-    typeof shelfLocation === "string" ? shelfLocation.trim() || null : null;
-
   await withActor(actorUserId, async (transaction) => {
+    const cleanLocation = await resolveShelfName(shelfLocation, transaction);
     await copy.update(
       { shelf_location: cleanLocation },
       { transaction },
@@ -526,9 +528,6 @@ export async function updateCopyShelfLocation(copyId, shelfLocation, actorUserId
  * Audited via withActor(actorUserId).
  */
 export async function bulkUpdateShelfLocation({ copyIds, bookId, shelfLocation }, actorUserId) {
-  const cleanLocation =
-    typeof shelfLocation === "string" ? shelfLocation.trim() || null : null;
-
   let whereClause = null;
 
   if (Array.isArray(copyIds) && copyIds.length > 0) {
@@ -548,7 +547,9 @@ export async function bulkUpdateShelfLocation({ copyIds, bookId, shelfLocation }
   }
 
   let updatedCount = 0;
+  let cleanLocation = null;
   await withActor(actorUserId, async (transaction) => {
+    cleanLocation = await resolveShelfName(shelfLocation, transaction);
     const [count] = await BookCopy.update(
       { shelf_location: cleanLocation },
       { where: whereClause, transaction },

@@ -39,13 +39,19 @@ function routeCapability(routes: typeof adminRoutes, path: string) {
 describe("sidebar follows permissions", () => {
   it("circulation librarian sees circulation, fines, registration review and shelves, not catalog management", () => {
     renderNav("LIBRARIAN", CIRCULATION);
-    for (const n of ["Requests", "Loans and returns", "Fines", "Record payment", "Registration review", "Shelf locations"]) expect(has(n), n).toBe(true);
+    for (const n of ["Requests", "Loans and returns", "Fines", "Record payment", "Registration review", "Shelf locations", "Shelves"]) expect(has(n), n).toBe(true);
     expect(has("Damaged and lost")).toBe(false);
   });
 
   it("full librarian also sees catalog items", () => {
     renderNav("LIBRARIAN", FULL);
-    for (const n of ["All books", "Categories", "Authors", "Damaged and lost", "Shelf locations"]) expect(has(n), n).toBe(true);
+    for (const n of ["All books", "Categories", "Authors", "Damaged and lost", "Shelf locations", "Shelves"]) expect(has(n), n).toBe(true);
+  });
+
+  it("librarian without SHELF_MANAGE has neither Shelf locations nor Shelves", () => {
+    renderNav("LIBRARIAN", FULL.filter((p) => p !== "SHELF_MANAGE"));
+    expect(has("Shelves")).toBe(false);
+    expect(has("Shelf locations")).toBe(false);
   });
 
   it("librarian without COR_REVIEW has no registration review", () => {
@@ -62,7 +68,7 @@ describe("sidebar follows permissions", () => {
 
   it("admin with all permissions sees every admin item", () => {
     renderNav("ADMIN", ADMIN_ALL);
-    for (const n of ["Overview", "Requests", "Ready for pickup", "Loans and returns", "Renewals", "Waiting list", "Fines", "Record payment", "All books", "Categories", "Authors", "Shelf locations", "Damaged and lost", "Users", "Registration review", "Librarians", "Librarian applications", "Create admin", "Roles", "Reports", "Audit logs", "Academic terms", "Settings", "Notifications"]) {
+    for (const n of ["Overview", "Requests", "Ready for pickup", "Loans and returns", "Renewals", "Waiting list", "Fines", "Record payment", "All books", "Categories", "Authors", "Shelf locations", "Shelves", "Damaged and lost", "Users", "Registration review", "Librarians", "Librarian applications", "Create admin", "Roles", "Reports", "Audit logs", "Academic terms", "Settings", "Notifications"]) {
       expect(has(n), n).toBe(true);
     }
   });

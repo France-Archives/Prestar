@@ -28,7 +28,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | `FINE_PAYMENT` | Fines list, payment history, record cash payments |
 | `FINE_WAIVE` | Waive fines, void payments |
 | `CATALOG_MANAGE` | Add and edit books, copies, categories and authors; archive books; withdraw copies |
-| `SHELF_MANAGE` | Move copies between shelves |
+| `SHELF_MANAGE` | Add, rename and delete shelves; move copies between shelves |
 | `USER_MANAGE` | User list, create staff accounts, assign roles, account status, suspensions |
 | `ROLE_MANAGE` | Create, edit and delete roles |
 | `TERM_MANAGE` | Create and edit academic terms |
@@ -95,7 +95,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | GET | /api/books/:id/copies | Login | /api/shelf-locator/books/:bookId/copies | Copies of a book |
 | POST | /api/books | CATALOG_MANAGE | | Create a book; optional cover image (multipart, JPEG/PNG/WebP, 5 MB). A cover link in the request must be an http(s) URL or this API's own cover URL. `coverImageUrl` in responses may be an API URL (`/api/books/:id/cover?v=...`, prefixed with `SERVER_PUBLIC_URL` when set). |
 | PATCH | /api/books/:id | CATALOG_MANAGE | PUT | Edit a book, or archive/restore it (`isArchived`). A title with active loans, pickups or reservations cannot be archived. |
-| POST | /api/books/:id/copies | CATALOG_MANAGE | | Add 1 to 50 copies (`count`, `condition`, `shelfLocation`); accession numbers are generated |
+| POST | /api/books/:id/copies | CATALOG_MANAGE | | Add 1 to 50 copies (`count`, `condition`, `shelfLocation` from the shelf list); accession numbers are generated |
 | PATCH | /api/books/copies/:copyId/status | CATALOG_MANAGE | | Set a copy to Available, Maintenance or Withdrawn, and/or its condition (Good, Damaged). Reserved, Borrowed and Withdrawn copies are locked; withdrawal is permanent. A copy made Available is offered to the reservation queue. |
 | PATCH | /api/books/copies/:copyId/shelf-location | SHELF_MANAGE | /api/books/copies/:copyId | Move a copy |
 | PATCH | /api/books/:id/shelf-location | SHELF_MANAGE | | Move every copy of a book |
@@ -112,11 +112,16 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 
 Mounted at both `/api/shelf-locator` and `/api/shelf-locations`.
 
+Every endpoint that sets a copy's shelf (the moves below, adding copies, and `shelfLocation` on a return) accepts only a name from the shelf list, matched ignoring case and saved with the list's spelling; anything else is 400 "Choose a shelf from the list.". An empty value or null clears the shelf. Shelf changes are written to the audit log (`SHELF_ADDED`, `SHELF_RENAMED`, `SHELF_DELETED`).
+
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/shelf-locator | Login | /copies | Search copies by shelf, title or accession number |
 | GET | /api/shelf-locator/books | Login | | Search books with their copies grouped |
-| GET | /api/shelf-locator/shelves | Login | | Distinct shelf locations |
+| GET | /api/shelf-locator/shelves | Login | | The shelf list, empty shelves included: `{ shelves, data, totalShelves, unassigned }`; each shelf is `{ id, name, shelfLocation, totalCopies, availableCopies, distinctTitles }` |
+| POST | /api/shelf-locator/shelves | SHELF_MANAGE | | Add a shelf (`name`, 1 to 100 chars, unique ignoring case). 201 `{ data: { id, name, copyCount: 0 } }`; 409 on a duplicate |
+| PATCH | /api/shelf-locator/shelves/:id | SHELF_MANAGE | | Rename a shelf; every copy on it moves to the new name in the same transaction. 200 `{ data: { id, name, copyCount } }`; 409 on a duplicate, 404 unknown |
+| DELETE | /api/shelf-locator/shelves/:id | SHELF_MANAGE | | Delete an empty shelf. 204; 409 "Move the N copies off this shelf first."; 404 unknown |
 | GET | /api/shelf-locator/books/:bookId/copies | Login | /books/:id/copies | Copies of a book |
 | PATCH | /api/shelf-locator/copies/:copyId | SHELF_MANAGE | PUT | Move a copy |
 | PATCH | /api/shelf-locator/books/:bookId | SHELF_MANAGE | | Move every copy of a book |

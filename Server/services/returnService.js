@@ -16,6 +16,7 @@ import {
 } from "../models/index.js";
 import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
+import { resolveShelfName } from "./shelfService.js";
 import { createNotification } from "./notificationService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
 import { DAMAGE_FINE_MAJOR, DAMAGE_FINE_MINOR, LOST_BOOK_FINE_DEFAULT } from "../config/libraryRules.js";
@@ -303,7 +304,7 @@ export async function returnBorrowedBook({
     await loan.update({ status: "Returned", sim_original_due_date: null, sim_original_borrow_date: null }, { transaction });
 
     // Update Copy status based on condition
-    const trimmedShelf = typeof shelfLocation === "string" && shelfLocation.trim() ? shelfLocation.trim() : null;
+    const trimmedShelf = await resolveShelfName(shelfLocation, transaction);
 
     if (normalizedCond === "DAMAGED" || normalizedCond === "UNUSABLE") {
       resultingCopyStatus = "Maintenance";

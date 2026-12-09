@@ -3,7 +3,10 @@ import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
 import {
+  addShelfHandler,
   bulkUpdateShelfHandler,
+  deleteShelfHandler,
+  renameShelfHandler,
   getBookCopiesHandler,
   listDistinctShelvesHandler,
   searchBooksHandler,
@@ -15,6 +18,7 @@ import {
   validateBookIdParam,
   validateBulkShelfLocation,
   validateCopyId,
+  validateShelfId,
   validateShelfSearchQuery,
   validateUpdateShelfLocation,
 } from "../validators/shelfLocatorValidator.js";
@@ -33,7 +37,7 @@ router.get("/copies", validateShelfSearchQuery, searchCopiesHandler);
 // 2. Search books with their copies & shelf locations
 router.get("/books", validateShelfSearchQuery, searchBooksHandler);
 
-// 3. List distinct shelves with copy counts & stats
+// 3. The shelf list (empty shelves too) with copy counts & stats
 router.get("/shelves", listDistinctShelvesHandler);
 
 // 4. Get all copies and shelf locations for a specific book
@@ -52,5 +56,10 @@ router.post("/bulk", staffOnly, validateBulkShelfLocation, bulkUpdateShelfHandle
 
 // 7. Update shelf location for all copies of a specific book
 router.patch("/books/:bookId", staffOnly, validateBookIdParam, validateUpdateShelfLocation, updateBookShelfHandler);
+
+// 8. Manage the shelf list
+router.post("/shelves", staffOnly, addShelfHandler);
+router.patch("/shelves/:id", staffOnly, validateShelfId, renameShelfHandler);
+router.delete("/shelves/:id", staffOnly, validateShelfId, deleteShelfHandler);
 
 export default router;

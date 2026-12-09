@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { ROUTES } from "@/app/routeConfig";
 import { useRef, useState } from "react";
 import Button from "@/components/common/Button";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
@@ -135,6 +137,7 @@ export default function BookCopiesPanel({ bookId }: Props) {
         {canMove && selected.length > 0 && <Button onClick={() => { setBulkShelf(""); setBulkMode("selected"); }}>Move selected ({selected.length})</Button>}
         {canMove && rows.length > 0 && <Button variant="ghost" onClick={() => { setBulkShelf(""); setBulkMode("book"); }}>Move all copies of this book</Button>}
       </div>
+      {canMove && overview.data?.shelves.length === 0 && <Alert kind="info">Add a shelf first on <Link to={`${ROUTES.staff.books}?tab=shelf-list`}>Books → Shelves</Link>.</Alert>}
       {canMove && <Alert kind="info">A shelf is required. Copies can't be moved to "Unassigned" from here.</Alert>}
       {!canMove && <Alert kind="info">Copy locations are read-only for your account.</Alert>}
       {error && <Alert kind="error">{error}</Alert>}

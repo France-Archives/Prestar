@@ -7,6 +7,7 @@ import {
   searchShelfCopies,
   updateCopyShelfLocation,
 } from "../services/shelfLocatorService.js";
+import { addShelf, deleteShelf, renameShelf } from "../services/shelfService.js";
 import { BorrowFlowError } from "../services/borrowFlowService.js";
 
 export async function searchCopiesHandler(req, res, next) {
@@ -135,3 +136,27 @@ export async function updateBookShelfHandler(req, res, next) {
     return next(error);
   }
 }
+
+function shelfHandler(run) {
+  return async (req, res, next) => {
+    try {
+      return await run(req, res);
+    } catch (error) {
+      if (error instanceof BorrowFlowError) {
+        return res.status(error.status).json({ code: error.code, message: error.message, error: error.message });
+      }
+      return next(error);
+    }
+  };
+}
+
+export const addShelfHandler = shelfHandler(async (req, res) =>
+  res.status(201).json({ data: await addShelf(req.body?.name, req.user.id) }));
+
+export const renameShelfHandler = shelfHandler(async (req, res) =>
+  res.status(200).json({ data: await renameShelf(req.shelfId, req.body?.name, req.user.id) }));
+
+export const deleteShelfHandler = shelfHandler(async (req, res) => {
+  await deleteShelf(req.shelfId, req.user.id);
+  return res.status(204).end();
+});

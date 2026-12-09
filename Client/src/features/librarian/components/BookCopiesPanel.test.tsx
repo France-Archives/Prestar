@@ -18,6 +18,7 @@ vi.mock("@/services/booksService", () => ({
   updateCopiesShelf: mocks.updateCopiesShelf,
 }));
 
+import { MemoryRouter } from "react-router-dom";
 import BookCopiesPanel from "./BookCopiesPanel";
 
 const result = {
@@ -55,7 +56,7 @@ describe("BookCopiesPanel", () => {
   });
 
   it("moves one copy to a selected shelf", async () => {
-    render(<BookCopiesPanel bookId="42" />);
+    render(<MemoryRouter><BookCopiesPanel bookId="42" /></MemoryRouter>);
     const shelf = await screen.findByRole("combobox", { name: "New shelf for ACC-101" });
     fireEvent.change(shelf, { target: { value: "Shelf-2" } });
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
@@ -63,8 +64,18 @@ describe("BookCopiesPanel", () => {
     await waitFor(() => expect(mocks.updateCopyShelf).toHaveBeenCalledWith("101", "Shelf-2"));
   });
 
+  it("offers only listed shelves and hints when there are none", async () => {
+    const { unmount } = render(<MemoryRouter><BookCopiesPanel bookId="42" /></MemoryRouter>);
+    const shelf = await screen.findByRole("combobox", { name: "New shelf for ACC-101" });
+    expect(Array.from((shelf as HTMLSelectElement).options).map((o) => o.value)).toEqual(["", "Shelf-1", "Shelf-2"]);
+    unmount();
+    mocks.listShelfOverview.mockResolvedValue({ ...overview, shelves: [], totalShelves: 0 });
+    render(<MemoryRouter><BookCopiesPanel bookId="42" /></MemoryRouter>);
+    expect((await screen.findByRole("link", { name: /Books → Shelves/ })).getAttribute("href")).toBe("/staff/books?tab=shelf-list");
+  });
+
   it("confirms a bulk move of all copies of a book", async () => {
-    render(<BookCopiesPanel bookId="42" />);
+    render(<MemoryRouter><BookCopiesPanel bookId="42" /></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: "Move all copies of this book" }));
     fireEvent.change(screen.getByRole("combobox", { name: "New shelf location" }), { target: { value: "Shelf-2" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -74,7 +85,7 @@ describe("BookCopiesPanel", () => {
 
   it("shows copy details read-only without catalog capability", async () => {
     mocks.user.current = { role: "STUDENT" };
-    render(<BookCopiesPanel bookId="42" />);
+    render(<MemoryRouter><BookCopiesPanel bookId="42" /></MemoryRouter>);
     expect(await screen.findByText("Copy locations are read-only for your account.")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "New shelf for ACC-101" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move all copies of this book" })).toBeNull();

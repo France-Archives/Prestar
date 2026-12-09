@@ -5,6 +5,7 @@ import { Author, Book, BookCopy, Category, sequelize } from "../models/index.js"
 import withActor from "../utils/withActor.js";
 import { recordAuditEntry } from "./auditLogService.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
+import { resolveShelfName } from "./shelfService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
 
 export const MAX_COPIES_PER_ADD = 50;
@@ -62,12 +63,12 @@ export async function addCopies(bookId, { count = 1, condition, shelfLocation } 
   if (!conditionStatus) {
     throw new BorrowFlowError(400, "VALIDATION_ERROR", `Condition must be one of ${COPY_CONDITIONS.join(", ")}.`);
   }
-  const shelf = typeof shelfLocation === "string" && shelfLocation.trim() ? shelfLocation.trim().slice(0, 100) : null;
 
   const book = await Book.findByPk(bookId);
   if (!book) throw new BorrowFlowError(404, "NOT_FOUND", "We could not find that book.");
 
   const copies = await withActor(actorUserId, async (transaction) => {
+    const shelf = await resolveShelfName(shelfLocation, transaction);
     const numbers = await nextAccessionNumbers(bookId, total, transaction);
     const taken = await BookCopy.count({ where: { accession_no: numbers }, transaction });
     if (taken) throw new BorrowFlowError(409, "CONFLICT", "Those accession numbers are already in use. Try again.");

@@ -10,6 +10,7 @@ import {
   BorrowedBook,
   Category,
   Librarian,
+  Shelf,
   Student,
   StudentVerification,
   User,
@@ -147,6 +148,9 @@ test("Shelf Locator, Pickup Release Response, and Return Shelf Update Suite", as
     shelf_location: "Shelf-100",
   });
 
+  // Copies can only be moved to listed shelves.
+  for (const name of ["Shelf-NEW-202", "Shelf-UPDATED-303", "Shelf-SECTION-9"]) await Shelf.findOrCreate({ where: { name } });
+
   let createdRequestId = null;
   let createdBorrowId = null;
 
@@ -216,13 +220,24 @@ test("Shelf Locator, Pickup Release Response, and Return Shelf Update Suite", as
 
   await t.test("4. Return endpoint accepts shelfLocation and updates the book copy's shelf", async () => {
     const newShelf = "Shelf-NEW-202";
+    // An unknown shelf is refused and the loan stays open.
+    const unknownRes = await mockRequest(app, {
+      method: "POST",
+      url: `/api/borrowed-books/${createdBorrowId}/return`,
+      headers: { authorization: `Bearer ${libToken}` },
+      body: { condition: "GOOD", shelfLocation: "Shelf-NOT-LISTED" },
+    });
+    assert.equal(unknownRes.status, 400, unknownRes.text);
+    assert.equal(unknownRes.json.error, "Choose a shelf from the list.");
+    assert.equal((await BorrowedBook.findByPk(createdBorrowId)).status, "Borrowed");
+    assert.equal((await BookCopy.findByPk(copyA.copy_id)).shelf_location, "Shelf-099");
     const returnRes = await mockRequest(app, {
       method: "POST",
       url: `/api/borrowed-books/${createdBorrowId}/return`,
       headers: { authorization: `Bearer ${libToken}` },
       body: {
         condition: "GOOD",
-        shelfLocation: newShelf,
+        shelfLocation: newShelf.toLowerCase(), // saved with the list's spelling
         notes: "Returned on newly arranged shelf",
       },
     });

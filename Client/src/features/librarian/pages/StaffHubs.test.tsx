@@ -306,6 +306,37 @@ describe("StaffBooksHubPage", () => {
     expect(await screen.findByLabelText("Shelf summary")).toBeTruthy();
   });
 
+  it("opens 'Shelves' tab", async () => {
+    render(
+      <MemoryRouter initialEntries={["/staff/books?tab=shelf-list"]}>
+        <Routes>
+          <Route path="/staff/books" element={<StaffBooksHubPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "Shelves" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add shelf" })).toBeTruthy();
+  });
+
+  it("a librarian without shelf permission who opens Shelves lands on All books", async () => {
+    const saved = mocks.currentUser;
+    mocks.currentUser = { ...saved, permissions: ["CIRCULATION"] } as typeof saved;
+    try {
+      render(
+        <MemoryRouter initialEntries={["/staff/books?tab=shelf-list"]}>
+          <Routes>
+            <Route path="/staff/books" element={<StaffBooksHubPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      expect(screen.getByRole("heading", { level: 1, name: "All books" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Add shelf" })).toBeNull();
+    } finally {
+      mocks.currentUser = saved;
+    }
+  });
+
   it("opens 'Damaged and lost copies' tab", async () => {
     render(
       <MemoryRouter initialEntries={["/staff/books?tab=maintenance"]}>
