@@ -10,9 +10,9 @@ const PASSWORD_COST   = 12;
 const OTP_HASH_COST   = 10;
 const OTP_EXPIRY_MS   = 10 * 60 * 1000;  // 10 minutes
 const COOLDOWN_MS     = 2  * 60 * 1000;  // 2 minutes
-const MAX_OTP_COUNT   = 3;
+const MAX_OTP_COUNT   = 9;
 const OTP_WINDOW_MS   = 24 * 60 * 60 * 1000;
-const MAX_ATTEMPTS          = 5;
+const MAX_ATTEMPTS          = 15;
 const RESET_TOKEN_EXPIRY_MS = 10 * 60 * 1000;  // 10 minutes
 const RESET_PURPOSE         = "password_reset";
 

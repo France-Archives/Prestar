@@ -5,7 +5,7 @@ import { sendVerificationEmail } from "./otpMailService.js";
 
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const COOLDOWN_SECONDS = 60;
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 15;
 const HOURLY_CAP = 5;
 // Standalone OTP rows have an empty payload; signup and password-reset rows carry one and are off limits here.
 const STANDALONE_ROW = "(signup_payload IS NULL OR signup_payload = '{}'::jsonb)";

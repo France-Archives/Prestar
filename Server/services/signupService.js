@@ -10,7 +10,7 @@ const PASSWORD_COST = 12;
 const OTP_HASH_COST = 10;
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const COOLDOWN_MS = 1 * 60 * 1000; // 1 minute (60 seconds)
-const MAX_OTP_COUNT = 5;
+const MAX_OTP_COUNT = 15;
 const OTP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function deps(overrides = {}) {
@@ -306,7 +306,7 @@ export async function resendOtp(emailInput, overrides = {}) {
 export const signupOtpPolicy = {
   cooldownMs: COOLDOWN_MS,
   expiryMs: OTP_EXPIRY_MS,
-  maxAttempts: 5,
+  maxAttempts: 15,
   maxEmailsPerWindow: MAX_OTP_COUNT,
   windowMs: OTP_WINDOW_MS,
 };

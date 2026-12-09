@@ -83,12 +83,12 @@ test("unknown email returns the same generic error as invalid/expired code", asy
   );
 });
 
-test("wrong code counts tries left and locks after 5 attempts", async () => {
+test("wrong code counts tries left and locks after 15 attempts", async () => {
   const f = fixture();
   await issueResetCode("student@wmsu.edu.ph", f.deps);
 
-  for (let i = 1; i <= 4; i += 1) {
-    const expectedLeft = 5 - i;
+  for (let i = 1; i <= 14; i += 1) {
+    const expectedLeft = 15 - i;
     await assert.rejects(
       () => verifyResetCode("student@wmsu.edu.ph", "000000", f.deps),
       (err) => err.status === 400

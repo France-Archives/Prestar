@@ -123,8 +123,8 @@ test("Standalone Email OTP Request & Verification Test Suite", async (t) => {
 		assert.equal(otpRecord.attempts, 1, "Attempts count should be incremented to 1");
 	});
 
-	await t.test("5. Attempt lockout: 5 wrong attempts deletes OTP row", async () => {
-		for (let i = 2; i <= 5; i++) {
+	await t.test("5. Attempt lockout: 15 wrong attempts deletes OTP row", async () => {
+		for (let i = 2; i <= 15; i++) {
 			await fetch(`${baseUrl}/api/otp/verify`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
@@ -134,7 +134,7 @@ test("Standalone Email OTP Request & Verification Test Suite", async (t) => {
 
 		// The row should be deleted upon hitting max attempts
 		const remaining = await EmailOtp.findOne({ where: { email: uniqueEmail } });
-		assert.equal(remaining, null, "Record should be removed after 5 failed attempts");
+		assert.equal(remaining, null, "Record should be removed after 15 failed attempts");
 
 		// Further verify attempt returns generic 400 error
 		const lockedRes = await fetch(`${baseUrl}/api/otp/verify`, {
