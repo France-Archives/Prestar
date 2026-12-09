@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -118,9 +119,9 @@ export function BorrowingRequestsPanel({
               </>
             )}
             {open && (
-              <Button size="sm" onClick={() => setHandoverRequestId(r.id)}>
-                Handover
-              </Button>
+              <Link to="/staff/requests?tab=release" className="btn btn-ghost btn-sm">
+                Go to Ready for pickup
+              </Link>
             )}
             {(open || r.status === "PENDING") && (
               <Button variant="danger-outline" size="sm" onClick={() => setAction({ kind: "cancel", row: r })}>
@@ -232,7 +233,7 @@ export function BorrowingRequestsPanel({
 export default function BorrowingRequestsPage() {
   return (
     <div className="page">
-      <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
+      <PageHero title="Borrowing requests" description="Review and cancel student borrowing requests. Hand over books in Ready for pickup." compact />
       <BorrowingRequestsPanel />
       {handoverRequestId && (
         <HandoverModal

@@ -6660,16 +6660,10 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
 
 .qty-stepper__limit-warn {
   margin: 0;
+  width: 100%;
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--color-amber-ink, #92400e);
-}
-
-.bk-action__add-group {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
 }
 
 .bk-modal__in-list {
@@ -6724,4 +6718,62 @@ section.card.return-student-card > .return-student-toggle:focus-visible {
   color: var(--accent, #1d4d34);
   background: color-mix(in srgb, var(--accent, #1d4d34) 12%, transparent);
   white-space: nowrap;
+}
+
+
+/* Full-width single-row request card layout (left: cover/details, mid: tracker, right: deadline + actions) */
+.req-card--wide {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.25fr) minmax(240px, 1.05fr) minmax(220px, 0.95fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.req-card__wide-left,
+.req-card__wide-mid,
+.req-card__wide-right {
+  min-width: 0;
+}
+
+.req-card--wide .req-card__wide-mid .book-tracker {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.req-card__wide-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 16px;
+  border-left: 1px solid var(--color-line-soft);
+}
+
+.req-card--wide .req-card__wide-right .req-card__footer {
+  padding-top: 0;
+  border-top: 0;
+  justify-content: flex-start;
+}
+
+@media (max-width: 960px) {
+  .req-card--wide {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .req-card--wide .req-card__wide-mid .book-tracker {
+    padding-top: 10px;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .req-card__wide-right {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .req-card--wide .req-card__wide-right .req-card__footer {
+    padding-top: 10px;
+    border-top: 1px solid var(--color-line-soft);
+  }
 }

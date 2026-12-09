@@ -92,7 +92,7 @@ export default function RequestQueueTable({ rows, onOpen, pageSize, showCovers =
       render: (request) => (
         <div className="table-actions">
           <Button size="sm" onClick={() => onOpen(request)}>
-            Open
+            Handover
           </Button>
         </div>
       ),

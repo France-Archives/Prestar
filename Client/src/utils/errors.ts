@@ -179,7 +179,8 @@ function plainCorMessageAndAction(
 /** Rich view of an error: message, optional call-to-action, request id (for 500s). */
 export function describeErrorView(e: unknown): ErrorView {
   const err = toApiError(e);
-  const baseMessage = err.message || FALLBACK[err.code] || FALLBACK.UNKNOWN!;
+  const rawMessage = err.message || FALLBACK[err.code] || FALLBACK.UNKNOWN!;
+  const baseMessage = rawMessage.replace(/^Borrow request rejected:\s*/i, "");
   const corOverride = plainCorMessageAndAction(err.code, baseMessage);
   const action = corOverride?.action ?? (err.code in ERROR_ACTIONS ? ERROR_ACTIONS[err.code as ErrorCode] : undefined);
   return {

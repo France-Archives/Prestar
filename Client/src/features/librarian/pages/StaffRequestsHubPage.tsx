@@ -8,7 +8,7 @@ export type StaffRequestTab = "requests" | "release";
 const HERO_COPY: Record<StaffRequestTab, { title: string; description: string }> = {
   requests: {
     title: "Requests",
-    description: "Review, approve, or cancel student borrowing requests.",
+    description: "Review and cancel student borrowing requests. Hand over books in Ready for pickup.",
   },
   release: {
     title: "Ready for pickup",

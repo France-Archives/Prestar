@@ -93,7 +93,17 @@ export default function BookCopiesPanel({ bookId }: Props) {
     { key: "shelfLocation", header: "Shelf", render: (copy) => copy.shelfLocation ?? "Unassigned" },
     { key: "status", header: "Status", render: (copy) => <StatusBadge status={copy.status} /> },
     { key: "conditionStatus", header: "Condition", render: (copy) => <StatusBadge status={copy.conditionStatus} /> },
-    { key: "loan", header: "Active loan", render: (copy) => copy.activeLoan ? `${copy.activeLoan.borrowerName ?? "Borrowed"}${copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : ""}` : "—" },
+    {
+      key: "loan",
+      header: "Active loan",
+      render: (copy) => {
+        if (!copy.activeLoan) return "—";
+        const name = copy.activeLoan.borrowerName ?? "Borrowed";
+        const num = copy.activeLoan.studentNumber ? ` (${copy.activeLoan.studentNumber})` : "";
+        const due = copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : "";
+        return `${name}${num}${due}`;
+      },
+    },
     ...(canMove || canManage ? [{
       key: "actions",
       header: "Actions",

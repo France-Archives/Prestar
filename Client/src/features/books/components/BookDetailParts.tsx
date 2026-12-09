@@ -110,8 +110,46 @@ export function BookFactsGrid({ book }: { book: BookDetail }) {
   );
 }
 
+interface BookLimitState {
+  maxPerBook: number | null;
+  held: number;
+  remaining: number;
+  inList: number;
+  canAdd: number;
+}
+
+function computeBookLimits({
+  dashboard,
+  bookId,
+  availableCopies,
+  inList,
+}: {
+  dashboard: Awaited<ReturnType<typeof reportsService.getStudentDashboard>> | null;
+  bookId: string;
+  availableCopies: number;
+  inList: number;
+}): BookLimitState {
+  const maxPerBook = dashboard?.commitments.maxCopiesPerBook ?? null;
+  const heldRequests = (dashboard?.pickupWaiting ?? [])
+    .filter((r) => r.bookId === bookId)
+    .reduce((sum, r) => sum + (r.quantity ?? 1), 0);
+  const heldLoans = (dashboard?.activeLoans ?? []).filter((l) => l.bookId === bookId).length;
+  const heldReservations = (dashboard?.reservations ?? []).filter((r) => r.bookId === bookId).length;
+  const held = heldRequests + heldLoans + heldReservations;
+
+  const remForBook = maxPerBook !== null ? Math.max(0, maxPerBook - held) : availableCopies;
+  const remTotal = dashboard && dashboard.commitments.max > 0
+    ? Math.max(0, dashboard.commitments.max - dashboard.commitments.active)
+    : availableCopies;
+  const remaining = Math.max(0, Math.min(remForBook, remTotal, availableCopies));
+  const canAdd = Math.max(0, remaining - inList);
+
+  return { maxPerBook, held, remaining, inList, canAdd };
+}
+
 interface BookActionModalProps {
   title: string;
+  subtitle?: string | null;
   book: BookDetail;
   authors: string;
   duration: AllowedDurationDays;
@@ -122,7 +160,6 @@ interface BookActionModalProps {
   maxQuantity: number;
   quantityDisabled?: boolean;
   quantityHint?: string | null;
-  quantityHintTone?: "muted" | "warn";
   onQuantityChange: (next: number) => void;
   totalInList?: number | null;
   note: string;
@@ -136,6 +173,7 @@ interface BookActionModalProps {
 
 function BookActionModal({
   title,
+  subtitle = null,
   book,
   authors,
   duration,
@@ -146,7 +184,6 @@ function BookActionModal({
   maxQuantity,
   quantityDisabled = false,
   quantityHint = null,
-  quantityHintTone = "muted",
   onQuantityChange,
   totalInList = null,
   note,
@@ -160,6 +197,7 @@ function BookActionModal({
   return (
     <Modal
       title={title}
+      subtitle={subtitle ?? undefined}
       size="md"
       closeBlocked={loading}
       onClose={onClose}
@@ -207,10 +245,7 @@ function BookActionModal({
             onChange={onQuantityChange}
           />
           {quantityHint && (
-            <p
-              className={quantityHintTone === "warn" ? "qty-stepper__limit-warn" : "qty-stepper__hint"}
-              role="status"
-            >
+            <p className="qty-stepper__hint" role="status">
               {quantityHint}
             </p>
           )}
@@ -264,55 +299,40 @@ export function BookActionPanel({
   const { availableCopies } = book.availability;
   const mode: "request" | "reserve" = availableCopies > 0 ? "request" : "reserve";
   const existingListItem = items.find((item) => item.book.id === book.id) ?? null;
-  const inListQty = existingListItem?.quantity ?? 0;
 
-  const { maxPerBook, remainingForBook, remainingTotal, maxQty, alreadyAtBookMax } = useMemo(() => {
-    const data = dashboard.data;
-    const perBook = data?.commitments.maxCopiesPerBook ?? null;
-    const heldRequests = (data?.pickupWaiting ?? [])
-      .filter((r) => r.bookId === book.id)
-      .reduce((sum, r) => sum + (r.quantity ?? 1), 0);
-    const heldLoans = (data?.activeLoans ?? []).filter((l) => l.bookId === book.id).length;
-    const heldReservations = (data?.reservations ?? []).filter((r) => r.bookId === book.id).length;
-    const heldForBook = heldRequests + heldLoans + heldReservations;
+  const { maxPerBook, held, remaining, inList, canAdd } = useMemo(
+    () =>
+      computeBookLimits({
+        dashboard: dashboard.data ?? null,
+        bookId: book.id,
+        availableCopies,
+        inList: existingListItem?.quantity ?? 0,
+      }),
+    [dashboard.data, book.id, availableCopies, existingListItem?.quantity],
+  );
 
-    const remBook = perBook !== null ? Math.max(0, perBook - heldForBook) : availableCopies;
-    const remTotal = data && data.commitments.max > 0
-      ? Math.max(0, data.commitments.max - data.commitments.active)
-      : availableCopies;
-    const cap = Math.min(remBook, remTotal, availableCopies);
-    return {
-      maxPerBook: perBook,
-      remainingForBook: remBook,
-      remainingTotal: remTotal,
-      maxQty: cap,
-      alreadyAtBookMax: perBook !== null && remBook <= 0,
-    };
-  }, [dashboard.data, book.id, availableCopies]);
+  const limitReachedLine = maxPerBook !== null && held >= maxPerBook
+    ? `Limit reached: you already hold ${maxPerBook} ${maxPerBook === 1 ? "copy" : "copies"}.`
+    : "Borrow limit reached.";
 
-  const maxAddQty = Math.max(0, Math.min(remainingForBook - inListQty, remainingTotal, availableCopies));
-  const limitPerBookText = maxPerBook !== null
-    ? `Limit reached: ${maxPerBook} ${maxPerBook === 1 ? "copy" : "copies"} per book.`
-    : null;
-
-  const capReason = (forTotal = false): string | null => {
-    const bookCap = forTotal ? remainingForBook : Math.max(0, remainingForBook - inListQty);
-    const activeCap = forTotal ? maxQty : maxAddQty;
-    if (limitPerBookText && (alreadyAtBookMax || activeCap === bookCap)) {
-      return limitPerBookText;
+  const statusLine = useMemo(() => {
+    if (mode !== "request") return null;
+    const parts: string[] = [];
+    if (held > 0 && maxPerBook !== null) {
+      parts.push(`You hold ${held} of ${maxPerBook} ${maxPerBook === 1 ? "copy" : "copies"}.`);
     }
-    if (activeCap === availableCopies) {
-      return availableCopies === 1 ? "Only 1 copy available." : `Only ${availableCopies} copies available.`;
+    if (remaining === 0) {
+      parts.push(limitReachedLine);
+    } else {
+      if (held > 0) {
+        parts.push(`You can borrow up to ${remaining} more.`);
+      }
+      if (canAdd === 0 && inList > 0) {
+        parts.push("Your list already has the most you can still borrow.");
+      }
     }
-    if (remainingTotal <= 0) return "Borrow limit reached.";
-    return `${remainingTotal} remaining in your borrow limit.`;
-  };
-
-  const quantityHint = (currentQty: number, limit: number, forTotal = false): string | null => {
-    if (alreadyAtBookMax && limitPerBookText) return limitPerBookText;
-    if (limit <= 0 || currentQty >= limit) return capReason(forTotal);
-    return null;
-  };
+    return parts.length > 0 ? parts.join(" ") : null;
+  }, [mode, held, maxPerBook, remaining, canAdd, inList, limitReachedLine]);
 
   const go = (to: string) => {
     onNavigate?.();
@@ -320,6 +340,7 @@ export function BookActionPanel({
   };
 
   const openAddDialog = () => {
+    if (canAdd <= 0) return;
     setListDuration(existingListItem ? existingListItem.requestedDurationDays : 7);
     setListQty(1);
     setListDialogMode("add");
@@ -328,19 +349,19 @@ export function BookActionPanel({
   const openEditDialog = () => {
     if (!existingListItem) return;
     setListDuration(existingListItem.requestedDurationDays);
-    setListQty(Math.max(1, Math.min(Math.max(1, maxQty), existingListItem.quantity)));
+    setListQty(Math.max(1, Math.min(Math.max(1, remaining), existingListItem.quantity)));
     setListDialogMode("edit");
   };
 
   const saveToBorrowList = () => {
     const isEdit = listDialogMode === "edit";
-    const finalQty = isEdit ? listQty : inListQty + listQty;
+    const finalQty = isEdit ? listQty : inList + listQty;
     upsertBook(book, finalQty, listDuration);
     setListDialogMode(null);
     const summary = `${finalQty} ${finalQty === 1 ? "copy" : "copies"} · ${listDuration} days`;
     if (isEdit) {
       toast.success(`Updated ${book.title} (${summary}) in My Borrow List.`);
-    } else if (inListQty > 0) {
+    } else if (inList > 0) {
       toast.success(`Added ${listQty} more to ${book.title} (${summary} in list).`);
     } else {
       toast.success(`${book.title} (${summary}) added to My Borrow List.`);
@@ -372,7 +393,7 @@ export function BookActionPanel({
         quantity: borrowQty,
       });
       if (existingListItem) {
-        const remainingAfterBorrow = Math.max(0, maxQty - borrowQty);
+        const remainingAfterBorrow = Math.max(0, remaining - borrowQty);
         const nextListQty = Math.min(existingListItem.quantity - borrowQty, remainingAfterBorrow);
         if (nextListQty <= 0) {
           removeItem(book.id);
@@ -433,27 +454,22 @@ export function BookActionPanel({
                 setProblem(null);
                 setBorrowDialogOpen(true);
               }}
-              disabled={busy || maxQty <= 0}
+              disabled={busy || remaining <= 0}
               className="bk-modal__action-button"
             >
               Borrow
             </Button>
-            <div className="bk-action__add-group">
+            {!(canAdd === 0 && remaining > 0) && (
               <Button
                 variant="secondary"
                 onClick={openAddDialog}
-                disabled={busy || alreadyAtBookMax}
+                disabled={busy || remaining <= 0}
                 className="bk-modal__action-button"
               >
                 <Plus size={16} aria-hidden="true" />
                 Add to My Borrow List
               </Button>
-              {maxAddQty <= 0 && capReason(false) && (
-                <span className="qty-stepper__limit-warn" role="status">
-                  {capReason(false)}
-                </span>
-              )}
-            </div>
+            )}
             {existingListItem && (
               <div className="bk-modal__in-list">
                 <span className="bk-modal__in-list-label">
@@ -494,6 +510,11 @@ export function BookActionPanel({
           </Link>
         )}
       </div>
+      {statusLine && (
+        <p className="qty-stepper__hint" role="status">
+          {statusLine}
+        </p>
+      )}
       {existingListItem && (
         <div className="bk-modal__review-row">
           <Link to={ROUTES.student.borrowList} className="bk-modal__review-link" onClick={onNavigate}>
@@ -516,14 +537,17 @@ export function BookActionPanel({
           onDurationChange={setDuration}
           quantityLabel="Quantity"
           quantity={borrowQty}
-          maxQuantity={maxQty}
-          quantityDisabled={maxQty <= 0}
-          quantityHint={quantityHint(borrowQty, maxQty, true)}
-          quantityHintTone="warn"
+          maxQuantity={remaining}
+          quantityDisabled={remaining <= 0}
+          quantityHint={
+            remaining === 0
+              ? limitReachedLine
+              : `You can borrow up to ${remaining} more.`
+          }
           onQuantityChange={setBorrowQty}
           note="Pickup details are given after approval. Your loan period starts at handover."
           primaryLabel="Confirm Borrow"
-          primaryDisabled={maxQty <= 0}
+          primaryDisabled={remaining <= 0}
           loading={busy}
           problem={problem}
           onClose={() => setBorrowDialogOpen(false)}
@@ -533,6 +557,7 @@ export function BookActionPanel({
       {listDialogMode && (
         <BookActionModal
           title="Add to My Borrow List"
+          subtitle={listDialogMode === "add" ? `You can add up to ${canAdd} more` : null}
           book={book}
           authors={authors}
           duration={listDuration}
@@ -540,19 +565,20 @@ export function BookActionPanel({
           onDurationChange={setListDuration}
           quantityLabel={listDialogMode === "add" ? "Copies to add" : "Quantity"}
           quantity={listQty}
-          maxQuantity={listDialogMode === "add" ? maxAddQty : maxQty}
-          quantityDisabled={listDialogMode === "add" ? maxAddQty <= 0 : maxQty <= 0}
-          quantityHint={quantityHint(
-            listQty,
-            listDialogMode === "add" ? maxAddQty : maxQty,
-            listDialogMode === "edit",
-          )}
-          quantityHintTone="warn"
+          maxQuantity={listDialogMode === "add" ? canAdd : remaining}
+          quantityDisabled={listDialogMode === "add" ? canAdd <= 0 : remaining <= 0}
+          quantityHint={
+            listDialogMode === "add"
+              ? `You can add up to ${canAdd} more.`
+              : remaining === 0
+                ? limitReachedLine
+                : `You can borrow up to ${remaining} more.`
+          }
           onQuantityChange={setListQty}
-          totalInList={listDialogMode === "add" && maxAddQty > 0 ? inListQty + listQty : listDialogMode === "add" ? inListQty : null}
+          totalInList={listDialogMode === "add" ? inList + listQty : null}
           note="Nothing is reserved until you borrow from your list."
           primaryLabel={listDialogMode === "edit" ? "Update list" : "Add to list"}
-          primaryDisabled={listDialogMode === "edit" ? maxQty <= 0 : maxAddQty <= 0}
+          primaryDisabled={listDialogMode === "edit" ? remaining <= 0 : canAdd <= 0}
           onClose={() => setListDialogMode(null)}
           onPrimary={saveToBorrowList}
         />

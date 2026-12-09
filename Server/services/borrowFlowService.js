@@ -160,7 +160,7 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
     throw new BorrowFlowError(
       400,
       "INVALID_QUANTITY",
-      `Borrow request rejected: Quantity must be between 1 and ${MAX_COPIES_PER_BOOK}.`,
+      `Quantity must be between 1 and ${MAX_COPIES_PER_BOOK}.`,
     );
   }
 
@@ -173,7 +173,7 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
     throw new BorrowFlowError(
       404,
       "BOOK_NOT_FOUND",
-      "Borrow request rejected: Active book not found.",
+      "This book is no longer available.",
     );
   }
 
@@ -186,7 +186,7 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
     throw new BorrowFlowError(
       400,
       "INVALID_REQUESTED_DAYS",
-      `Borrow request rejected: Requested loan duration must be an integer between 1 and ${MAX_REQUEST_DAYS} days.`,
+      `Loan duration must be between 1 and ${MAX_REQUEST_DAYS} days.`,
     );
   }
 
@@ -203,8 +203,8 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
       409,
       "NO_COPY_AVAILABLE",
       availableCount === 0
-        ? "Borrow request rejected: No copies are currently available for this book."
-        : `Borrow request rejected: Only ${availableCount} ${availableCount === 1 ? "copy is" : "copies are"} currently available for this book.`,
+        ? "No copies are currently available for this book."
+        : `Only ${availableCount} ${availableCount === 1 ? "copy is" : "copies are"} currently available for this book.`,
     );
   }
 
@@ -212,11 +212,11 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
   const eligibility = await checkBorrowEligibility(userId);
   if (!eligibility.eligible) {
     const primaryReason = eligibility.reasons[0];
-    const reasonMsg = primaryReason?.message || "Student is not eligible to borrow.";
+    const reasonMsg = primaryReason?.message || "You are not eligible to borrow right now.";
     throw new BorrowFlowError(
       403,
       primaryReason?.code || "BORROW_INELIGIBLE",
-      `Borrow request rejected: ${reasonMsg}`,
+      reasonMsg,
       { reasons: eligibility.reasons },
     );
   }
@@ -230,10 +230,13 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
 
       // 5. Max copies borrowed / requested per title
       if (held.forBook + quantity > MAX_COPIES_PER_BOOK) {
+        const remaining = Math.max(0, MAX_COPIES_PER_BOOK - held.forBook);
         throw new BorrowFlowError(
           409,
           "MAX_COPIES_PER_BOOK_EXCEEDED",
-          `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_COPIES_PER_BOOK} copy/copies for this title.`,
+          remaining > 0
+            ? `You can borrow up to ${remaining} more ${remaining === 1 ? "copy" : "copies"} of this book (limit: ${MAX_COPIES_PER_BOOK} per book).`
+            : `Limit reached: ${MAX_COPIES_PER_BOOK} ${MAX_COPIES_PER_BOOK === 1 ? "copy" : "copies"} per book.`,
         );
       }
 
@@ -242,7 +245,7 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
         throw new BorrowFlowError(
           409,
           "MAX_ACTIVE_BORROWS_EXCEEDED",
-          `Borrow request rejected: You have reached the maximum allowed limit of ${MAX_ACTIVE_BORROWS} active book loans/requests.`,
+          `You have reached the maximum of ${MAX_ACTIVE_BORROWS} active loans and requests.`,
         );
       }
 
@@ -265,8 +268,8 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
           409,
           "NO_COPY_AVAILABLE",
           copies.length === 0
-            ? "Borrow request rejected: No copies are currently available for this book."
-            : `Borrow request rejected: Only ${copies.length} ${copies.length === 1 ? "copy is" : "copies are"} currently available for this book.`,
+            ? "No copies are currently available for this book."
+            : `Only ${copies.length} ${copies.length === 1 ? "copy is" : "copies are"} currently available for this book.`,
         );
       }
 
@@ -367,10 +370,25 @@ export async function createBorrowRequest(arg1, arg2, arg3, arg4) {
       error instanceof UniqueConstraintError ||
       error?.original?.code === "23505"
     ) {
+      const constraint = error?.original?.constraint ?? error?.parent?.constraint ?? "";
+      if (constraint === "uq_borrowed_books_active_copy") {
+        throw new BorrowFlowError(
+          409,
+          "COPY_TAKEN",
+          "That copy was just taken, please try again.",
+        );
+      }
+      if (constraint === "uq_borrow_requests_active_per_book") {
+        throw new BorrowFlowError(
+          409,
+          "DUPLICATE_REQUEST",
+          "You already have an active request for this book.",
+        );
+      }
       throw new BorrowFlowError(
         409,
-        "DUPLICATE_REQUEST",
-        "Borrow request rejected: You already have an active request or loan for this book.",
+        "CONFLICT",
+        "That copy was just taken, please try again.",
       );
     }
     if (error?.original?.code === "P0001") {
@@ -683,22 +701,23 @@ export async function reviewBorrowRequest({
       );
     }
 
-    // Re-verify same-book limit and max active borrows limit (this request counts as the +1)
+    // Re-verify same-book limit and max active borrows limit
     await lockStudentLimits(request.user_id, transaction);
+    const requestQty = Math.max(1, Number(request.quantity ?? 1) || 1);
     const held = await countHeldItems(request.user_id, {
       bookId: request.book_id,
       excludeRequestId: request.request_id,
       transaction,
     });
-    if (held.forBook + 1 > MAX_COPIES_PER_BOOK) {
+    if (held.forBook + requestQty > MAX_COPIES_PER_BOOK) {
       throw new BorrowFlowError(
         409,
         "MAX_COPIES_PER_BOOK_EXCEEDED",
-        `Student already has ${MAX_COPIES_PER_BOOK} active loan(s) or request(s) for this book.`,
+        `Limit reached: ${MAX_COPIES_PER_BOOK} ${MAX_COPIES_PER_BOOK === 1 ? "copy" : "copies"} per book.`,
       );
     }
 
-    if (held.total + 1 > MAX_ACTIVE_BORROWS) {
+    if (held.total + requestQty > MAX_ACTIVE_BORROWS) {
       throw new BorrowFlowError(
         409,
         "MAX_ACTIVE_BORROWS_EXCEEDED",
@@ -1420,7 +1439,7 @@ export async function listBorrowRequestsQueue({
         model: Book,
         as: "book",
         required: true,
-        attributes: ["book_id", "title", "isbn"],
+        attributes: ["book_id", "title", "isbn", "cover_image"],
       },
       {
         model: Student,
@@ -1718,7 +1737,7 @@ export async function listBorrowedBooksStaff({
         model: Book,
         as: "book",
         required: true,
-        attributes: ["book_id", "title", "isbn"],
+        attributes: ["book_id", "title", "isbn", "cover_image"],
       },
       {
         model: BookCopy,
@@ -1749,6 +1768,7 @@ export async function listBorrowedBooksStaff({
         id: loan.book?.book_id,
         title: loan.book?.title,
         isbn: loan.book?.isbn,
+        coverImageUrl: toCoverUrl(loan.book?.book_id, loan.book?.cover_image),
       },
       copy: {
         id: loan.copy?.copy_id,
