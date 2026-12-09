@@ -4,6 +4,7 @@ import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import Button from "@/components/common/Button";
+import CustomSelect from "@/components/forms/CustomSelect";
 import Modal from "@/components/ui/Modal";
 import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import { MOCK_COLLEGES } from "@/constants/academicPrograms";
@@ -264,55 +265,52 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
               </div>
 
               <div className="profile-edit-row profile-edit-row--full">
-                <label className="field">
-                  <span className="label">College</span>
-                  <select
-                    className="select"
-                    value={college}
-                    onChange={(e) => {
-                      const nextCollege = e.target.value;
-                      setCollege(nextCollege);
-                      const nextObj = MOCK_COLLEGES.find((c) => c.name === nextCollege);
-                      if (nextObj && !nextObj.courses.some((c) => c.name === program)) {
-                        setProgram(nextObj.courses[0]?.name ?? "");
-                      }
-                      if (fieldErrors.college) setFieldErrors((prev) => ({ ...prev, college: "" }));
-                    }}
-                    aria-invalid={Boolean(fieldErrors.college)}
-                    disabled={saving}
-                  >
-                    <option value="">Select college</option>
-                    {college && !MOCK_COLLEGES.some((c) => c.name === college) && (
-                      <option value={college}>{college}</option>
-                    )}
-                    {MOCK_COLLEGES.map((c) => (
-                      <option key={c.name} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
-                  {fieldErrors.college && <span className="field-err">{fieldErrors.college}</span>}
-                </label>
+                <CustomSelect
+                  label="College"
+                  value={college}
+                  placeholder="Select college"
+                  error={fieldErrors.college}
+                  disabled={saving}
+                  onChange={(nextCollege) => {
+                    setCollege(nextCollege);
+                    const nextObj = MOCK_COLLEGES.find((c) => c.name === nextCollege);
+                    if (nextObj && !nextObj.courses.some((c) => c.name === program)) {
+                      setProgram(nextObj.courses[0]?.name ?? "");
+                    }
+                    if (fieldErrors.college) setFieldErrors((prev) => ({ ...prev, college: "" }));
+                  }}
+                >
+                  <option value="">Select college</option>
+                  {college && !MOCK_COLLEGES.some((c) => c.name === college) && (
+                    <option value={college}>{college}</option>
+                  )}
+                  {MOCK_COLLEGES.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name}</option>
+                  ))}
+                </CustomSelect>
               </div>
 
               <div className="profile-edit-row profile-edit-row--academic">
-                <label className="field">
-                  <span className="label">Program</span>
-                  {programOptions.length > 0 ? (
-                    <select
-                      className="select"
-                      value={program}
-                      onChange={(e) => {
-                        setProgram(e.target.value);
-                        if (fieldErrors.program) setFieldErrors((prev) => ({ ...prev, program: "" }));
-                      }}
-                      aria-invalid={Boolean(fieldErrors.program)}
-                      disabled={saving}
-                    >
-                      <option value="">Select program</option>
-                      {programOptions.map((name) => (
-                        <option key={name} value={name}>{name}</option>
-                      ))}
-                    </select>
-                  ) : (
+                {programOptions.length > 0 ? (
+                  <CustomSelect
+                    label="Program"
+                    value={program}
+                    placeholder="Select program"
+                    error={fieldErrors.program}
+                    disabled={saving}
+                    onChange={(nextProgram) => {
+                      setProgram(nextProgram);
+                      if (fieldErrors.program) setFieldErrors((prev) => ({ ...prev, program: "" }));
+                    }}
+                  >
+                    <option value="">Select program</option>
+                    {programOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </CustomSelect>
+                ) : (
+                  <label className="field">
+                    <span className="label">Program</span>
                     <input
                       className="input"
                       type="text"
@@ -324,29 +322,26 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
                       aria-invalid={Boolean(fieldErrors.program)}
                       disabled={saving}
                     />
-                  )}
-                  {fieldErrors.program && <span className="field-err">{fieldErrors.program}</span>}
-                </label>
+                    {fieldErrors.program && <span className="field-err">{fieldErrors.program}</span>}
+                  </label>
+                )}
 
-                <label className="field">
-                  <span className="label">Year level</span>
-                  <select
-                    className="select"
-                    value={yearLevel}
-                    onChange={(e) => {
-                      setYearLevel(e.target.value);
-                      if (fieldErrors.yearLevel) setFieldErrors((prev) => ({ ...prev, yearLevel: "" }));
-                    }}
-                    aria-invalid={Boolean(fieldErrors.yearLevel)}
-                    disabled={saving}
-                  >
-                    <option value="">Select year level</option>
-                    {YEAR_LEVELS.map((y) => (
-                      <option key={y} value={String(y)}>Year {y}</option>
-                    ))}
-                  </select>
-                  {fieldErrors.yearLevel && <span className="field-err">{fieldErrors.yearLevel}</span>}
-                </label>
+                <CustomSelect
+                  label="Year level"
+                  value={yearLevel}
+                  placeholder="Select year level"
+                  error={fieldErrors.yearLevel}
+                  disabled={saving}
+                  onChange={(nextYear) => {
+                    setYearLevel(nextYear);
+                    if (fieldErrors.yearLevel) setFieldErrors((prev) => ({ ...prev, yearLevel: "" }));
+                  }}
+                >
+                  <option value="">Select year level</option>
+                  {YEAR_LEVELS.map((y) => (
+                    <option key={y} value={String(y)}>Year {y}</option>
+                  ))}
+                </CustomSelect>
               </div>
             </div>
           )}

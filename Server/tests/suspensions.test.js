@@ -224,7 +224,7 @@ describe("Student suspensions", () => {
     await assert.rejects(
       createBorrowRequest(student.user_id, (await makeBook()).book_id),
       (err) => err.code === "ACTIVE_SUSPENSION"
-        && err.message === `Borrow request rejected: Your account is suspended until ${until}: Lost a reference book.`,
+        && err.message === `Your account is suspended until ${until}: Lost a reference book.`,
     );
   });
 

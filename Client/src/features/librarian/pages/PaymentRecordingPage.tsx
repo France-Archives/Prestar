@@ -157,7 +157,7 @@ export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: React
           <h2 className="payment-section__title">Unpaid fines</h2>
           <p className="staff-info-note">
             <Info size={15} aria-hidden="true" />
-            <span>Cash only, full payment. Select an unpaid fine, then enter the official receipt number.</span>
+            <span>Cash recording only, full amount. Students can also pay fines online.</span>
           </p>
         </div>
 

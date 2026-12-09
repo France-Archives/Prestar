@@ -12,6 +12,7 @@ import {
   sequelize,
 } from "../models/index.js";
 import { daysBetween, todayInLibraryTz } from "../utils/libraryDate.js";
+import { toCoverUrl } from "../utils/coverUrl.js";
 import { getActivityLast7Days, getActivityLastNDays, getCopiesByStatus, getCorSummary } from "./dashboardMetricsService.js";
 import { getUserAccess, hasStaffAccess } from "./rbacService.js";
 
@@ -77,16 +78,33 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
         include: [{ model: BookCopy, as: "copy", attributes: ["copy_id", "accession_no", "shelf_location"] }],
       })
     : [];
-  const borrowedByRequestId = new Map(borrowedBooks.map((bb) => [String(bb.request_id), bb]));
+  const borrowedByRequestId = new Map();
+  for (const bb of borrowedBooks) {
+    const key = String(bb.request_id);
+    if (!borrowedByRequestId.has(key)) borrowedByRequestId.set(key, []);
+    borrowedByRequestId.get(key).push(bb);
+  }
 
   const booksToRelease = approvedRequests.map((r) => {
-    const bb = borrowedByRequestId.get(String(r.request_id));
-    const copy = bb?.copy;
+    const bbs = borrowedByRequestId.get(String(r.request_id)) ?? [];
+    const copy = bbs[0]?.copy;
+    const copies = bbs
+      .filter((bb) => bb.copy)
+      .map((bb) => ({
+        id: toId(bb.copy.copy_id),
+        barcode: bb.copy.accession_no,
+        section: null,
+        shelfCode: null,
+        levelOrRow: null,
+        locationNotes: null,
+        shelfLocation: bb.copy.shelf_location ?? null,
+      }));
     return {
       requestId: toId(r.request_id),
       reservationId: null,
+      quantity: Number(r.quantity ?? (copies.length || 1)),
       student: studentRef(r.student?.user ?? {}, r.student),
-      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: toCoverUrl(r.book_id, r.book?.cover_image) },
       copy: copy
         ? {
             id: toId(copy.copy_id),
@@ -98,6 +116,7 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
             shelfLocation: copy.shelf_location ?? null,
           }
         : { id: "", barcode: "", section: null, shelfCode: null, levelOrRow: null, locationNotes: null, shelfLocation: null },
+      copies,
       requestedDurationDays: r.requested_days ?? null,
       approvedAt: r.reviewed_at,
       pickupDeadline: r.pickup_deadline,
@@ -124,13 +143,14 @@ export async function getBooksToReleaseList({ search = "" } = {}) {
     booksToRelease.push({
       requestId: "",
       reservationId: toId(r.reservation_id),
+      quantity: 1,
       student: {
         id: toId(r.student?.user_id ?? ""),
         studentNumber: r.student?.student?.student_number ?? "",
         firstName: r.student?.first_name ?? "",
         lastName: r.student?.last_name ?? "",
       },
-      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: r.book?.cover_image ?? null },
+      book: { id: toId(r.book_id), title: r.book?.title ?? "", coverImageUrl: toCoverUrl(r.book_id, r.book?.cover_image) },
       copy: { id: "", barcode: "", section: null, shelfCode: null, levelOrRow: null, locationNotes: null, shelfLocation: null },
       requestedDurationDays: null,
       approvedAt: null,

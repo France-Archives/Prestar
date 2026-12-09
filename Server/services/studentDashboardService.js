@@ -7,7 +7,7 @@ import {
   StudentVerification,
   User,
 } from "../models/index.js";
-import { MAX_ACTIVE_BORROWS } from "../config/libraryRules.js";
+import { MAX_ACTIVE_BORROWS, MAX_COPIES_PER_BOOK } from "../config/libraryRules.js";
 import { getTopBorrowedBooks } from "./bookService.js";
 import { getRecommendedBooksForUser } from "./interestService.js";
 import { getActiveTerm } from "./academicTermService.js";
@@ -147,19 +147,24 @@ export async function getStudentDashboardData(userId) {
     commitments: {
       active: heldItems.total,
       max: MAX_ACTIVE_BORROWS,
+      maxCopiesPerBook: MAX_COPIES_PER_BOOK,
     },
     pickupWaiting: pickupRequests.map((request) => ({
       id: toId(request.request_id),
+      bookId: toId(request.book_id),
+      quantity: Number(request.quantity ?? 1),
       status: "APPROVED",
     })),
     activeLoans: loans.map((loan) => ({
       id: toId(loan.borrow_id),
+      bookId: toId(loan.book_id),
       bookTitle: loan.book?.title ?? "",
       status: "ACTIVE",
       dueAt: loan.due_date,
     })),
     reservations: reservations.map((reservation) => ({
       id: toId(reservation.reservation_id),
+      bookId: toId(reservation.book_id),
       status: reservation.status === "Ready" ? "OFFERED" : "WAITING",
     })),
     recentNotifications: null,

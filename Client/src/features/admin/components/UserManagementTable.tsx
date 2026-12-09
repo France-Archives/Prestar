@@ -3,6 +3,7 @@ import Button from "@/components/common/Button";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import { ROUTES } from "@/app/routeConfig";
+import { normalizeUserRole } from "@/utils/permissions";
 import type { AccountStatus, AdminUserListRow, AdminUserRow, Suspension } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 import { suspensionLabel } from "./SuspensionDialogs";
@@ -60,12 +61,17 @@ export default function UserManagementTable({ rows, currentUserId, onChangeStatu
       render: (u) => {
         const account = asAccountRow(u);
         if (!account) return null;
-        const studentId = "studentId" in u ? u.studentId : null;
+        const isStudent = normalizeUserRole(u.role) === "STUDENT"; // the live list may send "Student"
+        const studentId = ("studentId" in u && u.studentId) ? u.studentId : (isStudent ? account.id : null);
         return (
           <div className="row-actions">
             {studentId && (
-              <Link to={ROUTES.admin.studentDetails(studentId)} className="btn btn-ghost btn-sm" style={{ textDecoration: "none" }}>
-                Details
+              <Link
+                to={ROUTES.admin.studentDetails(studentId)}
+                className="btn btn-ghost btn-sm"
+                style={{ textDecoration: "none", minHeight: 44 }}
+              >
+                View details
               </Link>
             )}
             {onEditRoles && (

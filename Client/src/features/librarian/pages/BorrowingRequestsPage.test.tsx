@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickOption } from "@/test/pickOption";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -43,7 +44,7 @@ describe("BorrowingRequestsPanel", () => {
     await screen.findByText("Book 2");
     expect(lastCall().page).toBe(2);
     const calls = svc.listStaffBorrowingRequests.mock.calls.length;
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "APPROVED");
+    await pickOption(userEvent.setup(), screen.getByRole("combobox", { name: "Status" }), "Approved");
     await screen.findByText("Book 1");
     expect(svc.listStaffBorrowingRequests).toHaveBeenCalledTimes(calls + 1); // no stray page-2 request with the new status
     expect(lastCall()).toMatchObject({ status: "APPROVED", page: 1 });
@@ -81,7 +82,7 @@ describe("BorrowingRequestsPanel", () => {
   it("reloads the same page with the same filters after approving", async () => {
     renderPanel();
     await screen.findByText("Book 1");
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "PENDING");
+    await pickOption(userEvent.setup(), screen.getByRole("combobox", { name: "Status" }), "Pending");
     await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
     await screen.findByText("Book 2");
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));

@@ -53,14 +53,16 @@ function Section({ title, note, action, children }: { title: string; note?: stri
 }
 
 export default function StudentDashboardPage() {
-  const { user, interests } = useAuth();
+  const { user, interests, interestsStatus, interestsVersion } = useAuth();
   const reducedMotion = Boolean(useReducedMotion());
   const [shelfHostEl, setShelfHostEl] = useState<HTMLDivElement | null>(null);
   const { perRow } = useShelfLayout(shelfHostEl);
+  const interestsKey = (interests ?? []).map((i) => i.id).sort().join(",");
+  const interestsReady = interestsStatus !== "loading";
   const dash = useAsync(
     () => reportsService.getStudentDashboard(),
-    // Any interest editor saving changes this key, which reloads the dashboard (and its recommended shelf).
-    [interests?.map((i) => i.id).join(",")],
+    [interestsKey, interestsVersion],
+    interestsReady,
   );
   // Titles and pickup deadlines for books held at the desk (the dashboard summary only has ids).
   const requests = useAsync(() => borrowingService.listMyBorrowingRequests({ status: "APPROVED" }), []);
@@ -70,9 +72,12 @@ export default function StudentDashboardPage() {
     [],
   );
 
-  if (dash.loading && !dash.data) return <div className="page"><LoadingState rows={4} /></div>;
-  if (dash.error || !dash.data) {
-    return <div className="page"><ErrorState message={dash.error ?? "Could not load the dashboard."} onRetry={() => void dash.reload()} /></div>;
+  if ((dash.loading || !interestsReady) && !dash.data) return <div className="page"><LoadingState rows={4} /></div>;
+  if (dash.error && !dash.data) {
+    return <div className="page"><ErrorState message={dash.error} onRetry={() => void dash.reload()} /></div>;
+  }
+  if (!dash.data) {
+    return <div className="page"><ErrorState message="Could not load the dashboard." onRetry={() => void dash.reload()} /></div>;
   }
 
   const d = dash.data;
@@ -276,6 +281,8 @@ export default function StudentDashboardPage() {
         <Section title="Recommended for you" action={<Link to={S.profile} className="link-btn">Edit interests</Link>}>
           <RecommendedBooks
             books={d.recommended ?? null}
+            loading={dash.loading || !interestsReady}
+            refreshKey={`${interestsKey}:${interestsVersion}`}
             fillerBooks={books}
             perRow={perRow}
             targetCount={SCROLL_SHELF_TARGET}

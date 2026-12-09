@@ -5,6 +5,7 @@ import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
+import CustomSelect from "@/components/forms/CustomSelect";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
 import Modal from "@/components/ui/Modal";
@@ -169,21 +170,19 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
             placeholder="Search title, ISBN, publisher, or author…"
           />
         </div>
-        <label className="staff-books-toolbar__filter">
-          <span className="sr-only">Filter by category</span>
-          <select
-            className="select"
+        <div className="staff-books-toolbar__filter">
+          <CustomSelect
             value={categoryId}
-            onChange={(event) => {
-              setCategoryId(event.target.value);
+            onChange={(next) => {
+              setCategoryId(next);
               setPage(1);
             }}
-            aria-label="Filter by category"
+            ariaLabel="Filter by category"
           >
             <option value="">All categories</option>
             {(categories.data ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-        </label>
+          </CustomSelect>
+        </div>
         {hideHero && canAdd && (
           <div className="staff-books-toolbar__action">
             <Button onClick={() => openForm(null)}>Add book</Button>

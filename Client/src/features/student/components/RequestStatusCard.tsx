@@ -83,8 +83,8 @@ export default function RequestStatusCard({ request: r, onCancel, onPick, picked
   ];
 
   return (
-    <article className="card req-card req-card--open">
-      <div className="req-card__top">
+    <article className="card req-card req-card--open req-card--wide">
+      <div className="req-card__top req-card__wide-left">
         <BookCover src={coverUrl} title={r.bookTitle} author={author} className="req-card__cover" />
         <div className="req-card__main">
           <div className="req-card__head">
@@ -111,45 +111,50 @@ export default function RequestStatusCard({ request: r, onCancel, onPick, picked
 
           <p className="subtle req-card__meta">
             Requested {formatDate(r.requestedAt)} · {r.requestedDurationDays}-day loan
+            {(r.quantity ?? 1) > 1 ? ` · ${r.quantity} copies` : ""}
             {extraNote ? ` · ${extraNote}` : ""}
           </p>
         </div>
       </div>
 
-      <BookStepTracker steps={steps} ariaLabel="Request progress" />
+      <div className="req-card__wide-mid">
+        <BookStepTracker steps={steps} ariaLabel="Request progress" />
+      </div>
 
-      {r.pickupDeadline && r.status === "APPROVED" && (
-        <DeadlineBar
-          startDate={r.approvedAt ?? r.requestedAt}
-          deadlineDate={r.pickupDeadline}
-          label="Pick up by"
-        />
-      )}
+      <div className="req-card__wide-right">
+        {r.pickupDeadline && r.status === "APPROVED" && (
+          <DeadlineBar
+            startDate={r.approvedAt ?? r.requestedAt}
+            deadlineDate={r.pickupDeadline}
+            label="Pick up by"
+          />
+        )}
 
-      {cancellable && (
-        <div className="req-card__footer">
-          {onPick && (
-            <div className="req-card__pick">
-              <CheckboxField
-                label="Pick up together"
-                aria-label={`Pick up together: ${r.bookTitle}`}
-                checked={picked}
-                onChange={(e) => onPick(r, e.target.checked)}
-              />
-            </div>
-          )}
-          <DeskCodeButton kind="requests" id={r.id} bookTitle={r.bookTitle} className="btn btn-primary btn-sm req-card__primary-btn" />
-          {onCancel && (
-            <button
-              type="button"
-              className="btn btn-sm req-card__cancel-btn"
-              onClick={() => onCancel(r)}
-            >
-              Cancel request
-            </button>
-          )}
-        </div>
-      )}
+        {cancellable && (
+          <div className="req-card__footer">
+            {onPick && (
+              <div className="req-card__pick">
+                <CheckboxField
+                  label="Pick up together"
+                  aria-label={`Pick up together: ${r.bookTitle}`}
+                  checked={picked}
+                  onChange={(e) => onPick(r, e.target.checked)}
+                />
+              </div>
+            )}
+            <DeskCodeButton kind="requests" id={r.id} bookTitle={r.bookTitle} className="btn btn-primary btn-sm req-card__primary-btn" />
+            {onCancel && (
+              <button
+                type="button"
+                className="btn btn-sm req-card__cancel-btn"
+                onClick={() => onCancel(r)}
+              >
+                Cancel request
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }

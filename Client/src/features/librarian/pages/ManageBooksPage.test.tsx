@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickOption } from "@/test/pickOption";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -120,8 +121,7 @@ describe("ManageBooksPage live list states", () => {
   it("filters by category and submits paginated searches to the service", async () => {
     renderPage();
     const category = screen.getByRole("combobox", { name: "Filter by category" });
-    await screen.findByRole("option", { name: "Science" });
-    await userEvent.selectOptions(category, "2");
+    await pickOption(userEvent.setup(), category, "Science");
     await waitFor(() => expect(booksService.listBooksForStaff).toHaveBeenLastCalledWith({
       search: undefined,
       categoryId: "2",

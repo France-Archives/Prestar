@@ -81,7 +81,7 @@ describe("BorrowListContext", () => {
     expect(list.items).toEqual([]);
   });
 
-  it("keeps valid items and cleans old-format ones", () => {
+  it("keeps valid items, keeps their quantity (default 1) and cleans old-format ones", () => {
     sessionStorage.setItem("prestar.borrowList.u1", JSON.stringify([
       { book: book("1"), quantity: 2, requestedDurationDays: 14 },
       { book: { title: "no id", authors: [] }, requestedDurationDays: 7 },
@@ -89,9 +89,8 @@ describe("BorrowListContext", () => {
       { book: book("1"), requestedDurationDays: 3 },
     ]));
     mount();
-    expect(list.items.map((item) => [item.book.id, item.requestedDurationDays])).toEqual([["1", 14], ["3", 7]]);
-    expect(JSON.stringify(list.items)).not.toContain("quantity");
-    expect(stored()).not.toContain("quantity");
+    expect(list.items.map((item) => [item.book.id, item.requestedDurationDays, item.quantity])).toEqual([["1", 14, 2], ["3", 7, 1]]);
+    expect(stored()).toContain('"quantity":2');
   });
 
   it("keeps working in memory when storage throws", () => {

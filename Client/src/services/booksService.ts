@@ -36,7 +36,7 @@ export interface ShelfCopy {
     category: string | null;
     author: string;
   };
-  activeLoan: { borrowerName: string | null; dueDate: string | null } | null;
+  activeLoan: { borrowerName: string | null; studentNumber?: string | null; dueDate: string | null } | null;
 }
 
 export interface ShelfSummary {
@@ -93,6 +93,7 @@ function mapShelfCopy(value: unknown): ShelfCopy {
           : isRecord(value.activeLoan.student) && typeof value.activeLoan.student.name === "string"
             ? value.activeLoan.student.name
             : null,
+      studentNumber: typeof value.activeLoan.studentNumber === "string" ? value.activeLoan.studentNumber : null,
       dueDate: typeof dueDate === "string" ? dueDate : null,
     };
   }

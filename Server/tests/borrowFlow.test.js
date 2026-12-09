@@ -32,7 +32,7 @@ import {
 import { getBookDetails, listBooks } from "../services/bookService.js";
 import { createRenewal } from "../services/renewalService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
-import { MAX_ACTIVE_BORROWS, OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
+import { MAX_ACTIVE_BORROWS, MAX_COPIES_PER_BOOK, OVERDUE_GRACE_DAYS } from "../config/libraryRules.js";
 import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 
 const stamp = Date.now();
@@ -312,11 +312,11 @@ describe("Borrow Flow Test Suite", () => {
       assert.equal((await BorrowRequest.findByPk(request.requestId)).pickup_deadline.getTime(), deadlineBefore);
     });
 
-    it("rejects a second open request for the same title as a duplicate", async () => {
+    it("allows a second open request for the same title, but not past the per-title limit", async () => {
       const student = await makeStudent();
-      const book = await makeBook({ copies: 2 });
-      await createBorrowRequest(student.user_id, book.book_id);
-      await rejectsWith(createBorrowRequest(student.user_id, book.book_id), 409, "DUPLICATE_REQUEST");
+      const book = await makeBook({ copies: MAX_COPIES_PER_BOOK + 1 });
+      for (let i = 0; i < MAX_COPIES_PER_BOOK; i += 1) await createBorrowRequest(student.user_id, book.book_id);
+      await rejectsWith(createBorrowRequest(student.user_id, book.book_id), 409, "MAX_COPIES_PER_BOOK_EXCEEDED");
     });
 
     it(`blocks a new request once ${MAX_ACTIVE_BORROWS} requests/loans are open`, async () => {

@@ -4,7 +4,6 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   ChevronRight,
-  KeyRound,
   LogOut,
   Pencil,
   Settings,
@@ -16,7 +15,6 @@ import { ROUTES, homePathFor, settingsPathFor } from "@/app/routeConfig";
 import Button from "@/components/common/Button";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
-import ChangePasswordModal from "@/components/profile/ChangePasswordModal";
 import EditProfileModal from "@/components/profile/EditProfileModal";
 import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import ProfilePhotoModal from "@/components/profile/ProfilePhotoModal";
@@ -35,7 +33,6 @@ export default function UserMenu() {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [editInterestsOpen, setEditInterestsOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
-  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -256,18 +253,6 @@ export default function UserMenu() {
                   </Link>
                 )}
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-popover-row=""
-                  className="profile-popover__row"
-                  onClick={() => openModalFromPopover(setChangePasswordOpen)}
-                >
-                  <KeyRound className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
-                  <span className="profile-popover__row-label">Change password</span>
-                  <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
-                </button>
-
                 {isStudent && (
                   <Link
                     to={ROUTES.student.profile}
@@ -323,9 +308,6 @@ export default function UserMenu() {
           initialSelection={interests?.map((i) => i.id) ?? []}
           onClose={() => setEditInterestsOpen(false)}
         />
-      )}
-      {changePasswordOpen && (
-        <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />
       )}
       {signOutConfirmOpen && (
         <ConfirmDialog

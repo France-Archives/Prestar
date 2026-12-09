@@ -8,6 +8,7 @@ import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
+import CustomSelect from "@/components/forms/CustomSelect";
 import { SelectField } from "@/components/forms/FormField";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
@@ -94,7 +95,17 @@ export default function BookCopiesPanel({ bookId }: Props) {
     { key: "shelfLocation", header: "Shelf", render: (copy) => copy.shelfLocation ?? "Unassigned" },
     { key: "status", header: "Status", render: (copy) => <StatusBadge status={copy.status} /> },
     { key: "conditionStatus", header: "Condition", render: (copy) => <StatusBadge status={copy.conditionStatus} /> },
-    { key: "loan", header: "Active loan", render: (copy) => copy.activeLoan ? `${copy.activeLoan.borrowerName ?? "Borrowed"}${copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : ""}` : "—" },
+    {
+      key: "loan",
+      header: "Active loan",
+      render: (copy) => {
+        if (!copy.activeLoan) return "—";
+        const name = copy.activeLoan.borrowerName ?? "Borrowed";
+        const num = copy.activeLoan.studentNumber ? ` (${copy.activeLoan.studentNumber})` : "";
+        const due = copy.activeLoan.dueDate ? ` · Due ${copy.activeLoan.dueDate}` : "";
+        return `${name}${num}${due}`;
+      },
+    },
     ...(canMove || canManage ? [{
       key: "actions",
       header: "Actions",
@@ -102,15 +113,15 @@ export default function BookCopiesPanel({ bookId }: Props) {
         <div className="table-actions">
           {canMove && (
             <>
-              <select
-                className="select copy-shelf-select"
-                aria-label={`New shelf for ${copy.accessionNo}`}
+              <CustomSelect
+                className="copy-shelf-select"
+                ariaLabel={`New shelf for ${copy.accessionNo}`}
                 value={shelfByCopy[copy.id] ?? copy.shelfLocation ?? ""}
-                onChange={(event) => setShelfByCopy((current) => ({ ...current, [copy.id]: event.target.value }))}
+                onChange={(next) => setShelfByCopy((current) => ({ ...current, [copy.id]: next }))}
               >
                 <option value="">Choose a shelf</option>
                 {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
-              </select>
+              </CustomSelect>
               <Button size="sm" onClick={() => void moveOne(copy)} disabled={busy || !(shelfByCopy[copy.id] ?? copy.shelfLocation)}>
                 Move
               </Button>

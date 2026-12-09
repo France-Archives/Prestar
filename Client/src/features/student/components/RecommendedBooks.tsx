@@ -10,6 +10,10 @@ import { describeError } from "@/utils/errors";
 
 interface RecommendedBooksProps {
   books: BookSummary[] | null;
+  /** True while parent dashboard or interests are loading/refetching. */
+  loading?: boolean;
+  /** Changes whenever saved interests change, triggering a fresh fallback fetch if books is null. */
+  refreshKey?: string;
   /** Optional pool of real catalog books used to fill the shelf (available only, no duplicates). */
   fillerBooks?: BookSummary[];
   /** Current number of books per shelf row from the container width. */
@@ -22,34 +26,48 @@ interface RecommendedBooksProps {
 
 export default function RecommendedBooks({
   books,
+  loading = false,
+  refreshKey = "",
   fillerBooks = [],
   perRow = 0,
   targetCount,
   scrollable = false,
 }: RecommendedBooksProps) {
   const [fallback, setFallback] = useState<BookSummary[] | null>(null);
+  const [fallbackLoading, setFallbackLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (loading) return;
     if (books !== null) {
       setFallback(null);
+      setFallbackLoading(false);
       setError(null);
       return;
     }
     let active = true;
     setError(null);
+    setFallback(null);
+    setFallbackLoading(true);
     void booksService.getRecommendedBooks().then((recommended) => {
-      if (active) setFallback(recommended);
+      if (active) {
+        setFallback(recommended);
+        setFallbackLoading(false);
+      }
     }).catch((cause: unknown) => {
-      if (active) setError(describeError(cause));
+      if (active) {
+        setError(describeError(cause));
+        setFallbackLoading(false);
+      }
     });
     return () => {
       active = false;
     };
-  }, [books, attempt]);
+  }, [books, loading, refreshKey, attempt]);
 
   const recommended = books ?? fallback;
+  const isLoading = loading || fallbackLoading || (books === null && recommended === null && !error);
   const shelfBooks = recommended?.length
     ? targetCount
       ? fillShelfToTarget(recommended, fillerBooks, Math.max(perRow, targetCount))
@@ -57,7 +75,7 @@ export default function RecommendedBooks({
     : [];
   return (
     <>
-      {books === null && recommended === null && !error ? (
+      {isLoading ? (
         <div className="book-row" aria-label="Loading recommendations" role="status">
           {Array.from({ length: 4 }, (_, index) => <div className="book-skel skeleton" key={index} />)}
           <span className="sr-only">Loading recommendations…</span>

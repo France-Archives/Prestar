@@ -83,19 +83,26 @@ function mapStudentDashboard(value: StudentDashboardData): StudentDashboardData 
     commitments: {
       active: Number(response.commitments?.active ?? 0),
       max: Number(response.commitments?.max ?? 0),
+      maxCopiesPerBook: response.commitments?.maxCopiesPerBook != null
+        ? Number(response.commitments.maxCopiesPerBook)
+        : undefined,
     },
     pickupWaiting: (response.pickupWaiting ?? []).map((request) => ({
       id: String(request.id),
+      bookId: request.bookId != null ? String(request.bookId) : undefined,
+      quantity: request.quantity != null ? Math.max(1, Number(request.quantity) || 1) : 1,
       status: normalizedStatus(request.status),
     })),
     activeLoans: (response.activeLoans ?? []).map((loan) => ({
       id: String(loan.id),
+      bookId: loan.bookId != null ? String(loan.bookId) : undefined,
       bookTitle: loan.bookTitle,
       status: "ACTIVE",
       dueAt: loan.dueAt,
     })),
     reservations: (response.reservations ?? []).map((reservation) => ({
       id: String(reservation.id),
+      bookId: reservation.bookId != null ? String(reservation.bookId) : undefined,
       status: normalizedStatus(reservation.status) === "READY" ? "OFFERED" : normalizedStatus(reservation.status),
     })),
     recentNotifications: response.recentNotifications ?? null,

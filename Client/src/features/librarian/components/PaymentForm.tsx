@@ -98,7 +98,7 @@ export default function PaymentForm({ fine, onClose, onDone }: PaymentFormProps)
           {fine.fineTypeLabel ?? statusLabel(fine.fineType)} · {fine.bookTitle}
         </p>
       </div>
-      <Alert kind="info">Cash only, full payment. Record only money already received at the library counter.</Alert>
+      <Alert kind="info">Cash recording only, full amount. Students can also pay fines online.</Alert>
       <InputField label="Amount (₱)" type="number" min={0} step="0.01" value={amount} readOnly error={amountError} />
       <InputField label="Official receipt no." value={reference} onChange={(e) => { setReference(e.target.value); setReceiptError(undefined); }} required error={receiptError} />
       <InputField label="Remarks (optional)" value={remarks} onChange={(e) => setRemarks(e.target.value)} />

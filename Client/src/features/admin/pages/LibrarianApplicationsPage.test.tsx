@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickOption } from "@/test/pickOption";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -79,7 +80,7 @@ describe("LibrarianApplicationsPage", () => {
     await user.click(submit);
     expect(m.approve).not.toHaveBeenCalled();
 
-    await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_CIRCULATION");
+    await pickOption(user, within(dialog).getByRole("combobox", { name: /Role/ }), /Circulation/);
     await user.click(submit);
     await waitFor(() => expect(m.approve).toHaveBeenCalledWith("7", "LIBRARIAN_CIRCULATION"));
     await waitFor(() => expect(m.success).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph now has librarian access."));
@@ -112,7 +113,7 @@ describe("LibrarianApplicationsPage", () => {
     open();
     await user.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_FULL");
+    await pickOption(user, within(dialog).getByRole("combobox", { name: /Role/ }), /Everything/);
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(m.info).toHaveBeenCalledWith("Approved — ok@wmsu.edu.ph now has librarian access, but the email could not be sent."));
     expect(m.success).not.toHaveBeenCalled();
@@ -125,7 +126,7 @@ describe("LibrarianApplicationsPage", () => {
     open();
     await user.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByLabelText(/Role/), "LIBRARIAN_FULL");
+    await pickOption(user, within(dialog).getByRole("combobox", { name: /Role/ }), /Everything/);
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
     expect(await within(dialog).findByText("This account is not active.")).toBeTruthy();
   });

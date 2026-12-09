@@ -137,6 +137,7 @@ function mapStaffRequest(value: unknown): StaffBorrowingRequest {
     bookTitle: String(row.bookTitle ?? book.title ?? "Unknown title"),
     assignedCopyId: copy ? String(copy.id ?? "") : null,
     requestedDurationDays: Number(row.requestedDurationDays ?? row.requested_days ?? 0),
+    quantity: Math.max(1, Number(row.quantity ?? 1) || 1),
     status,
     requestedAt: String(row.requestedAt ?? row.request_date ?? ""),
     approvedAt: row.approvedAt == null && row.reviewedAt == null && row.reviewed_at == null

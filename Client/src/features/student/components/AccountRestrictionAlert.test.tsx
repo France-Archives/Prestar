@@ -33,11 +33,13 @@ describe("AccountRestrictionAlert", () => {
 describe("borrow, reserve and renew refusals keep the server's message", () => {
   const refusal = (data: unknown) => ({ isAxiosError: true, response: { status: 403, data } });
   const message = "Borrow request rejected: Your account is suspended until Jan 15, 2027: Damaged a book.";
+  // describeError drops the "Borrow request rejected:" prefix (teammates' change); the reason itself is kept.
+  const shown = "Your account is suspended until Jan 15, 2027: Damaged a book.";
 
   it.each([
     ["borrow / renew", { code: "ACTIVE_SUSPENSION", message, error: message }],
     ["reserve", { message }],
   ])("%s", (_, data) => {
-    expect(describeError(toApiError(refusal(data)))).toBe(message);
+    expect(describeError(toApiError(refusal(data)))).toBe(shown);
   });
 });

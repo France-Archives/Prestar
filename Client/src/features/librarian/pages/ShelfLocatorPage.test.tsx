@@ -61,8 +61,9 @@ describe("ShelfLocatorPage", () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText("Select ACC-101"));
     fireEvent.click(screen.getByRole("button", { name: "Move to shelf" }));
-    const field = await screen.findByLabelText(/Shelf location/);
-    expect(field.tagName).toBe("SELECT");
-    expect(Array.from((field as HTMLSelectElement).options).map((o) => o.value)).toEqual(["", "A1", "B2"]);
+    const field = await screen.findByRole("combobox", { name: /Shelf location/ });
+    Element.prototype.scrollIntoView ??= () => {};
+    fireEvent.click(field);
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Choose a shelf", "A1", "B2"]);
   });
 });

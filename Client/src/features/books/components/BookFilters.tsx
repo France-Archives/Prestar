@@ -1,4 +1,5 @@
 import Button from "@/components/common/Button";
+import CustomSelect from "@/components/forms/CustomSelect";
 import type { CategorySummary } from "@/types";
 import CategoryFilter from "./CategoryFilter";
 
@@ -31,16 +32,16 @@ export default function BookFilters({ values, categories, totalCount, onChange }
             onChange={(categoryId) => onChange({ ...values, categoryId })}
           />
         )}
-        <select
-          className="select catalog-toolbar__select"
-          aria-label="Availability"
+        <CustomSelect
+          className="catalog-toolbar__select"
+          ariaLabel="Availability"
           value={values.availability}
-          onChange={(e) => onChange({ ...values, availability: e.target.value as BookFilterValues["availability"] })}
+          onChange={(next) => onChange({ ...values, availability: next as BookFilterValues["availability"] })}
         >
           <option value="">All availability</option>
           <option value="AVAILABLE">Available now</option>
           <option value="UNAVAILABLE">Not available</option>
-        </select>
+        </CustomSelect>
         {dirty && (
           <Button variant="ghost" size="sm" onClick={() => onChange({ search: "", categoryId: "", availability: "" })}>
             Clear filters

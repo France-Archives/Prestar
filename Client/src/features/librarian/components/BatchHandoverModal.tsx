@@ -35,7 +35,10 @@ export default function BatchHandoverModal({ rows: ticked, onClose, onCompleted 
   const [results, setResults] = useState<librarianService.BatchHandoverResult[] | null>(null);
 
   const eligible = Boolean(check?.eligible);
-  const allMatch = rows.every((r) => copyCodeMatches(codes[r.requestId] ?? "", r.copy.barcode));
+  // A request for several copies is released whole; the server accepts the code of any copy reserved under it.
+  const barcodesOf = (r: BookToRelease) => (r.copies?.length ? r.copies.map((c) => c.barcode) : [r.copy.barcode]);
+  const codeOk = (r: BookToRelease) => barcodesOf(r).some((bc) => copyCodeMatches(codes[r.requestId] ?? "", bc));
+  const allMatch = rows.every(codeOk);
   const canRelease = eligible && idOk && allMatch;
   const title = (id: string) => rows.find((r) => r.requestId === id)?.book.title ?? `Request ${id}`;
 
@@ -130,14 +133,14 @@ export default function BatchHandoverModal({ rows: ticked, onClose, onCompleted 
               <div className="batch-copy-list">
                 {rows.map((r) => (
                   <div key={r.requestId} className="handover-check-row">
-                    <p className="batch-copy-list__title">{r.book.title}</p>
+                    <p className="batch-copy-list__title">{r.book.title}{(r.quantity ?? 1) > 1 && ` · ${r.quantity} copies, released together`}</p>
                     <CopyCodeField
-                      expected={r.copy.barcode}
+                      expected={barcodesOf(r).find((bc) => copyCodeMatches(codes[r.requestId] ?? "", bc)) ?? r.copy.barcode}
                       value={codes[r.requestId] ?? ""}
                       onChange={(v) => setCodes((prev) => ({ ...prev, [r.requestId]: v }))}
                       missingMessage="This copy has no code, so it can't be released here. Contact an admin."
                     />
-                    {copyCodeMatches(codes[r.requestId] ?? "", r.copy.barcode) && <span className="subtle">Copy matched.</span>}
+                    {codeOk(r) && <span className="subtle">Copy matched.</span>}
                   </div>
                 ))}
               </div>

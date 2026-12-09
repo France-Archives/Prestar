@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Alert from "@/components/feedback/Alert";
 import Button from "@/components/common/Button";
+import CustomSelect from "@/components/forms/CustomSelect";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import EmptyState from "@/components/feedback/EmptyState";
@@ -326,17 +327,17 @@ export default function NotificationsManagementPage() {
                 placeholder="Search title, message or recipient…"
               />
             </div>
-            <select
-              className="select notif-type-select"
-              aria-label="Notification type"
+            <CustomSelect
+              className="notif-type-select"
+              ariaLabel="Notification type"
               value={typeFilter}
-              onChange={(e) => { setTypeFilter(e.target.value as "" | NotificationType); setPage(1); }}
+              onChange={(next) => { setTypeFilter(next as "" | NotificationType); setPage(1); }}
             >
               <option value="">All types</option>
               {NOTIFICATION_TYPES.map((type) => (
                 <option key={type} value={type}>{readableType(type)}</option>
               ))}
-            </select>
+            </CustomSelect>
           </div>
         </div>
 

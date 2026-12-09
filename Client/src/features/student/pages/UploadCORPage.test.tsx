@@ -13,8 +13,12 @@ const service = vi.hoisted(() => ({
 vi.mock("@/services/verificationService", () => service);
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
 vi.mock("../components/CorCameraCapture", () => ({
-  default: ({ onCapture }: { onCapture: (file: File) => void }) => (
-    <button type="button" onClick={() => onCapture(new File(["x"], "cor.jpg", { type: "image/jpeg" }))}>Capture</button>
+  // The page now passes its Submit button in as submitAction, so the camera component renders it.
+  default: ({ onCapture, submitAction }: { onCapture: (file: File) => void; submitAction?: React.ReactNode }) => (
+    <>
+      <button type="button" onClick={() => onCapture(new File(["x"], "cor.jpg", { type: "image/jpeg" }))}>Capture</button>
+      {submitAction}
+    </>
   ),
 }));
 

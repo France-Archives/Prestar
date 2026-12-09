@@ -1,3 +1,4 @@
+import CustomSelect from "@/components/forms/CustomSelect";
 import type { CategorySummary } from "@/types";
 
 interface CategoryFilterProps {
@@ -9,11 +10,11 @@ interface CategoryFilterProps {
 
 export default function CategoryFilter({ categories, value, onChange, className }: CategoryFilterProps) {
   return (
-    <select
-      className={className ? `select ${className}` : "select"}
-      aria-label="Category"
+    <CustomSelect
+      className={className}
+      ariaLabel="Category"
       value={value}
-      onChange={(event) => onChange(event.currentTarget.value)}
+      onChange={onChange}
     >
       <option value="">All categories</option>
       {categories.map((category) => (
@@ -21,6 +22,6 @@ export default function CategoryFilter({ categories, value, onChange, className 
           {category.name}
         </option>
       ))}
-    </select>
+    </CustomSelect>
   );
 }

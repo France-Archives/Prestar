@@ -11,6 +11,7 @@ import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
+import CustomSelect from "@/components/forms/CustomSelect";
 import { SelectField } from "@/components/forms/FormField";
 import Modal from "@/components/ui/Modal";
 import PageHero from "@/components/layout/PageHero";
@@ -366,21 +367,19 @@ export default function ShelfLocatorPage({ hideHero = false }: { hideHero?: bool
           </div>
         )}
 
-        <label className="staff-books-toolbar__filter">
-          <span className="sr-only">Copy status</span>
-          <select className="select" aria-label="Copy status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+        <div className="staff-books-toolbar__filter">
+          <CustomSelect ariaLabel="Copy status" value={status} onChange={(next) => { setStatus(next); setPage(1); }}>
             <option value="">All statuses</option>
             {["Available", "Borrowed", "Reserved", "Maintenance", "Lost"].map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
+          </CustomSelect>
+        </div>
 
-        <label className="staff-books-toolbar__filter">
-          <span className="sr-only">Copy condition</span>
-          <select className="select" aria-label="Copy condition" value={condition} onChange={(event) => { setCondition(event.target.value); setPage(1); }}>
+        <div className="staff-books-toolbar__filter">
+          <CustomSelect ariaLabel="Copy condition" value={condition} onChange={(next) => { setCondition(next); setPage(1); }}>
             <option value="">All conditions</option>
             {["Good", "Damaged"].map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
+          </CustomSelect>
+        </div>
       </div>
 
       <div className="shelf-results-summary">

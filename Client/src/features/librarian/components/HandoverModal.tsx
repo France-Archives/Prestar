@@ -58,7 +58,13 @@ export default function HandoverModal({ requestId, onClose, onCompleted }: Hando
     ?? null;
 
   const isPending = busy !== null || (details.loading && !data);
-  const copyOk = item ? copyCodeMatches(copyCode, item.copy.barcode) : false;
+  const assignedBarcodes = item?.copies && item.copies.length > 0
+    ? item.copies.map((c) => c.barcode).filter(Boolean)
+    : item?.copy.barcode
+      ? [item.copy.barcode]
+      : [];
+  const copyOk = assignedBarcodes.some((bc) => copyCodeMatches(copyCode, bc));
+  const quantity = item?.quantity ?? request?.quantity ?? 1;
   const eligible = Boolean(check?.eligible);
   const canConfirm = Boolean(item) && eligible && idOk && copyOk;
 
@@ -211,7 +217,13 @@ export default function HandoverModal({ requestId, onClose, onCompleted }: Hando
                 />
               </div>
               <dl className="kv handover-modal-summary__kv">
-                <div><dt>Assigned copy</dt><dd>{request.copy?.barcode ?? "Not assigned"}</dd></div>
+                <div>
+                  <dt>{assignedBarcodes.length > 1 ? "Assigned copies" : "Assigned copy"}</dt>
+                  <dd>{assignedBarcodes.length > 0 ? assignedBarcodes.join(", ") : (request.copy?.barcode ?? "Not assigned")}</dd>
+                </div>
+                {quantity > 1 && (
+                  <div><dt>Quantity</dt><dd>{quantity} copies</dd></div>
+                )}
                 <div><dt>Loan duration</dt><dd>{request.requestedDurationDays ? `${request.requestedDurationDays} days` : "—"}</dd></div>
                 <div><dt>Requested</dt><dd>{formatDate(request.requestedAt)}</dd></div>
                 <div><dt>Pickup deadline</dt><dd>{request.pickupDeadline ? formatDate(request.pickupDeadline) : "—"}</dd></div>

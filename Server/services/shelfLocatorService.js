@@ -6,7 +6,10 @@ import {
   Book,
   BookCopy,
   BorrowedBook,
+  BorrowRequest,
   Category,
+  Student,
+  User,
   sequelize,
 } from "../models/index.js";
 import withActor from "../utils/withActor.js";
@@ -48,7 +51,31 @@ const bookCopyIncludes = [
     where: {
       status: ["Borrowed", "Reserved"],
     },
-    attributes: ["borrow_id", "status", "borrow_date", "due_date"],
+    attributes: ["borrow_id", "request_id", "status", "borrow_date", "due_date"],
+    include: [
+      {
+        model: BorrowRequest,
+        as: "request",
+        required: false,
+        attributes: ["request_id", "user_id"],
+        include: [
+          {
+            model: Student,
+            as: "student",
+            required: false,
+            attributes: ["user_id", "student_number"],
+            include: [
+              {
+                model: User,
+                as: "user",
+                required: false,
+                attributes: ["user_id", "first_name", "last_name"],
+              },
+            ],
+          },
+        ],
+      },
+    ],
     limit: 1,
   },
 ];
@@ -116,6 +143,10 @@ export function formatCopyItem(copy) {
           borrowDate: activeLoan.borrow_date,
           dueAt: activeLoan.due_date,
           dueDate: activeLoan.due_date,
+          borrowerName: activeLoan.request?.student?.user
+            ? `${activeLoan.request.student.user.first_name || ""} ${activeLoan.request.student.user.last_name || ""}`.trim() || null
+            : null,
+          studentNumber: activeLoan.request?.student?.student_number || null,
         }
       : null,
   };
@@ -436,7 +467,31 @@ export async function getBookCopies(bookId) {
         as: "loans",
         required: false,
         where: { status: ["Borrowed", "Reserved"] },
-        attributes: ["borrow_id", "status", "borrow_date", "due_date"],
+        attributes: ["borrow_id", "request_id", "status", "borrow_date", "due_date"],
+        include: [
+          {
+            model: BorrowRequest,
+            as: "request",
+            required: false,
+            attributes: ["request_id", "user_id"],
+            include: [
+              {
+                model: Student,
+                as: "student",
+                required: false,
+                attributes: ["user_id", "student_number"],
+                include: [
+                  {
+                    model: User,
+                    as: "user",
+                    required: false,
+                    attributes: ["user_id", "first_name", "last_name"],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
         limit: 1,
       },
     ],
@@ -463,6 +518,11 @@ export async function getBookCopies(bookId) {
             status: loan.status,
             borrowDate: loan.borrow_date,
             dueAt: loan.due_date,
+            dueDate: loan.due_date,
+            borrowerName: loan.request?.student?.user
+              ? `${loan.request.student.user.first_name || ""} ${loan.request.student.user.last_name || ""}`.trim() || null
+              : null,
+            studentNumber: loan.request?.student?.student_number || null,
           }
         : null,
     };

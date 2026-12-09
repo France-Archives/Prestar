@@ -1,8 +1,6 @@
-import Alert from "@/components/feedback/Alert";
 import Card from "@/components/ui/Card";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import type { CorSummary } from "@/types";
-import { daysUntil, formatDate } from "@/utils/formatDate";
 
 const MESSAGE: Record<string, string> = {
   APPROVED: "Your COR is approved for the current term. You can borrow, reserve and renew.",
@@ -17,21 +15,8 @@ const MESSAGE: Record<string, string> = {
 export default function CORStatusCard({ cor }: { cor: CorSummary }) {
   const message = MESSAGE[cor.status];
   const rejectionReason = cor.latest?.status === "REJECTED" ? cor.latest.rejectionReason : null;
-  const deadline = cor.currentTerm?.corDeadline ?? null;
-  const deadlineDays = deadline ? daysUntil(deadline) : null;
-  const deadlinePassed = deadlineDays !== null && deadlineDays < 0;
-  const showLateSubmitNote = Boolean(
-    deadline
-    && deadlinePassed
-    && cor.status !== "APPROVED"
-    && cor.status !== "PENDING",
-  );
-  const note = !cor.currentTerm
-    ? "No active academic term"
-    : deadline && !deadlinePassed
-      ? `${cor.currentTerm.name} · Submit by ${formatDate(deadline)}`
-      : cor.currentTerm.name;
-  const hasBody = Boolean(message || rejectionReason || showLateSubmitNote);
+  const note = cor.currentTerm ? cor.currentTerm.name : "No active academic term";
+  const hasBody = Boolean(message || rejectionReason);
 
   return (
     <Card
@@ -42,11 +27,6 @@ export default function CORStatusCard({ cor }: { cor: CorSummary }) {
       {hasBody && (
         <div className="stack" style={{ gap: 8 }}>
           {message && <p className="subtle">{message}</p>}
-          {showLateSubmitNote && deadline && (
-            <Alert kind="warn">
-              Deadline passed {formatDate(deadline)}. You can still submit; staff will review it.
-            </Alert>
-          )}
           {rejectionReason && (
             <p className="subtle"><strong>Rejection reason:</strong> {rejectionReason}</p>
           )}

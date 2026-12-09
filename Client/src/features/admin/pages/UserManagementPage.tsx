@@ -2,6 +2,7 @@ import { useState } from "react";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
+import CustomSelect from "@/components/forms/CustomSelect";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
@@ -47,16 +48,16 @@ export default function UserManagementPage() {
       />
       <div className="toolbar" style={{ marginTop: 0 }}>
         <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search name, email or number…" />
-        <select className="select" style={{ width: "auto" }} aria-label="Role" value={role} onChange={(e) => { setRole(e.target.value as "" | UserRole); setPage(1); }}>
+        <CustomSelect style={{ width: "auto", minWidth: 150 }} ariaLabel="Role" value={role} onChange={(next) => { setRole(next as "" | UserRole); setPage(1); }}>
           <option value="">All roles</option>
           {ROLES.map((r) => <option key={r} value={r}>{statusLabel(r)}</option>)}
-        </select>
-        <select className="select" style={{ width: "auto" }} aria-label="Account status" value={status} onChange={(e) => { setStatus(e.target.value as "" | AccountStatus); setPage(1); }}>
+        </CustomSelect>
+        <CustomSelect style={{ width: "auto", minWidth: 160 }} ariaLabel="Account status" value={status} onChange={(next) => { setStatus(next as "" | AccountStatus); setPage(1); }}>
           <option value="">All statuses</option>
           {STATUSES.filter((s) => s !== "PENDING_VERIFICATION").map((s) => (
             <option key={s} value={s}>{statusLabel(s)}</option>
           ))}
-        </select>
+        </CustomSelect>
       </div>
       {list.loading && !list.data ? (
         <LoadingState rows={4} />

@@ -17,7 +17,7 @@ export default function NotificationBell() {
       to={notificationsPathFor(user)}
       aria-label={`Notifications, ${unreadCount ?? 0} unread${error ? ". Count may be outdated." : ""}`}
       title={error ?? "Notifications"}
-      className="relative grid h-10 w-10 place-items-center rounded-lg text-forest hover:bg-mist"
+      className="app-header__icon-btn"
       style={{ textDecoration: "none" }}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -25,7 +25,7 @@ export default function NotificationBell() {
         <path d="M13.7 21a2 2 0 0 1-3.4 0" />
       </svg>
       {unreadCount !== null && unreadCount > 0 && (
-        <b className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-amber-ink px-1 text-[11px] font-bold leading-none text-white">
+        <b className="app-header__notif-badge" aria-hidden="true">
           {unreadCount > 99 ? "99+" : unreadCount}
         </b>
       )}

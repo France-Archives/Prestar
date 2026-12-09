@@ -54,7 +54,20 @@ export default function StudentDetailsPage() {
   const [dialog, setDialog] = useState<"suspend" | "lift" | null>(null);
 
   if (details.loading && !details.data) return <div className="page"><LoadingState rows={5} /></div>;
-  if (details.error || !details.data) return <div className="page"><ErrorState message={details.error ?? "Student not found."} onRetry={() => void details.reload()} /></div>;
+  if (details.error || !details.data) {
+    return (
+      <div className="page">
+        <Breadcrumbs items={[{ label: "Users", to: ROUTES.admin.users }, { label: "Student details" }]} />
+        <PageHero
+          title="Student details"
+          description="Unable to load this student record."
+          leading={<BackButton fallback={ROUTES.admin.users} />}
+          compact
+        />
+        <ErrorState message={details.error || "Unable to load student details."} onRetry={() => void details.reload()} />
+      </div>
+    );
+  }
   const d = details.data;
   const p = d.profile;
   const name = `${p.firstName} ${p.lastName}`;

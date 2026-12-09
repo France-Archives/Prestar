@@ -67,6 +67,9 @@ export function BooksToReleasePanel({
           <Search size={16} aria-hidden="true" />
           <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, book or barcode…" />
         </div>
+        <p className="subtle" style={{ margin: 0, fontSize: "0.84rem" }}>
+          Approved copies stay here until you hand them over. The loan starts at handover.
+        </p>
       </div>
       {wrongCode ? (
         <Alert kind="warn">This code is for returning books. Use Loans and returns.</Alert>

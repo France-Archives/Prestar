@@ -228,6 +228,31 @@ describe("Multi-book pickup", () => {
     }
   });
 
+  // A quantity-2 Approved request: two Reserved loans, one request id.
+  async function readyQty2(student) {
+    seq += 1;
+    const book = await Book.create({ title: `MP Q2 ${stamp}-${seq}`, isbn: `MPQ-${stamp}-${seq}`, category_id: category.category_id, author_id: author.author_id, status: "Active" });
+    books.push(book);
+    for (const n of [0, 1]) await BookCopy.create({ book_id: book.book_id, accession_no: `MPQ-${stamp}-${seq}-${n}`, status: "Available", condition_status: "Good" });
+    const request = await createBorrowRequest({ userId: student.user_id, bookId: book.book_id, quantity: 2 });
+    const loans = await BorrowedBook.findAll({ where: { request_id: request.requestId }, order: [["borrow_id", "ASC"]] });
+    return { id: request.requestId, loans, copies: await BookCopy.findAll({ where: { copy_id: loans.map((l) => l.copy_id) }, order: [["copy_id", "ASC"]] }) };
+  }
+
+  it("MP7b a quantity-2 request in a PICKUP code and a batch: one scanned barcode releases both copies", async () => {
+    const student = await makeUser("Student");
+    const q = await readyQty2(student);
+    assert.equal(q.loans.length, 2);
+    const found = await lookup((await issue(student, [q.id])).json.data.code);
+    assert.deepEqual(found.json.data.requestIds, [String(q.id)]);
+    const res = await batch([{ requestId: q.id, copyBarcode: q.copies[1].accession_no }]);
+    assert.equal(res.json.data.released, 1);
+    assert.equal(res.json.data.failed, 0);
+    for (const l of await BorrowedBook.findAll({ where: { request_id: q.id } })) assert.equal(l.status, "Borrowed");
+    for (const c of await BookCopy.findAll({ where: { copy_id: q.copies.map((x) => x.copy_id) } })) assert.equal(c.status, "Borrowed");
+    assert.equal((await BorrowRequest.findByPk(q.id)).status, "Fulfilled");
+  });
+
   it("MP8 one wrong barcode fails alone and the other is still released", async () => {
     const student = await makeUser("Student");
     const [a, b] = [await ready(student), await ready(student)];

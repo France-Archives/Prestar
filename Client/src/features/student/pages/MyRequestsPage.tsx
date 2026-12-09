@@ -75,7 +75,7 @@ export function MyRequestsPanel() {
           action={<Link to={ROUTES.student.books} className="btn btn-primary" style={{ textDecoration: "none", color: "#fff" }}>Find books</Link>}
         />
       ) : (
-        <div className={`req-cards-grid${shown.length === 1 ? " is-single" : ""}`}>
+        <div className="req-cards-grid is-single">
           {shown.map((r) => <RequestStatusCard
               key={r.id}
               request={r}

@@ -130,6 +130,31 @@ describe("BooksToReleasePanel", () => {
       expect(screen.getByRole("dialog")).toBeTruthy(); // not all succeeded: stays open
     });
 
+    it("a request for several copies is released whole: the code of any of its copies is accepted, one code per request", async () => {
+      const multi = { ...waiting[0], quantity: 3, copies: ["ACC-11", "ACC-91", "ACC-92"].map((b) => ({ ...waiting[0].copy, barcode: b })) } as BookToRelease;
+      svc.listBooksToRelease.mockResolvedValue([multi, waiting[1], waiting[2]]);
+      svc.lookupDeskCode.mockResolvedValue(found(["11", "12"]));
+      svc.checkHandoverEligibility.mockResolvedValue(ok);
+      svc.batchHandover.mockResolvedValue({ released: 2, failed: 0, results: [{ requestId: "11", ok: true }, { requestId: "12", ok: true }] });
+      renderPanel();
+      await scan();
+      await userEvent.click(screen.getByRole("button", { name: "Release 2 books" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText(/3 copies, released together/)).toBeTruthy();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Check penalties" }));
+      await userEvent.click(await within(dialog).findByRole("checkbox", { name: /school ID/ }));
+      const fields = within(dialog).getAllByLabelText(/Copy code on the book/);
+      await userEvent.type(fields[0], "ACC-92"); // not the first copy
+      await userEvent.type(fields[1], "ACC-12");
+      const release = within(dialog).getByRole("button", { name: "Release 2 books" }) as HTMLButtonElement;
+      expect(release.disabled).toBe(false);
+      await userEvent.click(release);
+      await userEvent.click(within(screen.getAllByRole("dialog").at(-1)!).getByRole("button", { name: "Release 2 books" }));
+      expect(svc.batchHandover).toHaveBeenCalledWith([
+        { requestId: "11", copyBarcode: "ACC-92" }, { requestId: "12", copyBarcode: "ACC-12" },
+      ]);
+    });
+
     it("blocked penalties keep Release disabled", async () => {
       svc.listBooksToRelease.mockResolvedValue(waiting);
       svc.lookupDeskCode.mockResolvedValue(found(["11", "12"]));

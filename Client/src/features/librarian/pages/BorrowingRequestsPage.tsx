@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -6,6 +7,7 @@ import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
+import CustomSelect from "@/components/forms/CustomSelect";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
@@ -70,7 +72,19 @@ export function BorrowingRequestsPanel({
         </div>
       ),
     },
-    { key: "bookTitle", header: "Book" },
+    {
+      key: "bookTitle",
+      header: "Book",
+      render: (r) => {
+        const qty = r.quantity ?? 1;
+        return (
+          <span className="request-book-cell">
+            <span>{r.bookTitle}</span>
+            {qty > 1 && <span className="qty-badge" title={`${qty} copies`}>×{qty}</span>}
+          </span>
+        );
+      },
+    },
     { key: "copy", header: "Copy", render: (r) => r.copy?.barcode ?? null },
     { key: "requestedDurationDays", header: "Loan", render: (r) => `${r.requestedDurationDays} days` },
     { key: "requestedAt", header: "Requested", render: (r) => formatDate(r.requestedAt) },
@@ -105,9 +119,9 @@ export function BorrowingRequestsPanel({
               </>
             )}
             {open && (
-              <Button size="sm" onClick={() => setHandoverRequestId(r.id)}>
-                Handover
-              </Button>
+              <Link to="/staff/requests?tab=release" className="btn btn-ghost btn-sm">
+                Go to Ready for pickup
+              </Link>
             )}
             {(open || r.status === "PENDING") && (
               <Button variant="danger-outline" size="sm" onClick={() => setAction({ kind: "cancel", row: r })}>
@@ -129,14 +143,14 @@ export function BorrowingRequestsPanel({
             <Search size={16} aria-hidden="true" />
             <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
           </div>
-          <select className="select requests-status-select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
+          <CustomSelect className="requests-status-select" ariaLabel="Status" value={status} onChange={(next) => setStatus(next as "" | BorrowingRequestStatus)}>
             <option value="">All statuses</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {statusLabel(s)}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </div>
       </div>
       {list.loading && !list.data ? (
@@ -219,7 +233,7 @@ export function BorrowingRequestsPanel({
 export default function BorrowingRequestsPage() {
   return (
     <div className="page">
-      <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
+      <PageHero title="Borrowing requests" description="Review and cancel student borrowing requests. Hand over books in Ready for pickup." compact />
       <BorrowingRequestsPanel />
     </div>
   );

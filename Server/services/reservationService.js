@@ -331,15 +331,16 @@ export async function cancelReservation({ reservationId, userId }) {
  * Closes the student's Ready reservation for a title once the request/loan it produced ends,
  * so it stops blocking new reservations, renewals and the staff release list.
  */
-export async function closeReadyReservation({ requestId, userId, bookId, status, remarks, transaction }) {
+export async function closeReadyReservation({ requestId, status, remarks, transaction }) {
   const request = requestId
     ? await BorrowRequest.findByPk(requestId, { attributes: ["reservation_id"], transaction })
     : null;
-  // Linked request: close exactly its reservation. Legacy rows (no link): match by student + title.
-  const where = request?.reservation_id
-    ? { reservation_id: request.reservation_id, status: "Ready" }
-    : { user_id: userId, book_id: bookId, status: "Ready" };
-  return Reservation.update({ status, closed_at: new Date(), remarks }, { where, transaction });
+  // Only close a Ready reservation when this request was actually created from that reservation.
+  if (!request?.reservation_id) return [0];
+  return Reservation.update(
+    { status, closed_at: new Date(), remarks },
+    { where: { reservation_id: request.reservation_id, status: "Ready" }, transaction },
+  );
 }
 
 /**

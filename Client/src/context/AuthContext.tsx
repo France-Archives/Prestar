@@ -24,6 +24,7 @@ export interface AuthContextValue {
   /** The role the app uses for layouts, nav, guards and home path. `user.role` below is this value. */
   activeRole: UserRole | null;
   switchRole: (role: UserRole) => void;
+  interestsVersion: number;
   login: (req: LoginRequest) => Promise<SessionUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(roleKey(rawUser.id), role); } catch { /* storage blocked */ }
     setChosen({ id: rawUser.id, role });
   }, [rawUser]);
+  const [interestsVersion, setInterestsVersion] = useState(0);
   // Newest request wins, so a slow refresh can never overwrite a newer login or logout.
   const seq = useRef(0);
   const interestsSeq = useRef(0);
@@ -116,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setInterests(updated);
     setInterestsError(null);
     setInterestsStatus("loaded");
+    setInterestsVersion((v) => v + 1);
     return updated;
   }, []);
 
@@ -177,11 +180,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     interests,
     interestsStatus,
     interestsError,
+    interestsVersion,
     login,
     logout,
     refresh,
     refreshInterests,
     updateInterests,
-  }), [user, accountTypes, activeRole, switchRole, status, sessionError, interests, interestsStatus, interestsError, login, logout, refresh, refreshInterests, updateInterests]);
+  }), [user, accountTypes, activeRole, switchRole, status, sessionError, interests, interestsStatus, interestsError, interestsVersion, login, logout, refresh, refreshInterests, updateInterests]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import { Calendar, RotateCcw } from "lucide-react";
+import CustomSelect from "@/components/forms/CustomSelect";
 import type { DateRange, ReportGroup, ReportPreset } from "../utils/reportsModel";
 
 const PRESETS: { key: ReportPreset; label: string }[] = [
@@ -44,24 +45,24 @@ export default function ReportsFilters({
   return (
     <section className="reports-filters" aria-label="Report filters">
       <div className="reports-filters__bar">
-        <label className="reports-filters__field">
+        <div className="reports-filters__field">
           <span className="reports-filters__label">
             <Calendar size={14} aria-hidden="true" />
             <span>Period</span>
           </span>
-          <select
-            className="select reports-filters__select"
-            aria-label="Report period"
+          <CustomSelect
+            className="reports-filters__select"
+            ariaLabel="Report period"
             value={preset}
-            onChange={(event) => onPresetChange(event.target.value as ReportPreset)}
+            onChange={(next) => onPresetChange(next as ReportPreset)}
           >
             {PRESETS.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.label}
               </option>
             ))}
-          </select>
-        </label>
+          </CustomSelect>
+        </div>
 
         {preset === "custom" && (
           <div className="reports-filters__dates">

@@ -22,6 +22,11 @@ export default function defineBorrowRequest(sequelize) {
         type: DataTypes.SMALLINT,
         allowNull: false,
       },
+      quantity: {
+        type: DataTypes.SMALLINT,
+        allowNull: false,
+        defaultValue: 1,
+      },
       request_date: {
         type: DataTypes.DATE,
         allowNull: false,

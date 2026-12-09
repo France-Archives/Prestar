@@ -180,10 +180,13 @@ describe("separated fines and payments pages", () => {
     mocks.listAuditLogs.mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } });
     render(<MemoryRouter><AuditLogsPage /></MemoryRouter>);
 
-    const action = await screen.findByLabelText("Action") as HTMLSelectElement;
-    expect(action.options[0]?.textContent).toBe("All actions");
-    expect(Array.from(action.options).some((option) => option.value === "FINE_WAIVED")).toBe(true);
-    expect(Array.from(action.options).some((option) => option.value === "PAYMENT_RECORDED")).toBe(true);
+    const action = await screen.findByRole("combobox", { name: "Action" });
+    expect(action.textContent).toContain("All actions");
+    fireEvent.click(action);
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options[0]).toBe("All actions");
+    expect(options).toContain("Waived a fine");
+    expect(options).toContain("Recorded a payment");
   });
 
   it("says a dateless search covers the last 12 months, and drops the note once a date is picked", async () => {
