@@ -10,7 +10,7 @@ export interface FinePayment {
   paymentMethod: PaymentMethod;
   referenceNumber: string | null;
   paidAt: ISODateTime;
-  recordedByUserId: UUID;
+  recordedByUserId: UUID | null; // null for online payments
 }
 
 /** Payment record joined for the staff payment history list. */

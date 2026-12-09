@@ -263,7 +263,7 @@ function mapServerPayment(value: unknown): StaffPayment {
     referenceNumber: receiptNo,
     receiptNo,
     paidAt: value.paidAt,
-    recordedByUserId: idString(value.recordedByUserId, "receiver ID"),
+    recordedByUserId: value.recordedByUserId === null ? null : idString(value.recordedByUserId, "receiver ID"),
     recordedByName: value.recordedByName,
     fineType: value.fineType,
     fineTypeLabel: value.fineTypeLabel,

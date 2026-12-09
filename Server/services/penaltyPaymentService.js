@@ -113,7 +113,7 @@ export function formatStaffPayment(payment) {
 
   const receiverName = receiver.first_name || receiver.last_name
     ? `${receiver.first_name || ""} ${receiver.last_name || ""}`.trim()
-    : "Library Staff";
+    : plain.payment_method === "Online" ? "Paid online" : "Library Staff";
 
   const receipt = plain.receipt_no || null;
 
