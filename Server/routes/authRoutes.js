@@ -28,6 +28,9 @@ import {
   resetPasswordHandler,
 } from "../controllers/passwordResetController.js";
 import {
+  applyHandler, resendHandler, verifyHandler,
+} from "../controllers/librarianApplicationController.js";
+import {
   forgotPasswordLimiter,
   loginRateLimiter,
   otpRateLimiter,
@@ -43,6 +46,9 @@ router.post("/signup",             signupRateLimiter,          validateSignup,  
 router.post("/register",           signupRateLimiter,          validateSignup,    signup);
 router.post("/signup/verify-otp",  signupOtpVerifyRateLimiter, validateVerifyOtp, verifySignupOtp);
 router.post("/signup/resend-otp",  otpRateLimiter,             validateResendOtp, resendSignupOtp);
+router.post("/librarian-applications",        signupRateLimiter,          applyHandler);
+router.post("/librarian-applications/verify", signupOtpVerifyRateLimiter, verifyHandler);
+router.post("/librarian-applications/resend", otpRateLimiter,             resendHandler);
 router.post("/logout", logout);
 router.get("/me",          authMiddleware, getCurrentUser);
 router.patch("/me",        authMiddleware, validateProfileUpdate, updateProfile);

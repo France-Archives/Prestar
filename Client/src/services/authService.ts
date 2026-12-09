@@ -1,5 +1,7 @@
 import type {
   AccountStatus,
+  ApplicationCodeSent,
+  ApplyAsLibrarianRequest,
   ForgotPasswordRequest,
   Interest,
   LoginRequest,
@@ -293,6 +295,50 @@ export async function uploadMyAvatar(blob: Blob): Promise<string> {
 export async function deleteMyAvatar(): Promise<void> {
   try {
     await apiClient.delete("/auth/me/avatar");
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+// ---------- librarian applications (public) ----------
+
+function parseCodeSent(data: unknown, fallbackEmail: string): ApplicationCodeSent {
+  if (!isRecord(data) || typeof data.message !== "string" || typeof data.cooldownSeconds !== "number") {
+    throw new ApiError("UNKNOWN", "The Server returned an invalid response.");
+  }
+  return {
+    message: data.message,
+    email: typeof data.email === "string" ? data.email : fallbackEmail,
+    cooldownSeconds: data.cooldownSeconds,
+  };
+}
+
+/** POST /auth/librarian-applications. Emails a 6-digit code; nothing reaches admins until it is confirmed. */
+export async function applyAsLibrarian(req: ApplyAsLibrarianRequest): Promise<ApplicationCodeSent> {
+  try {
+    return parseCodeSent((await apiClient.post<unknown>("/auth/librarian-applications", req)).data, req.email);
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /auth/librarian-applications/verify */
+export async function verifyLibrarianApplication(req: { email: string; code: string }): Promise<string> {
+  try {
+    const data = (await apiClient.post<unknown>("/auth/librarian-applications/verify", req)).data;
+    if (!isRecord(data) || typeof data.message !== "string") {
+      throw new ApiError("UNKNOWN", "The Server returned an invalid response.");
+    }
+    return data.message;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /auth/librarian-applications/resend */
+export async function resendLibrarianApplicationCode(email: string): Promise<ApplicationCodeSent> {
+  try {
+    return parseCodeSent((await apiClient.post<unknown>("/auth/librarian-applications/resend", { email })).data, email);
   } catch (error) {
     throw toApiError(error);
   }

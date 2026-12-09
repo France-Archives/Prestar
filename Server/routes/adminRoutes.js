@@ -12,6 +12,9 @@ import {
   getAdminStudentDetailsHandler,
   updateUserStatusHandler,
 } from "../controllers/adminController.js";
+import {
+  approveHandler, listHandler as listApplicationsHandler, rejectHandler,
+} from "../controllers/librarianApplicationController.js";
 import { getAdminDashboard } from "../controllers/adminDashboardController.js";
 import {
   getBorrowingReportHandler,
@@ -58,6 +61,9 @@ router.get("/reports/popular-books", can("REPORTS_VIEW"), getPopularBooksReportH
 
 // Users, staff accounts and their roles
 router.get("/users", can("USER_MANAGE"), getUsers);
+router.get("/librarian-applications", can("USER_MANAGE"), listApplicationsHandler);
+router.post("/librarian-applications/:id/approve", can("USER_MANAGE"), approveHandler);
+router.post("/librarian-applications/:id/reject", can("USER_MANAGE"), rejectHandler);
 router.put("/users/:id/roles", can("USER_MANAGE"), setUserRolesHandler);
 router.post("/librarians", can("USER_MANAGE"), createLibrarianAccount);
 router.post("/create-librarian", can("USER_MANAGE"), createLibrarianAccount);

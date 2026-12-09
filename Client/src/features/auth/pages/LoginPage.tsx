@@ -14,6 +14,8 @@ export default function LoginPage() {
       footer={
         <>
           New here? <Link to={ROUTES.signup}>Create a student account</Link>
+          <br />
+          Library staff? <Link to={ROUTES.applyLibrarian}>Apply as librarian</Link>
         </>
       }
     >

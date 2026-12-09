@@ -144,6 +144,7 @@ describe("staff and admin navigation", () => {
       "Users",
       "Create admin",
       "Librarians",
+      "Librarian applications",
       "Roles",
       "Academic terms",
       "System settings",

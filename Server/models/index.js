@@ -30,6 +30,7 @@ import defineSystemSetting from "./SystemSetting.js";
 import definePermission from "./Permission.js";
 import defineUserRole from "./UserRole.js";
 import defineRolePermission from "./RolePermission.js";
+import defineLibrarianApplication from "./LibrarianApplication.js";
 
 export const sequelize = new Sequelize(
   config.database,
@@ -68,6 +69,7 @@ export const SystemSetting = defineSystemSetting(sequelize);
 export const Permission = definePermission(sequelize);
 export const UserRole = defineUserRole(sequelize);
 export const RolePermission = defineRolePermission(sequelize);
+export const LibrarianApplication = defineLibrarianApplication(sequelize);
 
 // User 1-to-1 extensions
 User.hasOne(Student, { foreignKey: "user_id", as: "student" });
@@ -160,6 +162,10 @@ Notification.belongsTo(User, { foreignKey: "user_id", as: "user" });
 // Audit Logs
 AuditLog.belongsTo(User, { foreignKey: "actor_user_id", as: "actor" });
 User.hasMany(AuditLog, { foreignKey: "actor_user_id", as: "auditLogs" });
+
+// Librarian applications
+LibrarianApplication.belongsTo(User, { as: "reviewer", foreignKey: "reviewed_by" });
+LibrarianApplication.belongsTo(User, { as: "account", foreignKey: "user_id" });
 
 // RBAC: users have many roles, roles have many permissions
 User.belongsToMany(Role, { through: UserRole, foreignKey: "user_id", otherKey: "role_id", as: "roles" });

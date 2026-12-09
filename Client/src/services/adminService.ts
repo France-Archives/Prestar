@@ -1,5 +1,9 @@
 import type {
   AcademicTerm,
+  ApplicationReviewResult,
+  ApplicationRoleCode,
+  ApplicationStatus,
+  LibrarianApplication,
   AdminRole,
   AdminUserListParams,
   AdminUserListRow,
@@ -485,3 +489,55 @@ export async function liftSuspension(suspensionId: UUID): Promise<Suspension> {
 }
 
 export type { FineSummary };
+
+// ---------- librarian applications (admin) ----------
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const nullableString = (v: unknown) => v === null || typeof v === "string";
+const bad = (): never => fail("UNKNOWN", "The Server returned an invalid librarian application.", 0);
+
+function parseApplication(v: unknown): LibrarianApplication {
+  if (!isObj(v)) return bad();
+  const by = v.reviewedBy;
+  if (
+    typeof v.id !== "string" || typeof v.email !== "string" || typeof v.firstName !== "string"
+    || typeof v.lastName !== "string" || typeof v.employeeNumber !== "string"
+    || !["Pending", "Approved", "Rejected"].includes(String(v.status))
+    || typeof v.submittedAt !== "string" || !nullableString(v.reviewedAt)
+    || !nullableString(v.reason) || !nullableString(v.roleCode) || !nullableString(v.userId)
+    || !(by === null || (isObj(by) && typeof by.id === "string" && typeof by.name === "string"))
+  ) return bad();
+  return {
+    id: v.id, email: v.email, firstName: v.firstName, lastName: v.lastName, employeeNumber: v.employeeNumber,
+    status: v.status as ApplicationStatus, submittedAt: v.submittedAt, reviewedAt: v.reviewedAt as string | null,
+    reviewedBy: by === null ? null : { id: (by as { id: string }).id, name: (by as { name: string }).name },
+    reason: v.reason as string | null, roleCode: v.roleCode as string | null, userId: v.userId as string | null,
+  };
+}
+
+/** GET /admin/librarian-applications */
+export async function listLibrarianApplications(status: ApplicationStatus | "all", page = 1): Promise<Paginated<LibrarianApplication>> {
+  const body = await apiGetPage<unknown>("/admin/librarian-applications", { status, page, pageSize: 20 });
+  const meta = isObj(body) ? body.meta : null;
+  if (!isObj(body) || !Array.isArray(body.data) || !isObj(meta)
+    || typeof meta.page !== "number" || typeof meta.pageSize !== "number" || typeof meta.total !== "number") {
+    return bad();
+  }
+  return { data: body.data.map(parseApplication), meta: { page: meta.page, pageSize: meta.pageSize, total: meta.total } };
+}
+
+async function review(id: string, action: "approve" | "reject", body: object): Promise<ApplicationReviewResult> {
+  try {
+    const res = (await apiClient.post<unknown>(`/admin/librarian-applications/${encodeURIComponent(id)}/${action}`, body)).data;
+    if (!isObj(res) || typeof res.emailSent !== "boolean") return bad();
+    return { application: parseApplication(res.data), emailSent: res.emailSent };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /admin/librarian-applications/:id/approve */
+export const approveLibrarianApplication = (id: string, roleCode: ApplicationRoleCode) => review(id, "approve", { roleCode });
+
+/** POST /admin/librarian-applications/:id/reject */
+export const rejectLibrarianApplication = (id: string, reason: string) => review(id, "reject", { reason });

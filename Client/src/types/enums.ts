@@ -83,6 +83,7 @@ export const NOTIFICATION_TYPES = [
   "FINE_WAIVED",
   "ACCOUNT_SUSPENDED",
   "ACCOUNT_REACTIVATED",
+  "LIBRARIAN_APPLICATION_SUBMITTED",
   "GENERAL",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

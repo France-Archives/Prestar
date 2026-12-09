@@ -59,6 +59,9 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | POST | /api/auth/signup | Public, rate limited | /api/auth/register | Start student signup. Needs a `@wmsu.edu.ph` email and accepted terms and privacy policy. Emails a 6-digit code. |
 | POST | /api/auth/signup/verify-otp | Public, rate limited | | Verify the code and create the Active student account |
 | POST | /api/auth/signup/resend-otp | Public, rate limited | | Send a new code (2-minute cooldown, limited resends) |
+| POST | /api/auth/librarian-applications | Public, rate limited | | Apply as a librarian (`firstName`, `lastName`, `email` @wmsu.edu.ph, `employeeNumber`, `password`). Emails a 6-digit code; returns `cooldownSeconds` |
+| POST | /api/auth/librarian-applications/verify | Public, rate limited | | Confirm the code (`email`, `code`); the application then waits for an admin (201) |
+| POST | /api/auth/librarian-applications/resend | Public, rate limited | | Send a new code (2-minute cooldown, 3 per 24 hours) |
 | POST | /api/auth/login | Public, rate limited | | Sign in; sets the `auth_token` cookie |
 | POST | /api/auth/logout | Public | | Clear the cookie |
 | GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
@@ -242,6 +245,9 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/admin/users | USER_MANAGE | /api/users | Users with their roles |
+| GET | /api/admin/librarian-applications | USER_MANAGE | | Applications, newest first (`status` Pending/Approved/Rejected/all, default Pending; `page`, `pageSize`) as `{ data, meta }` |
+| POST | /api/admin/librarian-applications/:id/approve | USER_MANAGE | | Approve a Pending application with `{ roleCode }` (`LIBRARIAN_CIRCULATION` or `LIBRARIAN_FULL`): creates the librarian, emails them. Returns `{ data, emailSent }` |
+| POST | /api/admin/librarian-applications/:id/reject | USER_MANAGE | | Reject a Pending application with `{ reason }` (1-500 chars); emails the reason. Returns `{ data, emailSent }` |
 | PATCH | /api/admin/users/:id/status | USER_MANAGE | PUT | Set account status (`ACTIVE`, `SUSPENDED` or `DISABLED`) with a `reason`; not on your own account |
 | PUT | /api/admin/users/:id/roles | USER_MANAGE | | Replace a user's roles (`{ roles: [codes] }`) |
 | POST | /api/admin/librarians | USER_MANAGE | /api/admin/create-librarian | Create a librarian (optional `roles`) |

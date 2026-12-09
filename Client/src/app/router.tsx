@@ -30,6 +30,7 @@ const P = {
   NotFound: page(() => import("@/features/public-site/pages/NotFoundPage")),
   // auth
   Login: page(() => import("@/features/auth/pages/LoginPage")),
+  ApplyLibrarian: page(() => import("@/features/auth/pages/LibrarianApplicationPage")),
   Signup: page(() => import("@/features/auth/pages/SignupPage")),
   VerifyEmail: page(() => import("@/features/auth/pages/VerifyEmailPage")),
   VerificationPending: page(() => import("@/features/auth/pages/VerificationPendingPage")),
@@ -76,6 +77,7 @@ const P = {
   CreateAdmin: page(() => import("@/features/admin/pages/CreateAdminPage")),
   UserManagement: page(() => import("@/features/admin/pages/UserManagementPage")),
   StudentDetails: page(() => import("@/features/admin/pages/StudentDetailsPage")),
+  LibrarianApplications: page(() => import("@/features/admin/pages/LibrarianApplicationsPage")),
   LibrarianManagement: page(() => import("@/features/admin/pages/LibrarianManagementPage")),
   Roles: page(() => import("@/features/admin/pages/RolesPage")),
   CirculationOverview: page(() => import("@/features/admin/pages/CirculationOverviewPage")),
@@ -175,6 +177,7 @@ const adminRoutes: RouteObject[] = [
   { path: "audit-logs", element: el(P.AuditLogs) },
   { path: "notifications", element: el(P.NotificationsManagement) },
   gated("MANAGE_LIBRARIANS", [{ path: "librarians", element: el(P.LibrarianManagement) }]),
+  gated("MANAGE_LIBRARIANS", [{ path: "librarian-applications", element: el(P.LibrarianApplications) }]),
   gated("ROLE_MANAGE", [{ path: "roles", element: el(P.Roles) }]),
 ];
 
@@ -235,6 +238,7 @@ export const router = createBrowserRouter([
     children: [
       { path: ROUTES.login, element: el(P.Login) },
       { path: ROUTES.signup, element: el(P.Signup) },
+      { path: ROUTES.applyLibrarian, element: el(P.ApplyLibrarian) },
       { path: ROUTES.forgotPassword, element: el(P.ForgotPassword) },
     ],
   },
