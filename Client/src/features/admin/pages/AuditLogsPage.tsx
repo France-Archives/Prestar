@@ -4,6 +4,7 @@ import Alert from "@/components/feedback/Alert";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
+import CustomSelect from "@/components/forms/CustomSelect";
 import SearchInput from "@/components/forms/SearchInput";
 import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
@@ -74,28 +75,28 @@ export default function AuditLogsPage() {
                 placeholder="Search summary, actor or action…"
               />
             </div>
-            <select
-              className="select audit-filters__select"
-              aria-label="Actor role"
+            <CustomSelect
+              className="audit-filters__select"
+              ariaLabel="Actor role"
               value={role}
-              onChange={(e) => { setRole(e.target.value as "" | UserRole); reset(); }}
+              onChange={(next) => { setRole(next as "" | UserRole); reset(); }}
             >
               <option value="">All roles</option>
               {ROLES.map((r) => (
                 <option key={r} value={r}>{statusLabel(r)}</option>
               ))}
-            </select>
-            <select
-              className="select audit-filters__select"
-              aria-label="Action"
+            </CustomSelect>
+            <CustomSelect
+              className="audit-filters__select"
+              ariaLabel="Action"
               value={action}
-              onChange={(e) => { setAction(e.target.value); reset(); }}
+              onChange={(next) => { setAction(next); reset(); }}
             >
               <option value="">All actions</option>
               {ACTIONS.map((value) => (
                 <option key={value} value={value}>{readableAuditAction(value)}</option>
               ))}
-            </select>
+            </CustomSelect>
             <label className="audit-filters__date">
               <span>From</span>
               <input

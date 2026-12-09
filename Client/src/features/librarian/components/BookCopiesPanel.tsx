@@ -6,6 +6,7 @@ import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
+import CustomSelect from "@/components/forms/CustomSelect";
 import { SelectField } from "@/components/forms/FormField";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/hooks/useAuth";
@@ -100,15 +101,15 @@ export default function BookCopiesPanel({ bookId }: Props) {
         <div className="table-actions">
           {canMove && (
             <>
-              <select
-                className="select copy-shelf-select"
-                aria-label={`New shelf for ${copy.accessionNo}`}
+              <CustomSelect
+                className="copy-shelf-select"
+                ariaLabel={`New shelf for ${copy.accessionNo}`}
                 value={shelfByCopy[copy.id] ?? copy.shelfLocation ?? ""}
-                onChange={(event) => setShelfByCopy((current) => ({ ...current, [copy.id]: event.target.value }))}
+                onChange={(next) => setShelfByCopy((current) => ({ ...current, [copy.id]: next }))}
               >
                 <option value="">Choose a shelf</option>
                 {(overview.data?.shelves ?? []).map((shelf) => <option key={shelf.name} value={shelf.name}>{shelf.name}</option>)}
-              </select>
+              </CustomSelect>
               <Button size="sm" onClick={() => void moveOne(copy)} disabled={busy || !(shelfByCopy[copy.id] ?? copy.shelfLocation)}>
                 Move
               </Button>

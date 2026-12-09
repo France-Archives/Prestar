@@ -78,6 +78,7 @@ export function InputField({ label, error, hint, required, type, ...rest }: Fiel
   );
 }
 
+import CustomSelect from "./CustomSelect";
 import CustomSelectField from "./CustomSelectField";
 export { default as CustomSelectField, type CustomSelectFieldProps, type SelectOption } from "./CustomSelectField";
 
@@ -110,17 +111,28 @@ export function SelectField({
   }
 
   return (
-    <Shell
+    <CustomSelect
       label={label}
       error={error}
       hint={hint}
       required={required}
-      render={(p) => (
-        <select className="select" id={p.id} aria-invalid={p.invalid} aria-describedby={p.describedBy} required={required} {...rest}>
-          {children}
-        </select>
-      )}
-    />
+      value={(rest.value ?? "") as string | number}
+      id={rest.id}
+      name={rest.name}
+      disabled={rest.disabled}
+      className={rest.className}
+      style={rest.style}
+      onChange={(nextValue) => {
+        if (!rest.onChange) return;
+        const syntheticEvent = {
+          target: { value: nextValue, name: rest.name ?? "" },
+          currentTarget: { value: nextValue, name: rest.name ?? "" },
+        };
+        rest.onChange(syntheticEvent as any);
+      }}
+    >
+      {children}
+    </CustomSelect>
   );
 }
 

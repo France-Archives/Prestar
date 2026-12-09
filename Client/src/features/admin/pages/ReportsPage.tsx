@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import CustomSelect from "@/components/forms/CustomSelect";
 import BookCover from "@/features/books/components/BookCover";
 import ErrorState from "@/components/feedback/ErrorState";
 import Money from "@/components/data-display/Money";
@@ -730,19 +731,19 @@ export default function ReportsPage() {
               icon={BarChart3}
               accent="gold"
               action={
-                <label className="reports-ranking__limit">
+                <div className="reports-ranking__limit">
                   <span>Show</span>
-                  <select
-                    className="select reports-ranking__select"
-                    aria-label="Number of most borrowed books"
+                  <CustomSelect
+                    className="reports-ranking__select"
+                    ariaLabel="Number of most borrowed books"
                     value={rankingLimit}
-                    onChange={(event) => setRankingLimit(Number(event.target.value))}
+                    onChange={(next) => setRankingLimit(Number(next))}
                   >
                     {[5, 10, 25, 50].map((limit) => (
                       <option key={limit} value={limit}>Top {limit}</option>
                     ))}
-                  </select>
-                </label>
+                  </CustomSelect>
+                </div>
               }
             >
               {ranking.loading && !ranking.data ? (

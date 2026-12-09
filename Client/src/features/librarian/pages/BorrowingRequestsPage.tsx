@@ -6,6 +6,7 @@ import DataTable, { type Column } from "@/components/data-display/DataTable";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import Pagination from "@/components/data-display/Pagination";
+import CustomSelect from "@/components/forms/CustomSelect";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import PageHero from "@/components/layout/PageHero";
@@ -141,14 +142,14 @@ export function BorrowingRequestsPanel({
             <Search size={16} aria-hidden="true" />
             <SearchInput value={search} onChange={setSearch} placeholder="Search student, book or barcode…" />
           </div>
-          <select className="select requests-status-select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "" | BorrowingRequestStatus)}>
+          <CustomSelect className="requests-status-select" ariaLabel="Status" value={status} onChange={(next) => setStatus(next as "" | BorrowingRequestStatus)}>
             <option value="">All statuses</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {statusLabel(s)}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </div>
       </div>
       {list.loading && !list.data ? (
