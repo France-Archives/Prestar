@@ -19,7 +19,8 @@ const PAGE_SIZE = 10;
 // Shared by Student, Librarian and Admin. The backend creates notifications; this page only reads and marks them.
 export default function NotificationsPage() {
   const { user } = useAuth();
-  const { unreadCount, refresh } = useNotifications();
+  const { unreadCount: unreadRaw, refresh } = useNotifications();
+  const unreadCount = unreadRaw ?? 0;
   const toast = useToast();
   const [page, setPage] = useState(1);
   const [unreadOnly, setUnreadOnly] = useState(false);

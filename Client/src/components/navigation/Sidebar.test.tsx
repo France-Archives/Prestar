@@ -37,6 +37,13 @@ function renderSidebar() {
   );
 }
 
+/** Top-level entries in DOM order: links (Dashboard...) and collapsible group buttons. Group children are hidden until opened. */
+function topLevelLabels() {
+  const els = [...screen.getAllByRole("link"), ...screen.queryAllByRole("button", { expanded: false })];
+  els.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  return els.map((e) => e.textContent?.trim()).filter(Boolean);
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -69,8 +76,7 @@ describe("student navigation and fines badge", () => {
     renderSidebar();
 
     await waitFor(() => expect(mocks.getMyPenalties).toHaveBeenCalledOnce());
-    const links = screen.getAllByRole("link");
-    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+    const labels = topLevelLabels();
 
     expect(labels).toEqual([
       "Dashboard",
@@ -85,7 +91,7 @@ describe("student navigation and fines badge", () => {
 });
 
 describe("staff and admin navigation", () => {
-  it("renders exactly the 6 navigation items for Librarian and no Notifications or Profile", () => {
+  it("renders exactly the 5 top-level navigation entries for Librarian and no Notifications or Profile", () => {
     mocks.currentUser = {
       id: "librarian-1",
       email: "librarian@example.test",
@@ -99,17 +105,9 @@ describe("staff and admin navigation", () => {
     };
     renderSidebar();
 
-    const links = screen.getAllByRole("link");
-    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+    const labels = topLevelLabels();
 
-    expect(labels).toEqual([
-      "Dashboard",
-      "Requests",
-      "Loans and returns",
-      "Fines and payments",
-      "Registration review",
-      "Books",
-    ]);
+    expect(labels).toEqual(["Dashboard", "Circulation", "Fines and payments", "Books", "Registration review"]);
     expect(screen.queryByRole("link", { name: /Notification/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /Profile/i })).toBeNull();
   });
@@ -128,28 +126,10 @@ describe("staff and admin navigation", () => {
     };
     renderSidebar();
 
-    const links = screen.getAllByRole("link");
-    const labels = links.map((l) => l.textContent?.trim()).filter(Boolean);
+    const labels = topLevelLabels();
 
-    expect(labels).toEqual([
-      "Dashboard",
-      "Requests",
-      "Loans and returns",
-      "Fines and payments",
-      "Registration review",
-      "Books",
-      "Circulation overview",
-      "Reports",
-      "Audit logs",
-      "Users",
-      "Create admin",
-      "Librarians",
-      "Librarian applications",
-      "Roles",
-      "Academic terms",
-      "System settings",
-      "Notifications management",
-    ]);
+    // Admin-only areas and Registration review live inside the collapsible groups (People, System).
+    expect(labels).toEqual(["Dashboard", "Circulation", "Fines and payments", "Books", "People", "Reports", "System"]);
     expect(labels.filter((l) => l === "Fines and payments")).toHaveLength(1);
     expect(labels.filter((l) => l === "Fines")).toHaveLength(0);
     expect(labels.filter((l) => l === "Payments")).toHaveLength(0);

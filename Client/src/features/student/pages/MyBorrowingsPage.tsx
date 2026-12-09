@@ -20,7 +20,7 @@ export function MyBorrowingsPanel() {
   // The search only narrows the list below. Due/overdue alerts always use ALL active loans.
   const shown = all.filter((l) => matchesSearch(q, l.bookTitle, l.copyBarcode));
   const noMatch = Boolean(q.trim()) && all.length > 0 && shown.length === 0;
-  const hasOverdue = all.some((l) => l.status === "OVERDUE" || daysUntil(l.dueAt) < 0);
+  const hasOverdue = all.some((l) => daysUntil(l.dueAt) < 0);
 
   if (loans.loading) return <LoadingState rows={3} />;
   if (loans.error) return <ErrorState message={loans.error} onRetry={() => void loans.reload()} />;

@@ -16,14 +16,18 @@ function changeValue(selector: string, value: string) {
   fireEvent.change(input, { target: { value } });
 }
 
+async function pick(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: new RegExp(`^${label}`) }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
 async function completeSignup(user: ReturnType<typeof userEvent.setup>) {
   changeValue('input[autocomplete="given-name"]', "Mina");
   changeValue('input[autocomplete="family-name"]', "Santos");
   changeValue('input[placeholder="2026-00123"]', "2026-00123");
-  changeValue('input[type="number"]', "2");
-  const selects = document.querySelectorAll<HTMLSelectElement>("select");
-  fireEvent.change(selects[0], { target: { value: "College of Computer Studies" } });
-  fireEvent.change(selects[1], { target: { value: "BS Computer Science" } });
+  await pick(user, "Year level", "2nd Year");
+  await pick(user, "College", "College of Computing Studies");
+  await pick(user, "Course", "BS Computer Science");
   changeValue('input[type="email"]', "mina@wmsu.edu.ph");
   const passwords = document.querySelectorAll<HTMLInputElement>('input[type="password"]');
   fireEvent.change(passwords[0], { target: { value: "SecurePass123" } });
@@ -35,6 +39,8 @@ async function completeSignup(user: ReturnType<typeof userEvent.setup>) {
 describe("SignupForm confirmation", () => {
   beforeEach(() => {
     vi.mocked(authService.register).mockReset();
+    // jsdom has no scrollIntoView; CustomSelect scrolls the active option into view.
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   it("shows confirmation before registration and Cancel does not call the service", async () => {

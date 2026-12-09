@@ -18,7 +18,7 @@ export default function BookDetailsPage() {
     async () => {
       if (!categoryId) return [];
       const page = await booksService.listBooks({ categoryId, pageSize: 6 });
-      return page.items.filter((item) => item.id !== bookId).slice(0, 4);
+      return page.data.filter((item) => item.id !== bookId).slice(0, 4);
     },
     [categoryId, bookId],
   );
@@ -49,7 +49,14 @@ export default function BookDetailsPage() {
           </div>
           <div className="book-details-related__grid">
             {relatedBooks.map((item) => (
-              <BookCard key={item.id} book={item} />
+              <BookCard
+                key={item.id}
+                id={item.id}
+                title={item.title}
+                author={item.authors.map((a) => a.name).join(", ")}
+                coverUrl={item.coverImageUrl}
+                href={ROUTES.student.bookDetails(item.id)}
+              />
             ))}
           </div>
         </section>

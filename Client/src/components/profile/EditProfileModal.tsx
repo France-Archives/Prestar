@@ -190,7 +190,7 @@ export default function EditProfileModal({ user, onClose, onSaved }: EditProfile
         <form id="edit-profile-form" className="profile-edit-form" onSubmit={handleSubmit} noValidate>
           <div className="profile-summary-block">
             <div className="profile-summary-card">
-              <ProfileAvatar name={fullName} photoUrl={user.profilePhotoUrl} size="sm" />
+              <ProfileAvatar name={fullName} photoUrl={user.avatarUrl} size="sm" />
               <div className="profile-summary-card__info">
                 <div className="profile-summary-card__top">
                   <strong className="profile-summary-card__name">{fullName}</strong>

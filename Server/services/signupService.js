@@ -337,8 +337,9 @@ export async function verifyOtp(emailInput, otpInput, overrides = {}) {
         throw new SignupError(400, "Too many failed attempts. Please request a new code.", { remainingAttempts: 0 });
       }
       if (!await bcrypt.compare(otpCode, otpRecord.otp_hash)) {
+        const attemptsBefore = otpRecord.attempts ?? 0; // increment() updates the instance, so read first
         await otpRecord.increment("attempts", { by: 1, transaction });
-        const remainingAttempts = Math.max(0, signupOtpPolicy.maxAttempts - ((otpRecord.attempts ?? 0) + 1));
+        const remainingAttempts = Math.max(0, signupOtpPolicy.maxAttempts - (attemptsBefore + 1));
         const message = remainingAttempts === 0
           ? "Too many failed attempts. Please request a new code."
           : `Invalid code. ${remainingAttempts} ${remainingAttempts === 1 ? "try" : "tries"} left.`;

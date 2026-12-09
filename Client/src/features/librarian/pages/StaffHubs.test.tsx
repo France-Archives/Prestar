@@ -66,7 +66,7 @@ vi.mock("@/services/finesService", () => ({
     ],
     meta: { page: 1, pageSize: 15, total: 1 },
   }),
-  listPaymentsPage: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 } }),
+  listPaymentsPage: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, pageSize: 15, total: 0 }, summary: { online: { count: 0, amount: 0 }, cash: { count: 0, amount: 0 }, total: { count: 0, amount: 0 } } }),
   getUnpaidFineById: vi.fn().mockResolvedValue({
     id: "fine-1",
     student: { id: "s-1", firstName: "Jane", lastName: "Doe", studentNumber: "2024-0001" },
@@ -86,7 +86,7 @@ vi.mock("@/services/booksService", () => ({
   listCategories: vi.fn().mockResolvedValue([]),
   listAuthors: vi.fn().mockResolvedValue([]),
   listShelfLocator: vi.fn().mockResolvedValue({ data: [], pagination: { totalPages: 1 } }),
-  listShelfOverview: vi.fn().mockResolvedValue({ shelves: [], unassigned: { totalCopies: 0 } }),
+  listShelfOverview: vi.fn().mockResolvedValue({ shelves: [], totalShelves: 0, unassigned: { name: "", totalCopies: 0, availableCopies: 0, distinctTitles: 0 } }),
   listAllCopies: vi.fn().mockResolvedValue([]),
 }));
 
@@ -106,7 +106,7 @@ describe("StaffRequestsHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /All requests/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Requests" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search student, book or barcode…")).toBeTruthy();
   });
 
@@ -119,7 +119,7 @@ describe("StaffRequestsHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Ready for pickup/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Ready for pickup" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search student, number, book or barcode…")).toBeTruthy();
   });
 
@@ -132,7 +132,7 @@ describe("StaffRequestsHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /All requests/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Requests" })).toBeTruthy();
   });
 });
 
@@ -146,7 +146,7 @@ describe("StaffCirculationHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Returns and loans/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Loans and returns" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search student, number, copy code or book title…")).toBeTruthy();
   });
 
@@ -159,7 +159,7 @@ describe("StaffCirculationHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Renewals/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Renewals" })).toBeTruthy();
     expect(
       await screen.findByText(
         "Renewals are approved automatically. A student is refused when someone is waiting for the book.",
@@ -176,7 +176,7 @@ describe("StaffCirculationHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Waiting list/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Waiting list" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search book, student or number…")).toBeTruthy();
   });
 
@@ -189,7 +189,7 @@ describe("StaffCirculationHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: /Returns and loans/i, selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Loans and returns" })).toBeTruthy();
   });
 });
 
@@ -203,7 +203,7 @@ describe("StaffFinesHubPage and Waive permission", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Fines", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Fines" })).toBeTruthy();
     expect(await screen.findByText("Clean Code")).toBeTruthy();
   });
 
@@ -216,7 +216,7 @@ describe("StaffFinesHubPage and Waive permission", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Record payment", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Record payment" })).toBeTruthy();
     expect(await screen.findByText("Payment history")).toBeTruthy();
   });
 
@@ -261,10 +261,10 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Books", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "All books" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search title, ISBN, publisher, or author…")).toBeTruthy();
     // Inactive panels should not be mounted
-    expect(screen.queryByLabelText("Shelf overview")).toBeNull();
+    expect(screen.queryByLabelText("Shelf summary")).toBeNull();
   });
 
   it("opens 'Categories' tab", async () => {
@@ -276,7 +276,7 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Categories", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Categories" })).toBeTruthy();
     expect(await screen.findByPlaceholderText("Search category name or description…")).toBeTruthy();
   });
 
@@ -289,7 +289,7 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Authors", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Authors" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Add author" })).toBeTruthy();
   });
 
@@ -302,8 +302,8 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Shelf locations", selected: true })).toBeTruthy();
-    expect(await screen.findByLabelText("Shelf overview")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Shelf locations" })).toBeTruthy();
+    expect(await screen.findByLabelText("Shelf summary")).toBeTruthy();
   });
 
   it("opens 'Damaged and lost copies' tab", async () => {
@@ -315,7 +315,7 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Damaged and lost copies", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Damaged and lost" })).toBeTruthy();
     expect(await screen.findByRole("tab", { name: /Maintenance/i })).toBeTruthy();
   });
 
@@ -328,6 +328,6 @@ describe("StaffBooksHubPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("tab", { name: "Books", selected: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "All books" })).toBeTruthy();
   });
 });

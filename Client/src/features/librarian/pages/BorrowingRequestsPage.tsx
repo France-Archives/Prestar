@@ -221,16 +221,6 @@ export default function BorrowingRequestsPage() {
     <div className="page">
       <PageHero title="Borrowing requests" description="Eligible requests are approved automatically when a copy is available. Staff handle the pickup, not the approval." compact />
       <BorrowingRequestsPanel />
-      {handoverRequestId && (
-        <HandoverModal
-          requestId={handoverRequestId}
-          onClose={() => {
-            setHandoverRequestId(null);
-            onHandoverClose?.();
-          }}
-          onCompleted={() => list.reload()}
-        />
-      )}
     </div>
   );
 }

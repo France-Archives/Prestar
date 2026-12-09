@@ -8,7 +8,7 @@ import app from "../app.js";
 import { AcademicTerm, EmailOtp, Student, StudentVerification, User } from "../models/index.js";
 import { sendOtpEmail, sendPasswordResetEmail } from "../services/gmailService.js";
 import { sendVerificationEmail } from "../services/otpMailService.js";
-import { requestPasswordReset, verifyAndResetPassword } from "../services/passwordResetService.js";
+import { requestPasswordReset, verifyAndResetPassword, verifyResetCode } from "../services/passwordResetService.js";
 import { passwordPolicyError } from "../validators/authValidator.js";
 
 test("dev mail fallback never logs the OTP code", async () => {
@@ -108,7 +108,7 @@ describe("auth hardening (token version, lockout, reset)", () => {
       last_sent_at: new Date(),
       created_at: new Date(),
     });
-    await verifyAndResetPassword(user.email, "246810", "NewSecret456");
+    await verifyAndResetPassword(user.email, (await verifyResetCode(user.email, "246810")).resetToken, "NewSecret456");
 
     assert.equal((await me({ Cookie: oldCookie })).status, 401);
     assert.equal((await me({ Authorization: `Bearer ${legacy}` })).status, 401);
@@ -146,7 +146,7 @@ describe("auth hardening (token version, lockout, reset)", () => {
       signup_payload: { purpose: "password_reset" },
       expires_at: new Date(Date.now() + 10 * 60 * 1000),
     });
-    await verifyAndResetPassword(user.email, "135790", "NewSecret456");
+    await verifyAndResetPassword(user.email, (await verifyResetCode(user.email, "135790")).resetToken, "NewSecret456");
     assert.equal((await login(user.email, "NewSecret456")).status, 200);
   });
 
@@ -253,7 +253,7 @@ describe("auth hardening (token version, lockout, reset)", () => {
       assert.equal(sent.length, 1, `${status} student gets a code`);
       await EmailOtp.destroy({ where: { email: student.email } });
       await plantCode(student.email);
-      await verifyAndResetPassword(student.email, "135790", "NewSecret456");
+      await verifyAndResetPassword(student.email, (await verifyResetCode(student.email, "135790")).resetToken, "NewSecret456");
       assert.equal((await freshLogin()(student.email, "NewSecret456")).status, 200);
     }
 
@@ -264,7 +264,8 @@ describe("auth hardening (token version, lockout, reset)", () => {
     assert.deepEqual(shape(answer), shape(unknown));
     assert.equal(sent.length, 0);
     await plantCode(librarian.email);
-    await assert.rejects(verifyAndResetPassword(librarian.email, "135790", "NewSecret456"), { status: 404 });
+    const { resetToken } = await verifyResetCode(librarian.email, "135790");
+    await assert.rejects(verifyAndResetPassword(librarian.email, resetToken, "NewSecret456"), { status: 400, meta: { sessionExpired: true } });
   });
 
   it("a failing background lookup in forgot-password never becomes an unhandled rejection", async () => {
