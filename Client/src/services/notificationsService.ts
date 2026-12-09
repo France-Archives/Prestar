@@ -21,20 +21,21 @@ function mapNotification(value: unknown): NotificationItem {
     || typeof value.type !== "string" || !value.type.trim()
     || typeof value.title !== "string" || !value.title.trim()
     || typeof value.message !== "string" || !value.message.trim()
-    || (value.relatedEntityType !== null && (typeof value.relatedEntityType !== "string"
-      || !RELATED_ENTITY_TYPES.includes(value.relatedEntityType as RelatedEntityType)))
+    || (value.relatedEntityType !== null && typeof value.relatedEntityType !== "string")
     || (value.relatedEntityId !== null && typeof value.relatedEntityId !== "string" && typeof value.relatedEntityId !== "number")
     || (value.readAt !== null && typeof value.readAt !== "string")
     || typeof value.createdAt !== "string" || !value.createdAt.trim()) {
     throw new ApiError("UNKNOWN", "The Server returned an invalid notification.");
   }
+  const known = RELATED_ENTITY_TYPES.includes(value.relatedEntityType as RelatedEntityType);
   return {
     id: String(value.id),
     type: value.type as NotificationType,
     title: value.title,
     message: value.message,
-    relatedEntityType: value.relatedEntityType as RelatedEntityType | null,
-    relatedEntityId: value.relatedEntityId === null ? null : String(value.relatedEntityId),
+    // An entity type this app doesn't know yet is dropped, so the notice shows without a link instead of breaking the list.
+    relatedEntityType: known ? value.relatedEntityType as RelatedEntityType : null,
+    relatedEntityId: !known || value.relatedEntityId === null ? null : String(value.relatedEntityId),
     readAt: value.readAt,
     createdAt: value.createdAt,
   };

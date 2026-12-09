@@ -36,6 +36,27 @@ describe("live notification service", () => {
     expect(screen.getByText("Title 3")).toBeTruthy();
   });
 
+  it("loads librarian-application notices, and a notice about something unknown shows without a link", async () => {
+    const row = (id: number, type: string, relatedEntityType: string | null) => ({
+      id, type, title: `Title ${id}`, message: "Details", relatedEntityType, relatedEntityId: 9,
+      readAt: null, createdAt: "2026-12-09T10:00:00.000Z",
+    });
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: {
+        items: [
+          row(1, "LIBRARIAN_APPLICATION_APPROVED", "LIBRARIAN_APPLICATION"),
+          row(2, "SOMETHING_NEW", "SOMETHING_UNKNOWN"),
+          row(3, "COR_APPROVED", "STUDENT_VERIFICATION"),
+        ],
+        total: 3, page: 1, pageSize: 10,
+      },
+    });
+    const page = await listNotifications();
+    expect(page.data.map((n) => [n.relatedEntityType, n.relatedEntityId])).toEqual([
+      ["LIBRARIAN_APPLICATION", "9"], [null, null], ["STUDENT_VERIFICATION", "9"],
+    ]);
+  });
+
   it("maps the Server notification page and forwards paging filters", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {

@@ -98,6 +98,7 @@ export const RELATED_ENTITY_TYPES = [
   "RESERVATION",
   "LOAN",
   "FINE",
+  "LIBRARIAN_APPLICATION",
 ] as const;
 export type RelatedEntityType = (typeof RELATED_ENTITY_TYPES)[number];
 
