@@ -1,6 +1,6 @@
 // Server/controllers/authController.js
 import bcrypt from "bcrypt";
-import { Admin, Course, Librarian, Student, StudentVerification, User, sequelize } from "../models/index.js";
+import { Admin, Course, Librarian, Student, StudentVerification, User } from "../models/index.js";
 import { findCourseId } from "../services/signupService.js";
 import { getUserAccess } from "../services/rbacService.js";
 import generateToken from "../utils/generateToken.js";
@@ -19,40 +19,23 @@ const cookieOptions = {
   path: "/",
 };
 
-const MAX_FAILED_LOGINS = 5;
-const LOCKOUT_MINUTES = 15;
 // Compared against when the email is unknown so the response takes as long as a real check.
 const DUMMY_HASH = bcrypt.hashSync("prestar-login-timing-placeholder", 12);
-
-async function recordFailedLogin(userId) {
-  await sequelize.query(
-    `UPDATE users
-     SET failed_login_count = CASE WHEN failed_login_count + 1 >= $2 THEN 0 ELSE failed_login_count + 1 END,
-         locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN NOW() + make_interval(mins => $3) ELSE locked_until END
-     WHERE user_id = $1`,
-    { bind: [userId, MAX_FAILED_LOGINS, LOCKOUT_MINUTES] },
-  );
-}
 
 export async function login(req, res) {
   try {
     const user = await User.unscoped().findOne({
       where: { email: req.body.email },
       attributes: ["user_id", "email", "password_hash", "role", "status", "first_name", "last_name",
-        "token_version", "failed_login_count", "locked_until"],
+        "token_version"],
     });
 
     const passwordMatches = await bcrypt.compare(req.body.password, user?.password_hash ?? DUMMY_HASH);
-    const locked = user?.locked_until && new Date(user.locked_until) > new Date();
 
-    // Same answer for unknown, inactive, locked and wrong-password so none of them can be told apart.
-    if (!canSignIn(user) || locked || !passwordMatches) {
-      if (user && !locked && !passwordMatches) await recordFailedLogin(user.user_id);
+    // Same answer for unknown, inactive and wrong-password so none of them can be told apart.
+    // No per-account lock: a shared demo account must never get locked; the per-network limiter stops guessing.
+    if (!canSignIn(user) || !passwordMatches) {
       return res.status(401).json({ error: "Invalid email or password." });
-    }
-
-    if (user.failed_login_count > 0 || user.locked_until) {
-      await user.update({ failed_login_count: 0, locked_until: null });
     }
 
     const token = generateToken(user);

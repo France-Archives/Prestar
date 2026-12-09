@@ -117,49 +117,15 @@ describe("auth hardening (token version, lockout, reset)", () => {
     assert.equal((await me({ Cookie: cookieOf(second) })).status, 200);
   });
 
-  it("locks the account for 15 minutes after 5 failed logins, with the generic error", async () => {
+  it("many wrong passwords never lock the account: the right one still works", async () => {
     const login = freshLogin();
-    const user = await makeUser("lock");
-    for (let i = 0; i < 5; i += 1) {
-      assert.equal((await login(user.email, "WrongPass1")).status, 401);
+    const user = await makeUser("nolock");
+    for (let i = 0; i < 10; i += 1) {
+      const res = await login(user.email, "WrongPass1");
+      assert.equal(res.status, 401);
+      assert.deepEqual(await res.json(), { error: "Invalid email or password." });
     }
-    const locked = await login(user.email, "Secret123");
-    assert.equal(locked.status, 401);
-    assert.deepEqual(await locked.json(), { error: "Invalid email or password." });
-
-    const row = await User.unscoped().findByPk(user.user_id);
-    const minutes = (new Date(row.locked_until) - Date.now()) / 60000;
-    assert.ok(minutes > 14 && minutes <= 15, `locked for ${minutes} minutes`);
-
-    await User.update({ locked_until: new Date(Date.now() - 1000) }, { where: { user_id: user.user_id } });
     assert.equal((await login(user.email, "Secret123")).status, 200);
-  });
-
-  it("a password reset lifts a failed-login lock, so the new password works at once", async () => {
-    const login = freshLogin();
-    const user = await makeUser("resetlock");
-    for (let i = 0; i < 5; i += 1) await login(user.email, "WrongPass1");
-    assert.ok((await User.unscoped().findByPk(user.user_id)).locked_until, "locked");
-    await EmailOtp.create({
-      email: user.email,
-      otp_hash: await bcrypt.hash("135790", 4),
-      signup_payload: { purpose: "password_reset" },
-      expires_at: new Date(Date.now() + 10 * 60 * 1000),
-    });
-    await verifyAndResetPassword(user.email, (await verifyResetCode(user.email, "135790")).resetToken, "NewSecret456");
-    assert.equal((await login(user.email, "NewSecret456")).status, 200);
-  });
-
-  it("a successful login resets the failure counter", async () => {
-    const login = freshLogin();
-    const user = await makeUser("resetcount");
-    await login(user.email, "WrongPass1");
-    await login(user.email, "WrongPass1");
-    assert.equal((await User.unscoped().findByPk(user.user_id)).failed_login_count, 2);
-    assert.equal((await login(user.email, "Secret123")).status, 200);
-    const row = await User.unscoped().findByPk(user.user_id);
-    assert.equal(row.failed_login_count, 0);
-    assert.equal(row.locked_until, null);
   });
 
   it("forgot-password answers the same for unknown, known and failing emails, without waiting on delivery", async () => {
