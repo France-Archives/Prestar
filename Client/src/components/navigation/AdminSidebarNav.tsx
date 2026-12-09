@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
+  ClipboardCheck,
   ArrowLeftRight,
   Banknote,
   BarChart3,
@@ -110,6 +111,7 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { id: "people-users", label: "Users", to: A.users, icon: Users, match: (p) => p === A.users || p.startsWith(`${A.users}/`) },
       { id: "people-cor", label: "Registration review", to: T.corReview, icon: FileCheck, badgeKey: "pendingCor", match: (p) => p === T.corReview || p === A.cor },
       { id: "people-librarians", label: "Librarians", to: A.librarians, icon: UserCheck, match: (p) => p === A.librarians },
+      { id: "people-librarian-applications", label: "Librarian applications", to: A.librarianApplications, icon: ClipboardCheck, match: (p) => p === A.librarianApplications },
       { id: "people-create-admin", label: "Create admin", to: A.createAdmin, icon: UserPlus, match: (p) => p === A.createAdmin },
       { id: "people-roles", label: "Roles", to: A.roles, icon: Shield, match: (p) => p === A.roles },
     ],
