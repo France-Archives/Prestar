@@ -856,34 +856,40 @@
 }
 
 .dialog-overlay,
+.dialog-overlay-cinema,
 .dialog-overlay--confirm {
   position: fixed;
   inset: 0;
-  z-index: 110;
   padding: 16px;
-  background: color-mix(in srgb, var(--color-forest-deep) 55%, transparent);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  animation: fade-only 200ms ease-out both;
+  background: color-mix(in srgb, var(--color-forest-deep) 46%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: fade-only 180ms ease-out both;
+  transition: background-color 200ms ease, backdrop-filter 200ms ease;
 }
 
-.dialog-overlay,
-.dialog-overlay-cinema,
-.dialog-overlay--confirm {
-  background: color-mix(in srgb, var(--color-forest-deep) 55%, transparent);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+/* Stacked layer backdrop (modal 2+): adds soft dim + subtle blur over layers below */
+.dialog-overlay[data-stack-depth]:not([data-stack-depth="0"]) {
+  background: color-mix(in srgb, var(--color-forest-deep) 24%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 
-/* Keep one single backdrop when a modal opens on top of another modal. */
-.dialog-overlay ~ .dialog-overlay {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+/* Fallback for browsers without backdrop-filter */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dialog-overlay,
+  .dialog-overlay-cinema,
+  .dialog-overlay--confirm {
+    background: rgba(7, 53, 44, 0.72);
+  }
+
+  .dialog-overlay[data-stack-depth]:not([data-stack-depth="0"]) {
+    background: rgba(7, 53, 44, 0.42);
+  }
 }
 
-.dialog-overlay--confirm {
-  z-index: 110;
+.dialog-overlay[data-stack-top="false"] {
+  pointer-events: none;
 }
 
 .dialog {
@@ -898,9 +904,40 @@
   border: 1px solid var(--color-line);
   border-radius: 18px;
   background: var(--color-paper);
-  box-shadow: var(--shadow-3);
+  box-shadow: 0 24px 56px -18px rgba(7, 53, 44, 0.34), 0 8px 20px -10px rgba(7, 53, 44, 0.16);
   color: var(--color-ink);
-  animation: modal-open 200ms ease-out both;
+  animation: modal-open 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 200ms ease,
+    opacity 200ms ease,
+    box-shadow 200ms ease;
+}
+
+/* Buried modal 1 layer behind top */
+.dialog-overlay[data-stack-behind="1"] > .dialog {
+  filter: blur(4px);
+  transform: scale(0.98);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Buried modal 2+ layers behind top (capped so it stays readable) */
+.dialog-overlay[data-stack-behind="2"] > .dialog {
+  filter: blur(6px);
+  transform: scale(0.96);
+  opacity: 0.56;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-overlay,
+  .dialog-overlay-cinema,
+  .dialog-overlay--confirm,
+  .dialog {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .dialog:focus {
