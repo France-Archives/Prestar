@@ -16,7 +16,6 @@ import * as reportsService from "@/services/reportsService";
 import BookGrid, { fillShelfToTarget } from "@/features/books/components/BookGrid";
 import { useShelfLayout } from "@/features/books/components/BookShelf";
 import PageHero from "@/components/layout/PageHero";
-import DeskCodeButton from "../components/DeskCodeButton";
 import RecommendedBooks from "../components/RecommendedBooks";
 import "@/components/feedback/AttentionBanner.css";
 
@@ -212,12 +211,7 @@ export default function StudentDashboardPage() {
         eyebrow="Student library"
         title={`${greeting()}, ${firstName}.`}
         description="Find your next book to borrow."
-        actions={
-          <>
-            <Link to={S.books} className="btn btn-primary">Browse the catalog</Link>
-            <DeskCodeButton className="btn btn-secondary" />
-          </>
-        }
+        actions={<Link to={S.books} className="btn btn-primary">Browse the catalog</Link>}
       />
 
       {visibleAlerts.length > 0 && (
