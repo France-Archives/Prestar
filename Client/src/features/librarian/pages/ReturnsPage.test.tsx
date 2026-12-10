@@ -12,7 +12,11 @@ vi.mock("@/services/adminService", () => admin);
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: auth.role } }) }));
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
 
+import { MemoryRouter } from "react-router-dom";
 import { ReturnsPanel } from "./ReturnsPage";
+
+// The panel always sits under the router; the camera scan page hands it a code as ?code=.
+const renderPanel = (url = "/staff/returns") => render(<MemoryRouter initialEntries={[url]}><ReturnsPanel /></MemoryRouter>);
 
 const loan = (id: string, student: [string, string, string, string], bookTitle: string, copyBarcode: string): StaffLoan => ({
   id, bookId: id, bookTitle, copyId: id, copyBarcode, status: "ACTIVE",
@@ -43,7 +47,7 @@ const lookupBox = () => screen.getByLabelText("Scan or type the student's code")
 
 describe("ReturnsPanel", () => {
   it.each([["ACC-0042", "Ana Reyes"], ["refactor", "Ben Cruz"]])("search %s finds the right loan", async (needle, who) => {
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(search(), needle);
     await waitFor(() => expect(screen.queryByText(who === "Ana Reyes" ? "Ben Cruz" : "Ana Reyes")).toBeNull());
@@ -52,7 +56,7 @@ describe("ReturnsPanel", () => {
 
   it("a code lookup shows only that student's loans, expanded, and Clear restores the list", async () => {
     svc.lookupDeskCode.mockResolvedValue(found(ben));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
     expect((await screen.findAllByText("Refactoring")).length).toBeGreaterThan(0); // her loans open in the modal
@@ -67,7 +71,7 @@ describe("ReturnsPanel", () => {
   it("a return code shows only the loans in it, each with its own Return", async () => {
     svc.listActiveLoans.mockResolvedValue([loan("1", ana, "Clean Code", "ACC-1"), loan("2", ana, "Refactoring", "ACC-2"), loan("3", ana, "Third Book", "ACC-3")]);
     svc.lookupDeskCode.mockResolvedValue({ ...found(ana), loanIds: ["1", "3"] });
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
     expect((await screen.findAllByText("Clean Code")).length).toBeGreaterThan(0);
@@ -76,9 +80,18 @@ describe("ReturnsPanel", () => {
     expect(screen.getAllByRole("button", { name: /^Return/ })).toHaveLength(2);
   });
 
+  it("opened from the camera scan page, it looks up the scanned code and shows only its loans", async () => {
+    svc.listActiveLoans.mockResolvedValue([loan("1", ana, "Clean Code", "ACC-1"), loan("2", ana, "Refactoring", "ACC-2")]);
+    svc.lookupDeskCode.mockResolvedValue({ ...found(ana), loanIds: ["1"] });
+    renderPanel("/staff/returns?code=3F-K7P4QX");
+    expect((await screen.findAllByText("Clean Code")).length).toBeGreaterThan(0);
+    expect(svc.lookupDeskCode).toHaveBeenCalledWith("3F-K7P4QX");
+    expect(screen.queryAllByText("Refactoring")).toHaveLength(0);
+  });
+
   it("a pickup code shows the right message and no loans", async () => {
     svc.lookupDeskCode.mockResolvedValue({ ...found(ben), kind: "PICKUP", requestIds: ["7"] });
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
     expect(await screen.findByText("This code is for picking up books. Use Books to Release.")).toBeTruthy();
@@ -89,7 +102,7 @@ describe("ReturnsPanel", () => {
 
   it("says so when the found student has no active loans", async () => {
     svc.lookupDeskCode.mockResolvedValue(found(cy));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "ZZ-111111{Enter}");
     expect(await screen.findByText("No active loans for Cy Lim.")).toBeTruthy();
@@ -97,7 +110,7 @@ describe("ReturnsPanel", () => {
 
   it("opens with at most two list requests however many closed loans exist, and counts Closed from the server total", async () => {
     svc.listClosedLoansPage.mockResolvedValue(closedPage([closedLoan("9", ana, "Old Book")], 1000));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     expect(await screen.findByRole("tab", { name: /Closed.*1000/ })).toBeTruthy();
     expect(svc.listActiveLoans).toHaveBeenCalledTimes(1);
@@ -111,7 +124,7 @@ describe("ReturnsPanel", () => {
       loan("2", ana, "Refactoring", "ACC-2"),
       loan("3", ben, "Dune", "ACC-3"),
     ]);
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     expect(screen.getByRole("tab", { name: /Active loans.*3/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Overdue.*1/ })).toBeTruthy();
@@ -123,7 +136,7 @@ describe("ReturnsPanel", () => {
 
   it("pages the Closed tab on the server and searches there, back on page 1", async () => {
     svc.listClosedLoansPage.mockImplementation(async ({ page = 1 }) => closedPage([closedLoan(String(10 + page), ana, `Closed Book ${page}`)], 40, page));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
     await userEvent.click(await screen.findByRole("button", { name: /Ana Reyes/ }));
@@ -141,7 +154,7 @@ describe("ReturnsPanel", () => {
     const pending = new Map<string, (value: Paginated<StaffLoan>) => void>();
     svc.listClosedLoansPage.mockImplementation(({ search: s }: { search?: string }) =>
       s ? new Promise((resolve) => { pending.set(s, resolve); }) : Promise.resolve(closedPage([], 0)));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
     await userEvent.type(search(), "a");
@@ -161,7 +174,7 @@ describe("ReturnsPanel", () => {
     svc.lookupDeskCode.mockResolvedValue(found(ben));
     svc.listClosedLoansPage.mockImplementation(async ({ search: s }: { search?: string }) =>
       s === "2024-0002" ? closedPage([closedLoan("5", ben, "Ben Closed Book")], 1) : closedPage([closedLoan("6", ana, "Ana Closed Book")], 1));
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.type(lookupBox(), "3F-K7P4QX{Enter}");
     await screen.findAllByText("Refactoring");
@@ -175,7 +188,7 @@ describe("ReturnsPanel", () => {
   it("reloads active loans and the same closed page after marking a loan lost", async () => {
     svc.listClosedLoansPage.mockImplementation(async ({ page = 1 }) => closedPage([closedLoan(String(10 + page), cy, `Closed ${page}`)], 40, page));
     svc.markLoanLost.mockResolvedValue({ amount: 500 });
-    render(<ReturnsPanel />);
+    renderPanel();
     await screen.findByText("Ana Reyes");
     await userEvent.click(screen.getByRole("tab", { name: /Closed/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
@@ -194,7 +207,7 @@ describe("ReturnsPanel", () => {
 describe("ReturnsPanel demo tools (Simulate)", () => {
   const setting = (value: number) => [{ key: "DEMO_TOOLS", value, valueType: "NUMBER", description: "", updatedAt: null }];
   const open = async () => {
-    render(<ReturnsPanel />);
+    renderPanel();
     await userEvent.click((await screen.findAllByRole("button", { name: "View loans for Ana Reyes" }))[0]);
   };
 

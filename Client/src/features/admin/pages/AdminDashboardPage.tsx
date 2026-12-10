@@ -13,6 +13,7 @@ import {
   Undo2,
   UserCog,
 } from "lucide-react";
+import ScanQrButton from "@/features/librarian/components/ScanQrButton";
 import PageHero from "@/components/layout/PageHero";
 import { ROUTES } from "@/app/routeConfig";
 import { useAsync } from "@/hooks/useAsync";
@@ -102,6 +103,7 @@ export default function AdminDashboardPage() {
         eyebrow="Administration"
         title="Dashboard"
         description="Needs-attention queue, 7-day circulation, and collection overview."
+        actions={<ScanQrButton />}
       />
 
       {/* Quiet single-row shortcut strip */}

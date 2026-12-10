@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, BookOpen, Check, Clock, History, Search, Undo2 } from "lucide-react";
 import Button from "@/components/common/Button";
 import Alert from "@/components/feedback/Alert";
@@ -45,6 +46,7 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
   const isAdmin = user?.role === "ADMIN" && can(user, "SETTINGS_MANAGE");
   const settings = useAsync(() => adminService.listSettings(), [isAdmin], isAdmin);
   const showSimulate = isAdmin && demoToolsOn(settings.data);
+  const [searchParams] = useSearchParams();
   const [found, setFound] = useState<FoundStudent | null>(null);
   const [wrongCode, setWrongCode] = useState(false); // a pickup QR was scanned here
   // Active and overdue loans are bounded by what is out right now, so they load whole and are grouped here.
@@ -100,14 +102,28 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
     }
   }, [selectedStudentKey, selectedLoans.length, list.loading]);
 
+  const loanOf = (student: FoundStudent) =>
+    all.find((l) => l.student.studentNumber.toLocaleLowerCase() === student.studentNumber.toLocaleLowerCase());
+  // A code scanned before the loans arrived (opened from the camera page) opens the student once they do.
+  const openWhenLoaded = useRef<FoundStudent | null>(null);
   const onFound = (student: FoundStudent) => {
     setWrongCode(student.kind === "PICKUP");
+    openWhenLoaded.current = null;
     if (student.kind === "PICKUP") { setFound(null); setSelectedStudentKey(null); return; }
-    const first = all.find((l) => l.student.studentNumber.toLocaleLowerCase() === student.studentNumber.toLocaleLowerCase());
+    const first = loanOf(student);
     setFound(student);
     setTab("active");
     setSelectedStudentKey(first ? first.student.id || first.student.studentNumber : null);
+    if (!activeList.data) openWhenLoaded.current = student;
   };
+  useEffect(() => {
+    const waiting = openWhenLoaded.current;
+    if (!waiting || !activeList.data) return;
+    openWhenLoaded.current = null;
+    const first = loanOf(waiting);
+    if (first) setSelectedStudentKey(first.student.id || first.student.studentNumber);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeList.data]);
 
   const onReturned = (r: ReturnResult) => {
     const where =
@@ -144,7 +160,7 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
     <div className="panel-content staff-hub-stack">
       <div className="card staff-hub-toolbar-card">
         {toolbarHeader}
-        <StudentCodeLookup student={found} onFound={onFound} onClear={() => { setFound(null); setWrongCode(false); }} />
+        <StudentCodeLookup student={found} onFound={onFound} initialCode={searchParams.get("code")} onClear={() => { setFound(null); setWrongCode(false); }} />
         <div className="staff-search-field">
           <Search size={16} aria-hidden="true" />
           <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, copy code or book title…" />

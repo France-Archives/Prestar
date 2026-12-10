@@ -42,6 +42,7 @@ export const ROUTES = {
     handover: (requestId: string) => `/staff/handover/${requestId}`,
     requests: "/staff/requests",
     returns: "/staff/returns",
+    scan: "/staff/scan",
     reservations: "/staff/reservations",
     renewals: "/staff/renewals",
     fines: "/staff/fines",

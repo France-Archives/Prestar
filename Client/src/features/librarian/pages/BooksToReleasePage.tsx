@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import ErrorState from "@/components/feedback/ErrorState";
 import LoadingState from "@/components/feedback/LoadingState";
 import SearchInput from "@/components/forms/SearchInput";
@@ -23,6 +24,7 @@ export function BooksToReleasePanel({
   onHandoverClose?: () => void;
 } = {}) {
   const [search, setSearch] = useState("");
+  const [searchParams] = useSearchParams();
   const [found, setFound] = useState<FoundStudent | null>(null);
   const [handoverRequestId, setHandoverRequestId] = useState<string | null>(initialHandoverId ?? null);
 
@@ -62,7 +64,7 @@ export function BooksToReleasePanel({
     <div className="panel-content staff-hub-stack">
       <div className="card staff-hub-toolbar-card">
         {toolbarHeader}
-        <StudentCodeLookup student={found} onFound={pick} onClear={() => pick(null)} />
+        <StudentCodeLookup student={found} onFound={pick} onClear={() => pick(null)} initialCode={searchParams.get("code")} />
         <div className="staff-search-field">
           <Search size={16} aria-hidden="true" />
           <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, book or barcode…" />
