@@ -257,7 +257,6 @@ export default function BookForm({
         <InputField label="Title" required maxLength={300} {...text("title")} />
         <div className="form-row">
           <InputField label="ISBN" maxLength={20} hint={!book ? "Leave empty to auto-generate." : undefined} {...text("isbn")} />
-          <InputField label="Price" type="number" min="0" step="0.01" {...text("price")} />
         </div>
         <InputField
           label="Author"
