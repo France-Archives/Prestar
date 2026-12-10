@@ -65,7 +65,8 @@ export async function applyForLibrarian(userId, noteInput) {
       for (const admin of admins) {
         await createNotification({
           userId: admin.user_id, type: "LIBRARIAN_APPLICATION_SUBMITTED", title: "New librarian application",
-          message: `${name} applied for librarian access.`, relatedEntityType: "LIBRARIAN_APPLICATION", relatedEntityId: id, transaction,
+          message: `${name} applied for librarian access.`, relatedEntityType: "LIBRARIAN_APPLICATION", relatedEntityId: id,
+          audience: "Staff", transaction,
         });
       }
       return application;
@@ -164,7 +165,7 @@ function notifyApplicant(userId, id, approved, reason, transaction) {
     userId, type: approved ? "LIBRARIAN_APPLICATION_APPROVED" : "LIBRARIAN_APPLICATION_REJECTED",
     title: approved ? "Librarian access approved" : "Librarian application not approved",
     message: approved ? "You now have librarian access. Use Switch role in your profile menu." : `Reason: ${reason}`,
-    relatedEntityType: "LIBRARIAN_APPLICATION", relatedEntityId: id, transaction,
+    relatedEntityType: "LIBRARIAN_APPLICATION", relatedEntityId: id, audience: approved ? "All" : "Student", transaction,
   });
 }
 

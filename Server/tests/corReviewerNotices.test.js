@@ -6,6 +6,7 @@ import { AcademicTerm, Notification, Student, StudentVerification, User } from "
 import generateToken from "../utils/generateToken.js";
 import { deleteFromDrive, parseDriveRef } from "../utils/driveStorage.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
+import { assignRoles } from "../services/rbacService.js";
 import app from "../app.js";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -44,6 +45,9 @@ test("COR re-uploads do not re-notify staff", async (t) => {
   const lib = await mkUser("Librarian", "corlib");
   const admin = await mkUser("Admin", "coradm");
   const away = await mkUser("Librarian", "corinactive", "Inactive");
+  // A student upgraded to librarian keeps users.role Student and reviews through COR_REVIEW.
+  const upgraded = await mkStudent("corupg");
+  await assignRoles(upgraded.user_id, { roleCodes: ["LIBRARIAN_CIRCULATION"] });
   const noticesFor = (user, verificationId) => Notification.count({
     where: { user_id: user.user_id, type: "COR_SUBMITTED", related_entity_id: verificationId },
   });
@@ -54,6 +58,7 @@ test("COR re-uploads do not re-notify staff", async (t) => {
     assert.equal(await noticesFor(lib, verificationId), active, "librarian");
     assert.equal(await noticesFor(admin, verificationId), active, "admin");
     assert.equal(await noticesFor(away, verificationId), inactive, "inactive librarian");
+    assert.equal(await noticesFor(upgraded, verificationId), active, "upgraded librarian");
   };
 
   const term = await getOrCreateTermForDate(new Date());
@@ -74,6 +79,9 @@ test("COR re-uploads do not re-notify staff", async (t) => {
     assert.equal(first.status, 201);
     await expectStaffNotices(vid, 1);
     assert.equal(await noticesFor(student, vid), 1);
+    const audienceOf = async (user) => (await Notification.findOne({ where: { user_id: user.user_id, related_entity_id: vid } })).audience;
+    assert.equal(await audienceOf(upgraded), "Staff", "reviewer notice is a staff notice");
+    assert.equal(await audienceOf(student), "Student", "the student's own notice stays in the student view");
   });
 
   await t.test("re-uploading while Pending does not tell staff again, but the student is still told", async () => {

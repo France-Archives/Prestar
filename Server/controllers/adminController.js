@@ -310,6 +310,7 @@ export async function updateUserStatusHandler(req, res, next) {
             message: `Your account is suspended: ${reason.trim()}. You cannot start new borrowing until it is reactivated.`,
             related_entity_type: "USER",
             related_entity_id: user.user_id,
+            audience: "All",
           },
           { transaction },
         );
@@ -322,6 +323,7 @@ export async function updateUserStatusHandler(req, res, next) {
             message: "Your account was reactivated. Other restrictions may still apply.",
             related_entity_type: "USER",
             related_entity_id: user.user_id,
+            audience: "All",
           },
           { transaction },
         );

@@ -18,7 +18,8 @@ const PAGE_SIZE = 10;
 
 // Shared by Student, Librarian and Admin. The backend creates notifications; this page only reads and marks them.
 export default function NotificationsPage() {
-  const { user } = useAuth();
+  const { user, accountTypes, activeRole } = useAuth();
+  const view = notificationsService.notificationView(accountTypes, activeRole);
   const { unreadCount: unreadRaw, refresh } = useNotifications();
   const unreadCount = unreadRaw ?? 0;
   const toast = useToast();
@@ -30,8 +31,8 @@ export default function NotificationsPage() {
   const busyIdsRef = useRef(new Set<string>());
   const markingAllRef = useRef(false);
   const list = useAsync(
-    () => notificationsService.listNotifications({ page, pageSize: PAGE_SIZE, unreadOnly }),
-    [page, unreadOnly],
+    () => notificationsService.listNotifications({ page, pageSize: PAGE_SIZE, unreadOnly, view }),
+    [page, unreadOnly, view],
   );
 
   if (!user) return null;
@@ -56,7 +57,7 @@ export default function NotificationsPage() {
     markingAllRef.current = true;
     setMarkingAll(true);
     try {
-      await notificationsService.markAllRead();
+      await notificationsService.markAllRead(view);
       await Promise.all([list.reload(), refresh()]);
     } catch (e) {
       toast.error(describeError(e));
