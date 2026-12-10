@@ -13,7 +13,7 @@ import { daysUntil, formatDate } from "@/utils/formatDate";
 import * as booksService from "@/services/booksService";
 import * as borrowingService from "@/services/borrowingService";
 import * as reportsService from "@/services/reportsService";
-import BookGrid, { fillShelfToTarget } from "@/features/books/components/BookGrid";
+import BookGrid from "@/features/books/components/BookGrid";
 import { useShelfLayout } from "@/features/books/components/BookShelf";
 import PageHero from "@/components/layout/PageHero";
 import RecommendedBooks from "../components/RecommendedBooks";
@@ -210,7 +210,8 @@ export default function StudentDashboardPage() {
     return book ? [{ book, loans: p.loanCount }] : [];
   });
   const popularBooks = popular.map((p) => p.book);
-  const mostBorrowedShelf = fillShelfToTarget(popularBooks, books, Math.max(perRow, SCROLL_SHELF_TARGET));
+  // Only books with real loans: no catalog filler under "Most borrowed".
+  const mostBorrowedShelf = popularBooks;
   const popularMeta = Object.fromEntries(popular.map(({ book, loans }) => [book.id, <span key={book.id} className="book-card__stat">{loans} {loans === 1 ? "loan" : "loans"}</span>]));
   const browseBooks = books.slice(0, Math.max(perRow, BROWSE_SHELF_LIMIT));
 

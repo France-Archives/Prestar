@@ -158,7 +158,7 @@ export async function getBookDetails(bookId, includeArchived = false) {
 }
 
 /**
- * Returns the top N most borrowed books ranked by total borrow count,
+ * Returns the top N most borrowed books ranked by total borrow count (books never borrowed are left out),
  * optionally restricted to loans since a given timestamp.
  * Counts all borrowed_books rows with status in ('Borrowed', 'Returned')
  * i.e. books that were actually picked up (not just reserved/cancelled).
@@ -209,6 +209,7 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
      GROUP BY b.book_id, b.title, b.cover_image, b.isbn, b.description,
               a.author_id, a.first_name, a.last_name,
               c.category_id, c.category_name
+     HAVING COUNT(bb.borrow_id) > 0
      ORDER BY loan_count DESC, b.title ASC
      LIMIT :topLimit`,
     {
@@ -217,43 +218,46 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
     },
   );
 
-  return rows.map((row) => {
-    const authorName = row.author_first_name
-      ? `${row.author_first_name} ${row.author_last_name || ""}`.trim()
-      : null;
-    const availableCopies = Number(row.available_copies || 0);
-    const totalUsableCopies = Number(row.total_usable_copies || 0);
+  return rows.map(formatTopBorrowedRow);
+}
 
-    return {
-      id: row.book_id,
-      bookId: row.book_id,
-      title: row.title,
-      loanCount: row.loan_count,
-      isbn: row.isbn || null,
-      description: row.description || null,
-      coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
-      author: authorName
-        ? {
-            id: row.author_id,
-            name: authorName,
-          }
-        : null,
-      authors: authorName
-        ? [{ id: row.author_id, name: authorName }]
-        : [],
-      category: row.category_id
-        ? {
-            id: row.category_id,
-            name: row.category_name,
-          }
-        : null,
-      availability: {
-        availableCopies,
-        totalUsableCopies,
-      },
+/** One row of getTopBorrowedBooks in the frontend PopularBook shape. */
+export function formatTopBorrowedRow(row) {
+  const authorName = row.author_first_name
+    ? `${row.author_first_name} ${row.author_last_name || ""}`.trim()
+    : null;
+  const availableCopies = Number(row.available_copies || 0);
+  const totalUsableCopies = Number(row.total_usable_copies || 0);
+
+  return {
+    id: row.book_id,
+    bookId: row.book_id,
+    title: row.title,
+    loanCount: row.loan_count,
+    isbn: row.isbn || null,
+    description: row.description || null,
+    coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
+    author: authorName
+      ? {
+          id: row.author_id,
+          name: authorName,
+        }
+      : null,
+    authors: authorName
+      ? [{ id: row.author_id, name: authorName }]
+      : [],
+    category: row.category_id
+      ? {
+          id: row.category_id,
+          name: row.category_name,
+        }
+      : null,
+    availability: {
       availableCopies,
-    };
-  });
+      totalUsableCopies,
+    },
+    availableCopies,
+  };
 }
 
 // books.category_id is NOT NULL, so a missing or malformed category is the user's mistake (422), not a 500.

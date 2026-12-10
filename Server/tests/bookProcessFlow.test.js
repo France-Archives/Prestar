@@ -412,6 +412,18 @@ describe("Book Process & Frontend Form Integration Test Suite", () => {
   it("9. getTopBorrowedBooks returns top books matching frontend PopularBook format", async () => {
     const topBooks = await getTopBorrowedBooks(10);
     assert.ok(Array.isArray(topBooks));
+    // Never-borrowed books are not "most borrowed".
+    const all = await getTopBorrowedBooks(100000);
+    assert.ok(all.every((b) => b.loanCount > 0), "every listed book has at least one loan");
+    const neverBorrowed = await Book.create({
+      title: `Never Borrowed ${uniqueSuffix}`, author_id: testBook.author_id, category_id: testBook.category_id,
+      isbn: `NEVER-${Date.now()}`, status: "Active",
+    });
+    try {
+      assert.ok(!(await getTopBorrowedBooks(100000)).some((b) => String(b.bookId) === String(neverBorrowed.book_id)));
+    } finally {
+      await neverBorrowed.destroy();
+    }
     if (topBooks.length > 0) {
       const top = topBooks[0];
       assert.ok(top.bookId !== undefined);
