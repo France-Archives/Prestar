@@ -6,6 +6,7 @@ import {
   listMyReservations,
   listReservationsStaff,
 } from "../services/reservationService.js";
+import { DEFAULT_LOAN_DAYS } from "../config/libraryRules.js";
 
 export async function create(req, res) {
   try {
@@ -15,12 +16,14 @@ export async function create(req, res) {
       return res.status(400).json({ message: "book_id must be a positive integer." });
     }
 
-    const requestedDays = req.body.requested_days ?? req.body.requestedDays ?? req.body.requestedDurationDays ?? 7;
+    // Left out: the library default. Sent but not a whole number of days in range: refused (createReservation), never quietly 7.
+    const rawDays = req.body.requested_days ?? req.body.requestedDays ?? req.body.requestedDurationDays;
+    const requestedDays = rawDays === undefined || rawDays === null || rawDays === "" ? DEFAULT_LOAN_DAYS : Number(rawDays);
 
     const result = await createReservation({
       userId: req.user.id,
       bookId,
-      requestedDays: Number(requestedDays) || 7,
+      requestedDays,
     });
 
     return res.status(201).json({

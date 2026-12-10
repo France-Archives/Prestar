@@ -23,6 +23,8 @@ import {
   ReservationError,
 } from "../services/reservationService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
+import { create as joinQueueHandler } from "../controllers/reservationController.js";
+import { DEFAULT_LOAN_DAYS } from "../config/libraryRules.js";
 
 describe("Reservation FIFO Queue & Dual-Checkpoint Flag Enforcement Test Suite", () => {
   const uniqueSuffix = Date.now();
@@ -200,6 +202,25 @@ describe("Reservation FIFO Queue & Dual-Checkpoint Flag Enforcement Test Suite",
         return true;
       }
     );
+  });
+
+  it("2b. Joining over the API: bad day values are refused, left-out days use the library default", async () => {
+    const join = async (body) => {
+      const res = { code: 0, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await joinQueueHandler({ user: { id: eligibleStudent1.user_id }, body: { book_id: testBookZeroCopies.book_id, ...body } }, res);
+      return res;
+    };
+    for (const bad of [0, "abc", 7.5, -3, 61]) {
+      const res = await join({ requested_days: bad });
+      assert.equal(res.code, 422, `requested_days ${bad} is refused`);
+    }
+    assert.equal(await Reservation.count({ where: { user_id: eligibleStudent1.user_id } }), 0, "nothing joined");
+
+    const ok = await join({});
+    assert.equal(ok.code, 201);
+    const row = await Reservation.findOne({ where: { user_id: eligibleStudent1.user_id, book_id: testBookZeroCopies.book_id } });
+    assert.equal(row.requested_days, DEFAULT_LOAN_DAYS);
+    await row.destroy(); // step 3 joins this student again as first in line
   });
 
   it("3. Checkpoint 1: Eligible students successfully join FIFO queue with queue positions", async () => {
