@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,8 +56,22 @@ describe("active role and Switch role", () => {
     expect(screen.queryByRole("menuitem", { name: /Apply as librarian/ })).toBeNull();
     expect(screen.getByTestId("home").textContent).toBe("/app/dashboard");
     await userEvent.click(screen.getByRole("menuitem", { name: /Switch to librarian view/ }));
+    // Asked first: nothing changes until the switch is confirmed.
+    const ask = await screen.findByRole("dialog", { name: "Switch to librarian view?" });
+    expect(screen.getByTestId("home").textContent).toBe("/app/dashboard");
+    await userEvent.click(within(ask).getByRole("button", { name: "Switch" }));
     await waitFor(() => expect(screen.getByTestId("home").textContent).toBe("/staff/dashboard"));
     expect(localStorage.getItem("prestar.activeRole.5")).toBe("LIBRARIAN");
+  });
+
+  it("cancelling the switch keeps the current view", async () => {
+    await open(["STUDENT", "LIBRARIAN"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: /Switch to librarian view/ }));
+    const ask = await screen.findByRole("dialog", { name: "Switch to librarian view?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Switch to librarian view?" })).toBeNull());
+    expect(screen.getByTestId("home").textContent).toBe("/app/dashboard");
+    expect(localStorage.getItem("prestar.activeRole.5")).toBeNull();
   });
 
   it("uses the stored role when the account holds it", async () => {

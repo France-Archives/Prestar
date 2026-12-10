@@ -34,6 +34,7 @@ export default function UserMenu() {
   const [editInterestsOpen, setEditInterestsOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [switchTarget, setSwitchTarget] = useState<UserRole | null>(null); // asked to confirm before the view changes
   const [signingOut, setSigningOut] = useState(false);
 
   const signingOutRef = useRef(false);
@@ -81,6 +82,12 @@ export default function UserMenu() {
   const otherViews = accountTypes.filter((t) => t !== user.role);
   const switchTo = (role: UserRole) => {
     setOpen(false);
+    setSwitchTarget(role);
+  };
+  const confirmSwitch = () => {
+    if (!switchTarget) return;
+    const role = switchTarget;
+    setSwitchTarget(null);
     switchRole(role);
     navigate(homePathFor({ role }));
   };
@@ -307,6 +314,15 @@ export default function UserMenu() {
           mode="edit"
           initialSelection={interests?.map((i) => i.id) ?? []}
           onClose={() => setEditInterestsOpen(false)}
+        />
+      )}
+      {switchTarget && (
+        <ConfirmDialog
+          title={`Switch to ${switchTarget.toLowerCase()} view?`}
+          message={`You will leave this page and go to your ${switchTarget.toLowerCase()} dashboard. You can switch back anytime from this menu.`}
+          confirmLabel="Switch"
+          onClose={() => setSwitchTarget(null)}
+          onConfirm={confirmSwitch}
         />
       )}
       {signOutConfirmOpen && (
