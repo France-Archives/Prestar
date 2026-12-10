@@ -16,6 +16,7 @@ import {
   expireOverdueVerifications,
 } from "../services/academicTermService.js";
 import { checkBorrowEligibility } from "../services/borrowEligibilityService.js";
+import { assignRoles } from "../services/rbacService.js";
 
 // Approval needs the COR's term to be the single Active term: make `term` Active for `fn`, then restore.
 // Relies on test files running one at a time (npm test uses --test-concurrency=1).
@@ -153,6 +154,36 @@ describe("Academic Terms & COR Verification Lifecycle Test Suite", () => {
 
       // Clean up verification
       await verification.destroy();
+    });
+
+    it("a student upgraded to librarian (users.role stays Student) can approve; a plain student cannot", async () => {
+      const approvalDate = new Date("2026-10-20");
+      const tempTerm = await getOrCreateTermForDate(approvalDate);
+      const makeReviewer = (tag) => User.create({
+        first_name: "Upgraded", last_name: tag, email: `upgraded_${tag}_${uniqueSuffix}@wmsu.edu.ph`,
+        password_hash: "dummyhash", role: "Student", status: "Active", email_verified: true,
+      });
+      const upgraded = await makeReviewer("lib");
+      const plain = await makeReviewer("plain");
+      await assignRoles(upgraded.id, { roleCodes: ["LIBRARIAN_CIRCULATION"] });
+      const pending = () => StudentVerification.create({
+        user_id: studentUser.id, term_id: tempTerm.term_id, proof_file: "test_cor_upgraded.pdf",
+        status: "Pending", submitted_at: new Date("2026-10-19"),
+      });
+      try {
+        const first = await pending();
+        await assert.rejects(() => asActiveTerm(tempTerm, () => approveStudentVerification({
+          verificationId: first.verification_id, reviewerId: plain.id, approvalDate, remarks: "x",
+        })), /Only an active librarian or admin/);
+        const approved = await asActiveTerm(tempTerm, () => approveStudentVerification({
+          verificationId: first.verification_id, reviewerId: upgraded.id, approvalDate, remarks: "ok",
+        }));
+        assert.equal(approved.status, "Approved");
+      } finally {
+        await StudentVerification.destroy({ where: { user_id: studentUser.id, proof_file: "test_cor_upgraded.pdf" } });
+        await upgraded.destroy();
+        await plain.destroy();
+      }
     });
 
     it("Approval in February sets valid_from=approval date and valid_until=May 31 (2nd Term)", async () => {
