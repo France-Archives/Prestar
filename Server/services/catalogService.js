@@ -173,13 +173,19 @@ export async function findOrCreateAuthorByName(name, actorUserId, transaction) {
   return row.author_id;
 }
 
+// The unique name index (migration 20261223) refuses a second author with the same name.
+function duplicateAuthorName(error) {
+  if (error?.name !== "SequelizeUniqueConstraintError") return error;
+  return new BorrowFlowError(409, "CONFLICT", "An author with this name already exists.");
+}
+
 export async function createAuthor(payload, actorUserId) {
   const fields = authorFields(payload);
   const author = await withActor(actorUserId, async (transaction) => {
     const row = await Author.create(fields, { transaction });
     await recordAuditEntry({ actorUserId, action: "AUTHOR_CREATED", entityTable: "authors", entityId: row.author_id, summary: `Created author "${formatAuthor(row).name}".`, transaction });
     return row;
-  });
+  }).catch((error) => { throw duplicateAuthorName(error); });
   return formatAuthor(author);
 }
 
@@ -192,7 +198,7 @@ export async function updateAuthor(authorId, payload, actorUserId) {
     await row.update(fields, { transaction });
     await recordAuditEntry({ actorUserId, action: "AUTHOR_UPDATED", entityTable: "authors", entityId: row.author_id, summary: `Renamed author "${oldName}" to "${formatAuthor(row).name}".`, oldValues: { name: oldName }, transaction });
     return row;
-  });
+  }).catch((error) => { throw duplicateAuthorName(error); });
   return formatAuthor(author);
 }
 
