@@ -1421,7 +1421,14 @@ export async function listBorrowRequestsQueue({
         [Op.or]: [
           { "$student.student_number$": { [Op.iLike]: pattern } },
           { "$book.title$": { [Op.iLike]: pattern } },
-          { "$borrowedBook.copy.accession_no$": { [Op.iLike]: pattern } },
+          // A request can hold several copies: match any of them without joining them into the page query.
+          {
+            request_id: {
+              [Op.in]: sequelize.literal(`(SELECT bb.request_id FROM borrowed_books bb
+                JOIN book_copies c ON c.copy_id = bb.copy_id
+                WHERE bb.status <> 'Cancelled' AND c.accession_no ILIKE ${sequelize.escape(pattern)})`),
+            },
+          },
           { "$student.user.first_name$": { [Op.iLike]: pattern } },
           { "$student.user.last_name$": { [Op.iLike]: pattern } },
           fullNameLike("student->user", pattern),
@@ -1461,21 +1468,6 @@ export async function listBorrowRequestsQueue({
           },
         ],
       },
-      {
-        // A cancelled loan no longer holds its copy.
-        model: BorrowedBook,
-        as: "borrowedBook",
-        required: false,
-        where: { status: { [Op.ne]: "Cancelled" } },
-        attributes: ["borrow_id", "copy_id"],
-        include: [
-          {
-            model: BookCopy,
-            as: "copy",
-            attributes: ["copy_id", "accession_no"],
-          },
-        ],
-      },
     ],
     order: [
       ["request_date", "DESC"],
@@ -1484,6 +1476,19 @@ export async function listBorrowRequestsQueue({
     limit,
     offset,
   });
+
+  // Copies load apart from the page query: joined in, a multi-copy request came back once per copy.
+  // A cancelled loan no longer holds its copy.
+  const heldCopies = rows.length
+    ? await BorrowedBook.findAll({
+        where: { request_id: { [Op.in]: rows.map((r) => r.request_id) }, status: { [Op.ne]: "Cancelled" } },
+        attributes: ["borrow_id", "copy_id", "request_id"],
+        include: [{ model: BookCopy, as: "copy", attributes: ["copy_id", "accession_no"] }],
+        order: [["borrow_id", "ASC"]],
+      })
+    : [];
+  const firstHeld = new Map();
+  for (const bb of heldCopies) if (!firstHeld.has(String(bb.request_id))) firstHeld.set(String(bb.request_id), bb);
 
   const requestsWithEligibility = await Promise.all(
     rows.map(async (row) => {
@@ -1501,11 +1506,11 @@ export async function listBorrowRequestsQueue({
         pickupDeadline: row.pickup_deadline,
         decisionReason: row.remarks,
         remarks: row.remarks,
-        borrowId: row.borrowedBook?.borrow_id ?? null,
-        copy: row.borrowedBook?.copy
+        borrowId: firstHeld.get(String(row.request_id))?.borrow_id ?? null,
+        copy: firstHeld.get(String(row.request_id))?.copy
           ? {
-              id: row.borrowedBook.copy.copy_id,
-              accessionNo: row.borrowedBook.copy.accession_no,
+              id: firstHeld.get(String(row.request_id)).copy.copy_id,
+              accessionNo: firstHeld.get(String(row.request_id)).copy.accession_no,
             }
           : null,
         book: row.book

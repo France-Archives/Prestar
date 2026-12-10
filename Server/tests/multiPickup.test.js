@@ -10,6 +10,7 @@ import {
 import generateToken from "../utils/generateToken.js";
 import { issueDeskCode } from "../utils/deskCode.js";
 import { createBorrowRequest } from "../services/borrowRequestService.js";
+import { listBorrowRequestsQueue } from "../services/borrowFlowService.js";
 import { getOrCreateTermForDate } from "../services/academicTermService.js";
 import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 import app from "../app.js";
@@ -238,6 +239,20 @@ describe("Multi-book pickup", () => {
     const loans = await BorrowedBook.findAll({ where: { request_id: request.requestId }, order: [["borrow_id", "ASC"]] });
     return { id: request.requestId, loans, copies: await BookCopy.findAll({ where: { copy_id: loans.map((l) => l.copy_id) }, order: [["copy_id", "ASC"]] }) };
   }
+
+  it("MP7c the staff request queue lists a quantity-2 request once, also when searched by its second copy", async () => {
+    const student = await makeUser("Student");
+    const q = await readyQty2(student);
+    const mine = (rows) => rows.filter((r) => String(r.id) === String(q.id));
+    const page = await listBorrowRequestsQueue({ statuses: ["Approved"], page: 1, limit: 100 });
+    assert.equal(mine(page.requests).length, 1, "one row for the request");
+    assert.equal(mine(page.requests)[0].quantity, 2);
+    assert.ok(q.copies.some((c) => String(c.copy_id) === String(mine(page.requests)[0].copy?.id)), "shows one of its reserved copies");
+    const ids = page.requests.map((r) => String(r.id));
+    assert.equal(new Set(ids).size, ids.length, "no request repeats on the page");
+    const byBarcode = await listBorrowRequestsQueue({ statuses: ["Approved"], search: q.copies[1].accession_no, page: 1, limit: 10 });
+    assert.deepEqual(byBarcode.requests.map((r) => String(r.id)), [String(q.id)]);
+  });
 
   it("MP7b a quantity-2 request in a PICKUP code and a batch: one scanned barcode releases both copies", async () => {
     const student = await makeUser("Student");
