@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/useToast";
 import * as borrowingService from "@/services/borrowingService";
 import type { BorrowingRequest } from "@/types";
 import { statusLabel } from "@/utils/constants";
+import PickedCodeBar from "../components/PickedCodeBar";
 import RequestStatusCard from "../components/RequestStatusCard";
 
 type Tab = "open" | "closed";
@@ -25,12 +26,19 @@ export function MyRequestsPanel() {
   const [q] = useSearchTerm(); // from the navbar search box (?q=)
   const [tab, setTab] = useState<Tab>("open");
   const [target, setTarget] = useState<BorrowingRequest | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
 
   // Search runs on the loaded requests; the tab counts follow the search.
   const rows = (list.data ?? []).filter((r) => matchesSearch(q, r.bookTitle, statusLabel(r.status), r.decisionReason));
   const open = rows.filter((r) => OPEN.includes(r.status));
   const closed = rows.filter((r) => !OPEN.includes(r.status));
   const shown = tab === "open" ? open : closed;
+  // Only books still ready can be picked: ticks of anything else drop out when the list reloads.
+  const ready = (list.data ?? []).filter((r) => r.status === "APPROVED");
+  const canPick = ready.length >= 2;
+  const picked = canPick ? ready.filter((r) => ticked.has(r.id)) : [];
+  const togglePick = (r: BorrowingRequest, on: boolean) =>
+    setTicked((prev) => { const next = new Set(prev); if (on) next.add(r.id); else next.delete(r.id); return next; });
   const searching = Boolean(q.trim());
 
   const cancel = async () => {
@@ -68,9 +76,16 @@ export function MyRequestsPanel() {
         />
       ) : (
         <div className="req-cards-grid is-single">
-          {shown.map((r) => <RequestStatusCard key={r.id} request={r} onCancel={setTarget} />)}
+          {shown.map((r) => <RequestStatusCard
+              key={r.id}
+              request={r}
+              onCancel={setTarget}
+              onPick={canPick && r.status === "APPROVED" ? togglePick : undefined}
+              picked={ticked.has(r.id)}
+            />)}
         </div>
       )}
+      <PickedCodeBar kind="requests" books={picked.map((r) => ({ id: r.id, title: r.bookTitle }))} onClear={() => setTicked(new Set())} />
       {target && (
         <ConfirmDialog
           title={`Cancel your request for ${target.bookTitle}?`}

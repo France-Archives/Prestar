@@ -6,6 +6,7 @@ import {
   type Paginated,
   type RelatedEntityType,
   type UUID,
+  type UserRole,
 } from "@/types";
 import { apiClient } from "@/services/apiClient";
 import { ApiError, toApiError } from "@/utils/errors";
@@ -21,33 +22,43 @@ function mapNotification(value: unknown): NotificationItem {
     || typeof value.type !== "string" || !value.type.trim()
     || typeof value.title !== "string" || !value.title.trim()
     || typeof value.message !== "string" || !value.message.trim()
-    || (value.relatedEntityType !== null && (typeof value.relatedEntityType !== "string"
-      || !RELATED_ENTITY_TYPES.includes(value.relatedEntityType as RelatedEntityType)))
+    || (value.relatedEntityType !== null && typeof value.relatedEntityType !== "string")
     || (value.relatedEntityId !== null && typeof value.relatedEntityId !== "string" && typeof value.relatedEntityId !== "number")
     || (value.readAt !== null && typeof value.readAt !== "string")
     || typeof value.createdAt !== "string" || !value.createdAt.trim()) {
     throw new ApiError("UNKNOWN", "The Server returned an invalid notification.");
   }
+  const known = RELATED_ENTITY_TYPES.includes(value.relatedEntityType as RelatedEntityType);
   return {
     id: String(value.id),
     type: value.type as NotificationType,
     title: value.title,
     message: value.message,
-    relatedEntityType: value.relatedEntityType as RelatedEntityType | null,
-    relatedEntityId: value.relatedEntityId === null ? null : String(value.relatedEntityId),
+    // An entity type this app doesn't know yet is dropped, so the notice shows without a link instead of breaking the list.
+    relatedEntityType: known ? value.relatedEntityType as RelatedEntityType : null,
+    relatedEntityId: !known || value.relatedEntityId === null ? null : String(value.relatedEntityId),
     readAt: value.readAt,
     createdAt: value.createdAt,
   };
 }
 
+export type NotificationView = "student" | "staff";
+
+/** Only an account that is both student and staff splits its notifications; any other account sees them all. */
+export function notificationView(accountTypes: readonly UserRole[], activeRole: UserRole | null): NotificationView | undefined {
+  if (!activeRole || !accountTypes.includes("STUDENT") || !accountTypes.some((t) => t !== "STUDENT")) return undefined;
+  return activeRole === "STUDENT" ? "student" : "staff";
+}
+
 /** List notifications for the signed-in user. */
-export async function listNotifications(params: PageParams & { unreadOnly?: boolean } = {}): Promise<Paginated<NotificationItem>> {
+export async function listNotifications(params: PageParams & { unreadOnly?: boolean; view?: NotificationView } = {}): Promise<Paginated<NotificationItem>> {
   try {
     const response = await apiClient.get<unknown>("/notifications", {
       params: {
         page: params.page,
         pageSize: params.pageSize,
         unreadOnly: params.unreadOnly,
+        view: params.view,
       },
     });
     const page = response.data;
@@ -71,9 +82,9 @@ export async function listNotifications(params: PageParams & { unreadOnly?: bool
 }
 
 /** Count unread notifications for the signed-in user. */
-export async function getUnreadCount(): Promise<number> {
+export async function getUnreadCount(view?: NotificationView): Promise<number> {
   try {
-    const response = await apiClient.get<unknown>("/notifications/unread-count");
+    const response = await apiClient.get<unknown>("/notifications/unread-count", { params: { view } });
     if (!isRecord(response.data) || !Number.isInteger(response.data.unreadCount) || (response.data.unreadCount as number) < 0) {
       throw new ApiError("UNKNOWN", "The Server returned an invalid unread notification count.");
     }
@@ -94,9 +105,9 @@ export async function markRead(notificationId: UUID): Promise<NotificationItem> 
 }
 
 /** Mark all notifications as read. */
-export async function markAllRead(): Promise<void> {
+export async function markAllRead(view?: NotificationView): Promise<void> {
   try {
-    const response = await apiClient.post<unknown>("/notifications/read-all");
+    const response = await apiClient.post<unknown>("/notifications/read-all", undefined, { params: { view } });
     if (!isRecord(response.data) || typeof response.data.message !== "string") {
       throw new ApiError("UNKNOWN", "The Server returned an invalid mark-read response.");
     }

@@ -37,6 +37,9 @@ import {
   deleteAuthor,
   saveCategory,
   deleteCategory,
+  createShelf,
+  renameShelf,
+  deleteShelf,
 } from "./booksService";
 
 beforeEach(() => vi.clearAllMocks());
@@ -89,7 +92,7 @@ describe("live books service", () => {
   it("maps shelf summaries, book-copy details, and submits single and bulk shelf updates", async () => {
     vi.mocked(apiClient.get)
       .mockResolvedValueOnce({ data: {
-        shelves: [{ shelfLocation: "Shelf-1", name: "Shelf-1", totalCopies: 3, availableCopies: 2, distinctTitles: 2 }],
+        shelves: [{ id: 7, shelfLocation: "Shelf-1", name: "Shelf-1", totalCopies: 3, availableCopies: 2, distinctTitles: 2 }],
         totalShelves: 1,
         unassigned: { shelfLocation: null, name: "Unassigned", totalCopies: 1, availableCopies: 1, distinctTitles: 1 },
       } })
@@ -102,7 +105,7 @@ describe("live books service", () => {
       .mockResolvedValueOnce({ data: { message: "Updated", copy: { id: "101", copyId: 101, accessionNo: "ACC-101", shelfLocation: "Shelf-2", conditionStatus: "Good", status: "Available" } } })
       .mockResolvedValueOnce({ data: { message: "Updated", updatedCount: 2, shelfLocation: "Shelf-2" } });
 
-    await expect(listShelfOverview()).resolves.toMatchObject({ totalShelves: 1, shelves: [{ totalCopies: 3 }], unassigned: { totalCopies: 1 } });
+    await expect(listShelfOverview()).resolves.toMatchObject({ totalShelves: 1, shelves: [{ id: "7", totalCopies: 3 }], unassigned: { id: null, totalCopies: 1 } });
     await expect(getBookCopies("42")).resolves.toMatchObject({ bookTitle: "Systems Thinking", totalCopies: 1, copies: [{ accessionNo: "ACC-101" }] });
     await expect(updateCopyShelf("101", "Shelf-2")).resolves.toBeUndefined();
     await expect(updateCopiesShelf({ copyIds: ["101", "102"], shelfLocation: "Shelf-2" })).resolves.toBe(2);
@@ -142,12 +145,12 @@ describe("live books service", () => {
     });
   });
 
-  it("creates a book with JSON using the Server's single authorId field", async () => {
+  it("creates a book with JSON, sending the typed author name", async () => {
     vi.mocked(apiPost).mockResolvedValue(serverBook);
 
     await expect(createBook({
       title: "Systems Thinking",
-      authorIds: ["5"],
+      authorName: "Donella Meadows",
       categoryId: "2",
       publicationYear: 2021,
       price: 150,
@@ -156,7 +159,7 @@ describe("live books service", () => {
     })).resolves.toMatchObject({ id: "42", title: "Systems Thinking", price: "150.00" });
     expect(apiPost).toHaveBeenCalledWith("/books", {
       title: "Systems Thinking",
-      authorId: 5,
+      authorName: "Donella Meadows",
       categoryId: 2,
       publicationYear: 2021,
       price: 150,
@@ -171,13 +174,13 @@ describe("live books service", () => {
 
     await expect(createBook({
       title: "Systems Thinking",
-      authorIds: ["5"],
+      authorName: "Donella Meadows",
       coverImage: file,
     })).resolves.toMatchObject({ id: "42" });
     const [url, form, config] = vi.mocked(apiClient.post).mock.calls[0];
     expect(url).toBe("/books");
     expect(form).toBeInstanceOf(FormData);
-    expect((form as FormData).get("authorId")).toBe("5");
+    expect((form as FormData).get("authorName")).toBe("Donella Meadows");
     expect((form as FormData).get("coverImage")).toBe(file);
     expect(config?.headers).toMatchObject({ "Content-Type": "multipart/form-data" });
   });
@@ -205,7 +208,7 @@ describe("live books service", () => {
       response: { status, data: { message } },
     });
 
-    await expect(createBook({ title: "Systems Thinking", authorIds: ["5"] }))
+    await expect(createBook({ title: "Systems Thinking", authorName: "Donella Meadows" }))
       .rejects.toMatchObject({ status, message });
   });
 
@@ -452,6 +455,18 @@ describe("catalog management", () => {
     vi.mocked(apiGetPage).mockResolvedValue({ data: [], meta: { page: 1, pageSize: 20, total: 0 } });
     await listArchivedBooks({ search: "x" });
     expect(apiGetPage).toHaveBeenCalledWith("/books/archived", { page: 1, limit: 20, search: "x" });
+  });
+
+  it("creates, renames and deletes shelves", async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce({ id: 3, name: "C3", copyCount: 0 });
+    vi.mocked(apiPatch).mockResolvedValueOnce({ id: 3, name: "C4", copyCount: 2 });
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({ data: undefined });
+    await expect(createShelf(" C3 ")).resolves.toEqual({ id: "3", name: "C3", copyCount: 0 });
+    await expect(renameShelf("3", "C4")).resolves.toMatchObject({ name: "C4", copyCount: 2 });
+    await expect(deleteShelf("3")).resolves.toBeUndefined();
+    expect(apiPost).toHaveBeenCalledWith("/shelf-locator/shelves", { name: "C3" });
+    expect(apiPatch).toHaveBeenCalledWith("/shelf-locator/shelves/3", { name: "C4" });
+    expect(apiClient.delete).toHaveBeenCalledWith("/shelf-locator/shelves/3");
   });
 
   it("creates, renames and deletes authors and categories", async () => {

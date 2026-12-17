@@ -16,7 +16,6 @@ import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import * as booksService from "@/services/booksService";
 import type { BookDetail } from "@/types";
-import { formatPeso } from "@/utils/formatCurrency";
 import { can } from "@/utils/permissions";
 import BookForm from "../components/BookForm";
 import BookCopiesPanel from "../components/BookCopiesPanel";
@@ -131,7 +130,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
             />
             <div className="staff-book-cell__copy">
               <span className="staff-book-cell__title">{book.title}</span>
-              {book.price && <span className="staff-book-cell__meta">{formatPeso(Number(book.price))}</span>}
             </div>
           </div>
         );
@@ -236,7 +234,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
                       <div><dt>Category</dt><dd>{book.category?.name ?? "—"}</dd></div>
                       <div><dt>Copies</dt><dd>{book.availability.availableCopies} / {book.availability.totalUsableCopies}</dd></div>
                     </dl>
-                    {book.price && <p className="book-list-price">{formatPeso(Number(book.price))}</p>}
                     {renderActions(book)}
                   </div>
                 </article>
@@ -263,9 +260,6 @@ export default function ManageBooksPage({ hideHero = false, archived = false }: 
           book={dialog.book}
           categories={categories.data ?? []}
           authors={authors.data ?? []}
-          authorsLoading={authors.loading}
-          authorsError={authors.error}
-          onRetryAuthors={() => void authors.reload()}
           onClose={() => setDialog(null)}
           onDone={() => void books.reload()}
         />

@@ -49,7 +49,7 @@ export interface StaffDashboardData {
   pickupsDueSoon: BookToRelease[];
 }
 
-export interface CorSummary {
+export interface CorQueueSummary {
   pending: number;
   approved: number;
   rejected: number;
@@ -68,7 +68,7 @@ export interface StaffDashboardAnalytics {
   };
   copiesByStatus: Record<BookCopyStatus, number>;
   activityLast7Days: { date: string; loansIssued: number; returns: number }[];
-  corSummary: CorSummary;
+  corSummary: CorQueueSummary;
   requestsLast7Days: { date: string; count: number }[];
   releaseByDeadline: {
     today: number;
@@ -95,7 +95,7 @@ export interface AdminCirculationOverviewData {
     fulfilled: number;
     expired: number;
   };
-  corSummary: CorSummary;
+  corSummary: CorQueueSummary;
   activityLast7Days: { date: string; loansIssued: number; returns: number }[];
   activityLast30Days: { date: string; loansIssued: number; returns: number }[];
   requestsByStatusLast7Days: {
@@ -122,7 +122,7 @@ export interface AdminDashboardData {
   activeLoans: number;
   overdueLoans: number;
   pendingCorReviews: number;
-  corSummary?: CorSummary;
+  corSummary?: CorQueueSummary;
   unpaidFineBalance: number;
   copiesByStatus: Record<BookCopyStatus, number>;
   activityLast7Days: { date: string; loansIssued: number; returns: number }[];

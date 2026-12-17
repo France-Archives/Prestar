@@ -19,7 +19,7 @@ import type {
   UUID,
 } from "@/types";
 import { COPY_CONDITIONS } from "@/types";
-import { apiClient, apiGet } from "@/services/apiClient";
+import { apiClient, apiGet, apiPost } from "@/services/apiClient";
 import { ApiError, fail } from "@/utils/errors";
 import { overdueDays } from "@/utils/formatDate";
 
@@ -393,6 +393,12 @@ export async function listActiveLoans(): Promise<StaffLoan[]> {
   return rows.map(mapStaffLoan).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 }
 
+/** POST /borrowed-books/:id/simulate (admin demo tools): moves the due date; RESET restores the real one. */
+export type SimulateScenario = "DUE_TOMORROW" | "OVERDUE_1" | "OVERDUE_4" | "RESET";
+export async function simulateLoan(loanId: UUID, scenario: SimulateScenario): Promise<StaffLoan> {
+  return mapStaffLoan(await apiPost<unknown>(`/borrowed-books/${positiveIntegerId(loanId, "Loan id")}/simulate`, { scenario }));
+}
+
 /** Returned and lost loans, newest first, one server page at a time. `search` is matched by the Server. */
 export async function listClosedLoansPage(params: { search?: string; page?: number; pageSize?: number } = {}): Promise<Paginated<StaffLoan>> {
   return fetchPage("/borrowed-books", {
@@ -494,6 +500,20 @@ export async function listStudents(params: { search?: string } = {}): Promise<St
 }
 
 /** GET /staff/desk-code/:code: the student who owns a library code shown on their phone (or typed by a scanner). */
-export async function lookupDeskCode(code: string): Promise<StaffStudentRow> {
-  return apiGet<StaffStudentRow>(`/staff/desk-code/${encodeURIComponent(code.trim())}`);
+export async function lookupDeskCode(code: string): Promise<StaffStudentRow & { kind: "PICKUP" | "RETURN"; requestIds: string[] | null; loanIds: string[] | null }> {
+  return apiGet<StaffStudentRow & { kind: "PICKUP" | "RETURN"; requestIds: string[] | null; loanIds: string[] | null }>(`/staff/desk-code/${encodeURIComponent(code.trim())}`);
+}
+
+export interface BatchHandoverResult {
+  requestId: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+/** POST /borrow-requests/batch-handover: releases several books of ONE student; each book succeeds or fails on its own. */
+export async function batchHandover(items: { requestId: string; copyBarcode: string }[]): Promise<{ results: BatchHandoverResult[]; released: number; failed: number }> {
+  const body = { items: items.map((i) => ({ requestId: positiveIntegerId(i.requestId, "Request id"), copyBarcode: i.copyBarcode.trim() })) };
+  const data = await apiPost<{ results: Array<{ requestId: number | string; ok: boolean; code?: string; message?: string }>; released: number; failed: number }>("/borrow-requests/batch-handover", body);
+  return { ...data, results: data.results.map((r) => ({ requestId: String(r.requestId), ok: r.ok, code: r.code, message: r.message })) };
 }

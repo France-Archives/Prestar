@@ -10,7 +10,7 @@ const PASSWORD_COST = 12;
 const OTP_HASH_COST = 10;
 const OTP_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 const COOLDOWN_MS = 1 * 60 * 1000; // 1 minute (60 seconds)
-const MAX_OTP_COUNT = 5;
+const MAX_OTP_COUNT = 15;
 const OTP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function deps(overrides = {}) {
@@ -306,7 +306,7 @@ export async function resendOtp(emailInput, overrides = {}) {
 export const signupOtpPolicy = {
   cooldownMs: COOLDOWN_MS,
   expiryMs: OTP_EXPIRY_MS,
-  maxAttempts: 5,
+  maxAttempts: 15,
   maxEmailsPerWindow: MAX_OTP_COUNT,
   windowMs: OTP_WINDOW_MS,
 };
@@ -337,8 +337,9 @@ export async function verifyOtp(emailInput, otpInput, overrides = {}) {
         throw new SignupError(400, "Too many failed attempts. Please request a new code.", { remainingAttempts: 0 });
       }
       if (!await bcrypt.compare(otpCode, otpRecord.otp_hash)) {
+        const attemptsBefore = otpRecord.attempts ?? 0; // increment() updates the instance, so read first
         await otpRecord.increment("attempts", { by: 1, transaction });
-        const remainingAttempts = Math.max(0, signupOtpPolicy.maxAttempts - ((otpRecord.attempts ?? 0) + 1));
+        const remainingAttempts = Math.max(0, signupOtpPolicy.maxAttempts - (attemptsBefore + 1));
         const message = remainingAttempts === 0
           ? "Too many failed attempts. Please request a new code."
           : `Invalid code. ${remainingAttempts} ${remainingAttempts === 1 ? "try" : "tries"} left.`;

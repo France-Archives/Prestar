@@ -20,8 +20,9 @@ export interface NotificationContextValue {
 export const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, accountTypes, activeRole } = useAuth();
   const userId = user?.id ?? null;
+  const view = notificationsService.notificationView(accountTypes, activeRole);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [recent, setRecent] = useState<NotificationItem[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,9 +38,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       return;
     }
     const [pageResult, countResult] = await Promise.all([
-      notificationsService.listNotifications({ page: 1, pageSize: RECENT_COUNT })
+      notificationsService.listNotifications({ page: 1, pageSize: RECENT_COUNT, view })
         .then((value) => ({ value }), (reason: unknown) => ({ error: reason })),
-      notificationsService.getUnreadCount()
+      notificationsService.getUnreadCount(view)
         .then((value) => ({ value }), (reason: unknown) => ({ error: reason })),
     ]);
     if (id !== seq.current) return;
@@ -50,7 +51,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     else failures.push(describeError(countResult.error));
     setError(failures.length ? failures.join(" ") : null);
     setLoading(false);
-  }, [userId]);
+  }, [userId, view]);
 
   useEffect(() => {
     setLoading(Boolean(userId));
@@ -81,9 +82,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 
   const markAllRead = useCallback(async () => {
-    await notificationsService.markAllRead();
+    await notificationsService.markAllRead(view);
     await refresh();
-  }, [refresh]);
+  }, [refresh, view]);
 
   const value = useMemo<NotificationContextValue>(
     () => ({ unreadCount, recent, available: true, loading, error, refresh, markRead, markAllRead }),

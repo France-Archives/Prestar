@@ -2,7 +2,6 @@ import Button from "@/components/common/Button";
 import DataTable, { type Column } from "@/components/data-display/DataTable";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import type { BookCopy } from "@/types";
-import BarcodeLabelButton from "./BarcodeLabelButton";
 
 type Row = BookCopy & { bookTitle?: string };
 
@@ -27,7 +26,6 @@ export default function CopyStatusTable({ rows, showBook = false, onEdit, empty 
       header: "Actions",
       render: (c) => (
         <div className="table-actions">
-          <BarcodeLabelButton barcode={c.barcode} bookTitle={c.bookTitle} />
           {onEdit && (
             <Button variant="ghost" size="sm" onClick={() => onEdit(c)}>
               Edit

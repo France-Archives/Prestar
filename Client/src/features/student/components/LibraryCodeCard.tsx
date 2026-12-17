@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import Button from "@/components/common/Button";
-import Card from "@/components/ui/Card";
 import LoadingState from "@/components/feedback/LoadingState";
 import { getDeskCode } from "@/services/reportsService";
 import { describeError } from "@/utils/errors";
@@ -16,8 +15,9 @@ interface Current {
 }
 
 // Shown to every student, including suspended or deactivated ones: they can still return books.
-// `plain` drops the card frame, for use inside the "Show library code" dialog.
-export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) {
+// Every code belongs to books: `kind` "requests" is a pickup code for those ready requests, "loans" a return code for those loans.
+export default function LibraryCodeCard({ kind, ids }: { kind: "requests" | "loans"; ids: string[] }) {
+  const idsKey = ids.join(",");
   const [current, setCurrent] = useState<Current | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null);
@@ -28,7 +28,7 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
   const load = useCallback(async () => {
     const id = ++seq.current;
     try {
-      const data = await getDeskCode();
+      const data = await getDeskCode(kind, idsKey.split(","));
       if (id !== seq.current) return;
       const now = Date.now();
       const parsed = Date.parse(data.refreshAt);
@@ -42,7 +42,7 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
     } catch (e) {
       if (id === seq.current) setError(describeError(e));
     }
-  }, []);
+  }, [kind, idsKey]);
 
   useEffect(() => {
     void load();
@@ -111,10 +111,5 @@ export default function LibraryCodeCard({ plain = false }: { plain?: boolean }) 
       )}
     </>
   );
-  if (plain) return <div className="library-code-plain">{body}</div>;
-  return (
-    <Card title="Your library code" note="Show this at the library desk to pick up or return books." className="library-code-card">
-      {body}
-    </Card>
-  );
+  return <div className="library-code-plain">{body}</div>;
 }

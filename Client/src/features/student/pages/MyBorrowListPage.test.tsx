@@ -31,7 +31,7 @@ function seed(...ids: string[]) {
 }
 
 async function submit(count: number) {
-  const label = count === 1 ? "Submit 1 request" : `Submit ${count} requests`;
+  const label = count === 1 ? "Submit 1 copy" : `Submit ${count} copies`;
   fireEvent.click(await screen.findByRole("button", { name: label }));
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("button", { name: label }));
@@ -60,19 +60,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("MyBorrowListPage", () => {
-  it("offers no quantity input", async () => {
+  it("offers a quantity stepper per title (default 1 copy)", async () => {
     seed("1");
     mocks.getBook.mockResolvedValue(book("1", 2));
     renderPage();
     await screen.findByRole("heading", { name: "Book 1" });
-    expect(screen.queryByText(/quantity/i)).toBeNull();
+    expect((screen.getByRole("spinbutton", { name: "Quantity" }) as HTMLInputElement).value).toBe("1");
   });
 
   it("uses fresh availability, not the stored copy, and reserves once when no copy is left", async () => {
     seed("1");
     mocks.getBook.mockResolvedValue(book("1", 0));
     renderPage();
-    const submitButton = await screen.findByRole("button", { name: "Submit 1 request" });
+    const submitButton = await screen.findByRole("button", { name: "Submit 1 copy" });
     await waitFor(() => expect((submitButton as HTMLButtonElement).disabled).toBe(true));
     fireEvent.click(screen.getByLabelText("Reserve this title instead of borrowing it"));
     await waitFor(() => expect((submitButton as HTMLButtonElement).disabled).toBe(false));
@@ -106,9 +106,9 @@ describe("MyBorrowListPage", () => {
     });
     renderPage();
     expect(await screen.findByText(/Availability could not be checked/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Submit 2 requests" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Submit 2 copies" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[1]);
-    await waitFor(() => expect((screen.getByRole("button", { name: "Submit 1 request" }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Submit 1 copy" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("shows fresh author and title from the server, disables submit when COR is unverified", async () => {
@@ -129,12 +129,12 @@ describe("MyBorrowListPage", () => {
     mocks.getMyCorSummary.mockResolvedValue({ status: "NOT_SUBMITTED", currentTerm: null, latest: null });
 
     renderPage();
-    expect(await screen.findByText("1 of 1 selected")).toBeTruthy();
+    expect(await screen.findByText("1 of 1 selected · 1 copy")).toBeTruthy();
     expect(screen.getAllByText(/Stephen Hawking/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Donald Knuth/)).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("You need a verified COR for this term before you can borrow.");
     expect(screen.getByRole("link", { name: "Upload COR" })).toBeTruthy();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Submit 1 request" }) as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Submit 1 copy" }) as HTMLButtonElement).disabled).toBe(true));
   });
 
   it("submits only selected titles, lists only selected in confirm dialog, and keeps unselected titles with their duration", async () => {
@@ -146,15 +146,15 @@ describe("MyBorrowListPage", () => {
     mocks.getBook.mockImplementation(async (id: string) => book(id, 1));
 
     renderPage();
-    expect(await screen.findByText("2 of 3 selected")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Submit 2 requests" }));
+    expect(await screen.findByText("2 of 3 selected · 2 copies")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Submit 2 copies" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Book 1");
     expect(dialog.textContent).toContain("Book 3");
     expect(dialog.textContent).not.toContain("Book 2");
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Submit 2 requests" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Submit 2 copies" }));
     await waitFor(() => expect(mocks.createBorrowingRequest).toHaveBeenCalledTimes(2));
 
     const stored = JSON.parse(sessionStorage.getItem("prestar.borrowList.u1") ?? "[]");
@@ -172,7 +172,7 @@ describe("MyBorrowListPage", () => {
     });
 
     renderPage();
-    expect(await screen.findByText("2 of 3 selected")).toBeTruthy();
+    expect(await screen.findByText("2 of 3 selected · 2 copies")).toBeTruthy();
     expect(screen.getByText(/Selection limit reached/)).toBeTruthy();
     expect((screen.getByLabelText("Select Book 3") as HTMLInputElement).disabled).toBe(true);
   });

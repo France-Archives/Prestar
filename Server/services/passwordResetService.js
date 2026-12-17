@@ -10,9 +10,9 @@ const PASSWORD_COST   = 12;
 const OTP_HASH_COST   = 10;
 const OTP_EXPIRY_MS   = 10 * 60 * 1000;  // 10 minutes
 const COOLDOWN_MS     = 2  * 60 * 1000;  // 2 minutes
-const MAX_OTP_COUNT   = 3;
+const MAX_OTP_COUNT   = 9;
 const OTP_WINDOW_MS   = 24 * 60 * 60 * 1000;
-const MAX_ATTEMPTS          = 5;
+const MAX_ATTEMPTS          = 15;
 const RESET_TOKEN_EXPIRY_MS = 10 * 60 * 1000;  // 10 minutes
 const RESET_PURPOSE         = "password_reset";
 
@@ -326,8 +326,9 @@ export async function verifyAndResetPassword(emailInput, resetTokenInput, newPas
 
       const newHash = await bcrypt.hash(newPassword, PASSWORD_COST);
       // Bumping token_version logs out every session issued before the reset.
+      // The emailed code proves ownership, so it also lifts a failed-login lock.
       await user.update(
-        { password_hash: newHash, token_version: database.literal("token_version + 1") },
+        { password_hash: newHash, token_version: database.literal("token_version + 1"), failed_login_count: 0, locked_until: null },
         { transaction: t },
       );
       await otpRecord.destroy({ transaction: t });

@@ -30,6 +30,7 @@ const P = {
   NotFound: page(() => import("@/features/public-site/pages/NotFoundPage")),
   // auth
   Login: page(() => import("@/features/auth/pages/LoginPage")),
+  ApplyLibrarian: page(() => import("@/features/student/pages/ApplyLibrarianPage")),
   Signup: page(() => import("@/features/auth/pages/SignupPage")),
   VerifyEmail: page(() => import("@/features/auth/pages/VerifyEmailPage")),
   VerificationPending: page(() => import("@/features/auth/pages/VerificationPendingPage")),
@@ -56,6 +57,7 @@ const P = {
   StaffFinesHub: page(() => import("@/features/librarian/pages/StaffFinesHubPage")),
   StaffBooksHub: page(() => import("@/features/librarian/pages/StaffBooksHubPage")),
   LibrarianDashboard: page(() => import("@/features/librarian/pages/LibrarianDashboardPage")),
+  ScanCode: page(() => import("@/features/librarian/pages/ScanCodePage")),
   BooksToRelease: page(() => import("@/features/librarian/pages/BooksToReleasePage")),
   HandoverDetails: page(() => import("@/features/librarian/pages/HandoverDetailsPage")),
   BorrowingRequests: page(() => import("@/features/librarian/pages/BorrowingRequestsPage")),
@@ -76,6 +78,7 @@ const P = {
   CreateAdmin: page(() => import("@/features/admin/pages/CreateAdminPage")),
   UserManagement: page(() => import("@/features/admin/pages/UserManagementPage")),
   StudentDetails: page(() => import("@/features/admin/pages/StudentDetailsPage")),
+  LibrarianApplications: page(() => import("@/features/admin/pages/LibrarianApplicationsPage")),
   LibrarianManagement: page(() => import("@/features/admin/pages/LibrarianManagementPage")),
   Roles: page(() => import("@/features/admin/pages/RolesPage")),
   CirculationOverview: page(() => import("@/features/admin/pages/CirculationOverviewPage")),
@@ -126,21 +129,25 @@ export const studentRoutes: RouteObject[] = [
   { path: "cor", element: el(P.StudentVerification) },
   { path: "cor/upload", element: el(P.UploadCOR) },
   { path: "profile", element: el(P.StudentProfile) },
+  { path: "apply-librarian", element: el(P.ApplyLibrarian) },
   { path: "settings", element: el(P.Settings) },
   { path: "notifications", element: el(P.Notifications) },
 ];
 
-const staffRoutes: RouteObject[] = [
+export const staffRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="dashboard" replace /> },
   { path: "dashboard", element: el(P.LibrarianDashboard) },
   { path: "books-to-release", element: <RedirectKeepQuery to="/staff/requests?tab=release" /> },
-  { path: "handover/:requestId", element: el(P.HandoverDetails) },
-  { path: "requests", element: el(P.StaffRequestsHub) },
-  { path: "returns", element: el(P.StaffCirculationHub) },
+  gated("CIRCULATION", [
+    { path: "handover/:requestId", element: el(P.HandoverDetails) },
+    { path: "requests", element: el(P.StaffRequestsHub) },
+    { path: "returns", element: el(P.StaffCirculationHub) },
+    { path: "scan", element: el(P.ScanCode) },
+  ]),
   { path: "reservations", element: <RedirectKeepQuery to="/staff/returns?tab=waiting" /> },
   { path: "renewals", element: <RedirectKeepQuery to="/staff/returns?tab=extensions" /> },
   { path: "penalty-check", element: <RoleDashboardRedirect /> },
-  { path: "fines", element: el(P.StaffFinesHub) },
+  gated("FINE_MANAGE", [{ path: "fines", element: el(P.StaffFinesHub) }]),
   { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
   { path: "settings", element: el(P.Settings) },
   { path: "notifications", element: el(P.Notifications) },
@@ -156,25 +163,28 @@ const staffRoutes: RouteObject[] = [
   { path: "shelf-locator", element: <RedirectKeepQuery to="/staff/books?tab=shelves" /> },
 ];
 
-const adminRoutes: RouteObject[] = [
+export const adminRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="dashboard" replace /> },
   { path: "dashboard", element: el(P.AdminDashboard) },
-  { path: "create-admin", element: el(P.CreateAdmin) },
-  { path: "users", element: el(P.UserManagement) },
-  { path: "users/students/:studentId", element: el(P.StudentDetails) },
+  gated("USER_MANAGE", [
+    { path: "create-admin", element: el(P.CreateAdmin) },
+    { path: "users", element: el(P.UserManagement) },
+    { path: "users/students/:studentId", element: el(P.StudentDetails) },
+  ]),
   { path: "books", element: <Navigate to={ROUTES.staff.books} replace /> },
-  { path: "circulation", element: el(P.CirculationOverview) },
+  gated("REPORTS_VIEW", [{ path: "circulation", element: el(P.CirculationOverview) }]),
   { path: "cor", element: <Navigate to={ROUTES.staff.corReview} replace /> },
-  { path: "terms", element: el(P.AcademicTerms) },
-  { path: "settings", element: el(P.SystemSettings) },
+  gated("TERM_MANAGE", [{ path: "terms", element: el(P.AcademicTerms) }]),
+  gated("SETTINGS_MANAGE", [{ path: "settings", element: el(P.SystemSettings) }]),
   { path: "account-settings", element: el(P.Settings) },
   { path: "policies", element: <Navigate to={ROUTES.admin.dashboard} replace /> },
   { path: "fines", element: <RedirectKeepQuery to="/staff/fines" /> },
   { path: "payments", element: <RedirectKeepQuery to="/staff/fines?tab=payments" /> },
-  { path: "reports", element: el(P.Reports) },
-  { path: "audit-logs", element: el(P.AuditLogs) },
-  { path: "notifications", element: el(P.NotificationsManagement) },
+  gated("REPORTS_VIEW", [{ path: "reports", element: el(P.Reports) }]),
+  gated("AUDIT_VIEW", [{ path: "audit-logs", element: el(P.AuditLogs) }]),
+  gated("NOTIFY_BROADCAST", [{ path: "notifications", element: el(P.NotificationsManagement) }]),
   gated("MANAGE_LIBRARIANS", [{ path: "librarians", element: el(P.LibrarianManagement) }]),
+  gated("MANAGE_LIBRARIANS", [{ path: "librarian-applications", element: el(P.LibrarianApplications) }]),
   gated("ROLE_MANAGE", [{ path: "roles", element: el(P.Roles) }]),
 ];
 

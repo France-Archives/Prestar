@@ -284,6 +284,7 @@ export function BookActionPanel({
   const [borrowDialogOpen, setBorrowDialogOpen] = useState(false);
   const [listDialogMode, setListDialogMode] = useState<"add" | "edit" | null>(null);
   const [reservationConfirmOpen, setReservationConfirmOpen] = useState(false);
+  const [queueDuration, setQueueDuration] = useState<AllowedDurationDays>(7); // loan length used when a copy is offered
   const [duration, setDuration] = useState<AllowedDurationDays>(7);
   const [listDuration, setListDuration] = useState<AllowedDurationDays>(7);
   const [borrowQty, setBorrowQty] = useState(1);
@@ -372,7 +373,7 @@ export function BookActionPanel({
     setBusy(true);
     setProblem(null);
     try {
-      await reservationsService.createReservation({ bookId: book.id, requestedDurationDays: 7 });
+      await reservationsService.createReservation({ bookId: book.id, requestedDurationDays: queueDuration });
       toast.success("You joined the reservation queue.");
       go(`${ROUTES.student.borrowings}?tab=waiting`);
     } catch (e) {
@@ -592,7 +593,22 @@ export function BookActionPanel({
           loading={busy}
           onClose={() => setReservationConfirmOpen(false)}
           onConfirm={act}
-        />
+        >
+          <SelectField
+            custom
+            label="Loan duration"
+            hint="Used for your loan when a copy is offered to you."
+            value={queueDuration}
+            disabled={busy}
+            onChange={(event) => setQueueDuration(Number(event.target.value) as AllowedDurationDays)}
+          >
+            {DURATION_OPTIONS.map((days) => (
+              <option key={days} value={days}>
+                {days} days
+              </option>
+            ))}
+          </SelectField>
+        </ConfirmDialog>
       )}
     </section>
   );

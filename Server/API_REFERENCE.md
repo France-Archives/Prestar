@@ -28,7 +28,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | `FINE_PAYMENT` | Fines list, payment history, record cash payments |
 | `FINE_WAIVE` | Waive fines, void payments |
 | `CATALOG_MANAGE` | Add and edit books, copies, categories and authors; archive books; withdraw copies |
-| `SHELF_MANAGE` | Move copies between shelves |
+| `SHELF_MANAGE` | Add, rename and delete shelves; move copies between shelves |
 | `USER_MANAGE` | User list, create staff accounts, assign roles, account status, suspensions |
 | `ROLE_MANAGE` | Create, edit and delete roles |
 | `TERM_MANAGE` | Create and edit academic terms |
@@ -61,7 +61,9 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | POST | /api/auth/signup/resend-otp | Public, rate limited | | Send a new code (2-minute cooldown, limited resends) |
 | POST | /api/auth/login | Public, rate limited | | Sign in; sets the `auth_token` cookie |
 | POST | /api/auth/logout | Public | | Clear the cookie |
-| GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
+| GET | /api/auth/me | Login | | Current user, profile, roles and permissions. `accountTypes` lists every type held (`STUDENT`, `LIBRARIAN`, `ADMIN`); `role` is the primary one. `accountStatus` is `ACTIVE`, `SUSPENDED` or `DISABLED` (Inactive); `suspension` is the student's active suspension `{ reason, startDate, endDate }` (`endDate` null until lifted) or null |
+| GET | /api/me/librarian-application | Login | | The caller's latest librarian application `{ data: { id, status, note, submittedAt, reviewReason, approvedRoleCode } | null }` |
+| POST | /api/me/librarian-application | STUDENT_SELF | | Apply for librarian access with optional `{ note }` (max 500). 201 `{ data }`; 403 not a student, 409 already a librarian or already Pending. Admins are notified |
 | PATCH | /api/auth/me | Login | /api/auth/profile | Update own profile |
 | POST | /api/auth/me/avatar | Login | | Upload a profile photo (multipart field `avatar`, JPEG/PNG/WebP, max 2 MB). Stored on Google Drive (`Prestar/Avatars`); replaces and deletes the old one. Returns `avatarUrl`. 503 when Drive is unavailable |
 | DELETE | /api/auth/me/avatar | Login | | Remove the profile photo |
@@ -93,7 +95,7 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 | GET | /api/books/:id/copies | Login | /api/shelf-locator/books/:bookId/copies | Copies of a book |
 | POST | /api/books | CATALOG_MANAGE | | Create a book; optional cover image (multipart, JPEG/PNG/WebP, 5 MB). A cover link in the request must be an http(s) URL or this API's own cover URL. `coverImageUrl` in responses may be an API URL (`/api/books/:id/cover?v=...`, prefixed with `SERVER_PUBLIC_URL` when set). |
 | PATCH | /api/books/:id | CATALOG_MANAGE | PUT | Edit a book, or archive/restore it (`isArchived`). A title with active loans, pickups or reservations cannot be archived. |
-| POST | /api/books/:id/copies | CATALOG_MANAGE | | Add 1 to 50 copies (`count`, `condition`, `shelfLocation`); accession numbers are generated |
+| POST | /api/books/:id/copies | CATALOG_MANAGE | | Add 1 to 50 copies (`count`, `condition`, `shelfLocation` from the shelf list); accession numbers are generated |
 | PATCH | /api/books/copies/:copyId/status | CATALOG_MANAGE | | Set a copy to Available, Maintenance or Withdrawn, and/or its condition (Good, Damaged). Reserved, Borrowed and Withdrawn copies are locked; withdrawal is permanent. A copy made Available is offered to the reservation queue. |
 | PATCH | /api/books/copies/:copyId/shelf-location | SHELF_MANAGE | /api/books/copies/:copyId | Move a copy |
 | PATCH | /api/books/:id/shelf-location | SHELF_MANAGE | | Move every copy of a book |
@@ -110,11 +112,16 @@ Authorization is role-based and stored in the database (`migrations/20261203_rba
 
 Mounted at both `/api/shelf-locator` and `/api/shelf-locations`.
 
+Every endpoint that sets a copy's shelf (the moves below, adding copies, and `shelfLocation` on a return) accepts only a name from the shelf list, matched ignoring case and saved with the list's spelling; anything else is 400 "Choose a shelf from the list.". An empty value or null clears the shelf. Shelf changes are written to the audit log (`SHELF_ADDED`, `SHELF_RENAMED`, `SHELF_DELETED`).
+
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/shelf-locator | Login | /copies | Search copies by shelf, title or accession number |
 | GET | /api/shelf-locator/books | Login | | Search books with their copies grouped |
-| GET | /api/shelf-locator/shelves | Login | | Distinct shelf locations |
+| GET | /api/shelf-locator/shelves | Login | | The shelf list, empty shelves included: `{ shelves, data, totalShelves, unassigned }`; each shelf is `{ id, name, shelfLocation, totalCopies, availableCopies, distinctTitles }` |
+| POST | /api/shelf-locator/shelves | SHELF_MANAGE | | Add a shelf (`name`, 1 to 100 chars, unique ignoring case). 201 `{ data: { id, name, copyCount: 0 } }`; 409 on a duplicate |
+| PATCH | /api/shelf-locator/shelves/:id | SHELF_MANAGE | | Rename a shelf; every copy on it moves to the new name in the same transaction. 200 `{ data: { id, name, copyCount } }`; 409 on a duplicate, 404 unknown |
+| DELETE | /api/shelf-locator/shelves/:id | SHELF_MANAGE | | Delete an empty shelf. 204; 409 "Move the N copies off this shelf first."; 404 unknown |
 | GET | /api/shelf-locator/books/:bookId/copies | Login | /books/:id/copies | Copies of a book |
 | PATCH | /api/shelf-locator/copies/:copyId | SHELF_MANAGE | PUT | Move a copy |
 | PATCH | /api/shelf-locator/books/:bookId | SHELF_MANAGE | | Move every copy of a book |
@@ -138,6 +145,7 @@ A request that passes every check is approved at once, a copy is reserved, and t
 | POST | /api/borrow-requests/:id/approve | CIRCULATION | | Approve a pending request |
 | POST | /api/borrow-requests/:id/reject | CIRCULATION | | Reject a pending request |
 | GET | /api/borrow-requests/:id/pickup-check | CIRCULATION | | Eligibility and copy details before handover |
+| POST | /api/borrow-requests/batch-handover | CIRCULATION | | Hand over several of ONE student's books. Body `{ items: [{ requestId, copyBarcode }] }` (1-10, distinct, barcode required). Each item goes through the normal pickup on its own, so one failure does not stop the others. Returns `{ data: { results: [{ requestId, ok: true, loan } \| { requestId, ok: false, code, message }], released, failed } }`. 400 bad shape, 422 `BATCH_MIXED_STUDENTS` (nothing released) |
 | POST | /api/borrow-requests/:id/confirm-handover | CIRCULATION | /:id/pickup | Hand the book over (optional barcode check). After the pickup deadline this returns 409 `PICKUP_EXPIRED` and the reservation stays expired. |
 | POST | /api/borrow-requests/:id/reject-handover | CIRCULATION | | Refuse the handover (`reason_code` and/or `reason`) |
 
@@ -219,11 +227,11 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/me/dashboard | STUDENT_SELF | /api/student-dashboard | Student dashboard. Includes `accountStatus` (`ACTIVE`, `SUSPENDED` or `DISABLED`) and `suspension` (`{ reason, startDate, endDate }` or null), as in `/api/auth/me` |
-| GET | /api/me/desk-code | STUDENT_SELF | | The student's desk code (also shown as a QR). Returns `{ data: { code, refreshAt } }`; the code looks like `3F-K7P4QX`, is signed, valid 5-10 minutes, and `refreshAt` (ISO) is when to fetch a new one. Suspended and deactivated students get one too |
+| GET | /api/me/desk-code | STUDENT_SELF | | A signed QR code for the caller's own books (there is no per-student code). Exactly one query: `?requests=12,15` (pickup: 1-10 distinct ids, each the caller's own `Approved` request) or `?loans=5,6` (return: 1-10 distinct borrowed_books ids, each the caller's own loan with status `Borrowed`). No query, both, bad or duplicate ids -> 400; not the caller's or wrong status -> 400 `One of the books is not ready for pickup.` / `One of the books is not on loan to you.`. Returns `{ data: { code, refreshAt } }`; the code is `<user>-<MAC6>-<P or R>-<id>-<id>...` (P = pickup, R = return, ids sorted, base32), e.g. `3F-K7P4QX-P-C-F`, signed over user, kind and ids, valid 5-10 minutes; `refreshAt` (ISO) is when to fetch a new one |
 | GET | /api/staff/dashboard | CIRCULATION | | Desk dashboard |
 | GET | /api/staff/books-to-release | CIRCULATION | | Approved requests waiting for pickup |
 | GET | /api/staff/students | CIRCULATION | | Student lookup |
-| GET | /api/staff/desk-code/:code | CIRCULATION | | Resolves a student's desk code (typed or scanned; case, spaces, dash and O/0 I/L/1 mix-ups are forgiven) to `{ data: { id, studentNumber, firstName, lastName, program, email, accountStatus } }`. 404 `{ error, code: "DESK_CODE_INVALID" }` if the code is invalid, expired or not a student's |
+| GET | /api/staff/desk-code/:code | CIRCULATION | | Resolves a book code (typed or scanned; case, spaces, dash and O/0 I/L/1 mix-ups are forgiven) to `{ data: { id, studentNumber, firstName, lastName, program, email, accountStatus, kind, requestIds, loanIds } }`. `kind` is `PICKUP` (then `requestIds` is the string ids in the code, `loanIds` is `null`) or `RETURN` (`loanIds` set, `requestIds` `null`). 404 `{ error, code: "DESK_CODE_INVALID" }` if the code is invalid, expired, edited, a plain per-student code, or not a student's |
 | GET | /api/staff/students/:studentId/penalty-check | CIRCULATION | | A student's fines and borrowing eligibility |
 
 ### Notifications
@@ -242,6 +250,9 @@ There is at most one Active term. A student needs an approved COR (certificate o
 | Method | Path | Access | Also | Purpose |
 |---|---|---|---|---|
 | GET | /api/admin/users | USER_MANAGE | /api/users | Users with their roles |
+| GET | /api/admin/librarian-applications | USER_MANAGE | | Applications with applicant `firstName`, `lastName`, `email`, `studentNumber`, `note`, newest first (`status` Pending/Approved/Rejected/all, default Pending; `page`, `pageSize`) as `{ data, meta }` |
+| POST | /api/admin/librarian-applications/:id/approve | USER_MANAGE | | Approve a Pending application with `{ roleCode }` (`LIBRARIAN_CIRCULATION` or `LIBRARIAN_FULL`): adds that role and a `librarians` row (auto employee number `LIB-000123`) to the applicant, who keeps the student role; notifies and emails them. Returns `{ data, emailSent }` |
+| POST | /api/admin/librarian-applications/:id/reject | USER_MANAGE | | Reject a Pending application with `{ reason }` (1-500 chars); emails the reason. Returns `{ data, emailSent }` |
 | PATCH | /api/admin/users/:id/status | USER_MANAGE | PUT | Set account status (`ACTIVE`, `SUSPENDED` or `DISABLED`) with a `reason`; not on your own account |
 | PUT | /api/admin/users/:id/roles | USER_MANAGE | | Replace a user's roles (`{ roles: [codes] }`) |
 | POST | /api/admin/librarians | USER_MANAGE | /api/admin/create-librarian | Create a librarian (optional `roles`) |

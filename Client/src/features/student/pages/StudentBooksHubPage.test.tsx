@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import StudentBooksHubPage from "./StudentBooksHubPage";
@@ -65,12 +65,11 @@ describe("StudentBooksHubPage", () => {
     mocks.getMyHistory.mockResolvedValue([]);
   });
 
-  it("renders with title 'My books' and defaults to the 'Active loans' tab", async () => {
+  it("renders the 'Active loans' heading and defaults to the 'Active loans' tab", async () => {
     renderHub();
 
-    expect(screen.getByRole("heading", { level: 1, name: "My books" })).toBeTruthy();
-    const activeTab = screen.getByRole("tab", { name: "Active loans" });
-    expect(activeTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1, name: "Active loans" })).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
 
     // Lazy mount verification: only listMyLoans is called on default mount
     await waitFor(() => expect(mocks.listMyLoans).toHaveBeenCalledOnce());
@@ -83,8 +82,7 @@ describe("StudentBooksHubPage", () => {
   it("opens the tab specified in ?tab= query parameter (e.g., ?tab=requests)", async () => {
     renderHub("/app/borrowing?tab=requests");
 
-    const requestsTab = screen.getByRole("tab", { name: "Requests" });
-    expect(requestsTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1, name: "Requests" })).toBeTruthy();
 
     await waitFor(() => expect(mocks.listMyBorrowingRequests).toHaveBeenCalledOnce());
     expect(mocks.listMyLoans).not.toHaveBeenCalled();
@@ -93,8 +91,7 @@ describe("StudentBooksHubPage", () => {
   it("opens the waiting list tab when ?tab=waiting is provided", async () => {
     renderHub("/app/borrowing?tab=waiting");
 
-    const waitingTab = screen.getByRole("tab", { name: "Waiting list" });
-    expect(waitingTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1, name: "Waiting list" })).toBeTruthy();
 
     await waitFor(() => expect(mocks.listMyReservations).toHaveBeenCalledOnce());
     expect(mocks.listMyLoans).not.toHaveBeenCalled();
@@ -103,23 +100,9 @@ describe("StudentBooksHubPage", () => {
   it("falls back to 'Active loans' if an invalid or unknown tab param is provided", async () => {
     renderHub("/app/borrowing?tab=unknown-tab");
 
-    const activeTab = screen.getByRole("tab", { name: "Active loans" });
-    expect(activeTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1, name: "Active loans" })).toBeTruthy();
 
     await waitFor(() => expect(mocks.listMyLoans).toHaveBeenCalledOnce());
-  });
-
-  it("updates the URL when clicking a different tab", async () => {
-    renderHub("/app/borrowing");
-
-    const waitingTab = screen.getByRole("tab", { name: "Waiting list" });
-    fireEvent.click(waitingTab);
-
-    expect(waitingTab.getAttribute("aria-selected")).toBe("true");
-    await waitFor(() => {
-      expect(screen.getByTestId("current-location").textContent).toBe("/app/borrowing?tab=waiting");
-    });
-    expect(mocks.listMyReservations).toHaveBeenCalledOnce();
   });
 
   it("preserves reservationId query param when opening waiting list", async () => {
@@ -136,7 +119,7 @@ describe("StudentBooksHubPage", () => {
 
     renderHub("/app/borrowing?tab=waiting&reservationId=res-99");
 
-    expect(screen.getByRole("tab", { name: "Waiting list" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1, name: "Waiting list" })).toBeTruthy();
     await waitFor(() => expect(mocks.listMyReservations).toHaveBeenCalledOnce());
     expect(screen.getByTestId("current-location").textContent).toContain("reservationId=res-99");
   });

@@ -12,6 +12,7 @@ import Money from "@/components/data-display/Money";
 import Pagination from "@/components/data-display/Pagination";
 import SearchInput from "@/components/forms/SearchInput";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
 import { useAsync } from "@/hooks/useAsync";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -40,6 +41,7 @@ export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: React
   const deferredPaymentSearch = useDebounce(paymentSearch);
   const [finePage, setFinePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
+  const [method, setMethod] = useState<"" | "CASH" | "ONLINE">("");
   const [target, setTarget] = useState<StaffFine | null>(null);
   const [selectedError, setSelectedError] = useState<string | null>(null);
   const canManage = user ? can(user, "FINE_MANAGE") : false;
@@ -55,9 +57,10 @@ export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: React
   }), [deferredFineSearch, finePage]);
   const payments = useAsync(() => finesService.listPaymentsPage({
     search: deferredPaymentSearch || undefined,
+    method: method || undefined,
     page: paymentPage,
     pageSize: PAGE_SIZE,
-  }), [deferredPaymentSearch, paymentPage]);
+  }), [deferredPaymentSearch, method, paymentPage]);
   const selected = useAsync(() => fineId ? finesService.getUnpaidFineById(fineId) : Promise.resolve(null), [fineId], Boolean(fineId));
 
   const outstanding = (fines.data?.data ?? []).filter((fine) => fine.status === "UNPAID");
@@ -216,6 +219,23 @@ export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: React
           <SearchInput value={paymentSearch} onChange={(value) => { setPaymentSearch(value); setPaymentPage(1); }} placeholder="Search receipt, student, book or receiver…" />
         </div>
 
+        <Tabs<"" | "CASH" | "ONLINE">
+          variant="pills"
+          active={method}
+          onChange={(value) => { setMethod(value); setPaymentPage(1); }}
+          tabs={[{ key: "", label: "All" }, { key: "CASH", label: "Cash" }, { key: "ONLINE", label: "Online" }]}
+          ariaLabel="Payment method filter tabs"
+          idPrefix="payment-method"
+        />
+
+        {payments.data && (
+          <p className="staff-info-note" aria-label="Payment totals" style={{ flexWrap: "wrap", columnGap: 20 }}>
+            {([["Online", payments.data.summary.online], ["Cash", payments.data.summary.cash], ["Total", payments.data.summary.total]] as const).map(([label, group]) => (
+              <span key={label}>{label}: {group.count} · <Money value={group.amount} /></span>
+            ))}
+          </p>
+        )}
+
         {payments.loading && !payments.data ? (
           <LoadingState rows={2} />
         ) : payments.error ? (
@@ -227,8 +247,8 @@ export function PaymentRecordingPanel({ toolbarHeader }: { toolbarHeader?: React
         ) : (payments.data?.data ?? []).length === 0 ? (
           <EmptyState
             icon={<Receipt />}
-            title={deferredPaymentSearch.trim() ? "No payments match your search" : "No payments recorded yet"}
-            text={deferredPaymentSearch.trim() ? "Try a different receipt number, student, or book." : "Recorded cash and online fine payments will appear here."}
+            title={deferredPaymentSearch.trim() || method ? "No payments match your search" : "No payments recorded yet"}
+            text={deferredPaymentSearch.trim() ? "Try a different receipt number, student, or book." : method ? `No ${method === "ONLINE" ? "online" : "cash"} payments yet. Choose All to see every payment.` : "Recorded cash and online fine payments will appear here."}
           />
         ) : (
           <div className="card staff-white-table-card">

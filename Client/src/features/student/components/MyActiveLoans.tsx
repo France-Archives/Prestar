@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { AlertTriangle, BookOpen, Check, Clock, Undo2 } from "lucide-react";
 import DeskCodeButton from "./DeskCodeButton";
+import PickedCodeBar from "./PickedCodeBar";
 import Button from "@/components/common/Button";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
-import { SelectField } from "@/components/forms/FormField";
+import { CheckboxField, SelectField } from "@/components/forms/FormField";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import BookCover from "@/features/books/components/BookCover";
 import { useToast } from "@/hooks/useToast";
@@ -29,8 +30,15 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
   const { lookup } = useStudentBookCovers();
   const [target, setTarget] = useState<Loan | null>(null);
   const [duration, setDuration] = useState<AllowedDurationDays>(7);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
 
   if (loans.length === 0) return <EmptyState title="No active loans" text="Browse the catalog to request a book." />;
+
+  // Ticks of loans that were returned drop out when the list reloads.
+  const canPick = !compact && loans.length >= 2;
+  const picked = canPick ? loans.filter((l) => ticked.has(l.id)) : [];
+  const togglePick = (id: string, on: boolean) =>
+    setTicked((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next; });
 
   const renew = async () => {
     if (!target) return;
@@ -45,7 +53,7 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
       <div className={compact ? "stack" : `req-cards-grid${loans.length === 1 ? " is-single" : ""}`}>
         {loans.map((l) => {
           const left = daysUntil(l.dueAt);
-          const overdue = left < 0 || l.status === "OVERDUE";
+          const overdue = left < 0;
           const resolved = lookup(l.bookId, l.bookTitle);
           const coverUrl = l.coverImageUrl ?? resolved.coverImageUrl ?? null;
           const author = resolved.author ?? undefined;
@@ -102,7 +110,17 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
 
               {!compact && (
                 <div className="req-card__footer">
-                  <DeskCodeButton purpose={`return ${l.bookTitle}`} className="btn btn-primary btn-sm req-card__primary-btn" />
+                  {canPick && (
+                    <div className="req-card__pick">
+                      <CheckboxField
+                        label="Return together"
+                        aria-label={`Return together: ${l.bookTitle}`}
+                        checked={ticked.has(l.id)}
+                        onChange={(e) => togglePick(l.id, e.target.checked)}
+                      />
+                    </div>
+                  )}
+                  <DeskCodeButton kind="loans" id={l.id} bookTitle={l.bookTitle} className="btn btn-primary btn-sm req-card__primary-btn" />
                   <Button variant="secondary" size="sm" onClick={() => { setTarget(l); setDuration(7); }}>
                     <BookOpen size={14} aria-hidden="true" />
                     Renew
@@ -113,6 +131,8 @@ export default function MyActiveLoans({ loans, onChanged, compact = false }: Pro
           );
         })}
       </div>
+
+      <PickedCodeBar kind="loans" books={picked.map((l) => ({ id: l.id, title: l.bookTitle }))} onClear={() => setTicked(new Set())} />
 
       {target && (
         <ConfirmDialog

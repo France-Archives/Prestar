@@ -194,3 +194,16 @@ export function validateBulkShelfLocation(req, res, next) {
 
   return next();
 }
+
+export function validateShelfId(req, res, next) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({
+      code: "VALIDATION_ERROR",
+      error: "Shelf ID must be a positive integer.",
+      message: "Shelf ID must be a positive integer.",
+    });
+  }
+  req.shelfId = id;
+  return next();
+}

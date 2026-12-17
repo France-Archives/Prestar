@@ -2,8 +2,10 @@
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
+import { refuseSelfAction } from "../middleware/selfAction.js";
 import {
   approveRequest,
+  batchHandover,
   cancelRequest,
   cancelRequestAsStaff,
   confirmHandover,
@@ -18,6 +20,7 @@ import {
 } from "../controllers/borrowRequestController.js";
 import {
   validateApproveBorrowRequest,
+  validateBatchHandover,
   validateCreateBorrowRequest,
   validatePickupHandover,
   validateRejectBorrowRequest,
@@ -30,17 +33,21 @@ import {
 const router = Router();
 const staffOnly = requirePermission("CIRCULATION");
 const studentsOnly = requirePermission("STUDENT_SELF");
+const notOwnRequest = refuseSelfAction("request");
 
 router.use(authMiddleware);
 
 // 1. POST /api/borrow-requests [Student]
 router.post("/", studentsOnly, validateCreateBorrowRequest, createRequest);
 
+// 1a. POST /api/borrow-requests/batch-handover { items: [{ requestId, copyBarcode }] } [CIRCULATION]
+router.post("/batch-handover", staffOnly, validateBatchHandover, batchHandover);
+
 // 1b. POST /api/borrow-requests/:id/cancel [Student]
 router.post("/:id/cancel", studentsOnly, validateRequestId, cancelRequest);
 
 // 1c. POST /api/borrow-requests/:id/staff-cancel { reason } [CIRCULATION]
-router.post("/:id/staff-cancel", staffOnly, validateRequestId, cancelRequestAsStaff);
+router.post("/:id/staff-cancel", staffOnly, validateRequestId, notOwnRequest, cancelRequestAsStaff);
 
 // 2. GET /api/borrow-requests/mine [Student]
 router.get("/mine", studentsOnly, validateRequestListQuery, listMyRequests);
@@ -61,6 +68,7 @@ router.post(
   "/:id/review",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validateReviewBorrowRequest,
   reviewRequest,
 );
@@ -70,6 +78,7 @@ router.post(
   "/:id/approve",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validateApproveBorrowRequest,
   approveRequest,
 );
@@ -79,6 +88,7 @@ router.post(
   "/:id/reject",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validateRejectBorrowRequest,
   rejectRequest,
 );
@@ -88,6 +98,7 @@ router.post(
   "/:id/confirm-handover",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validatePickupHandover,
   confirmHandover,
 );
@@ -95,6 +106,7 @@ router.post(
   "/:id/pickup",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validatePickupHandover,
   confirmHandover,
 );
@@ -104,6 +116,7 @@ router.post(
   "/:id/reject-handover",
   staffOnly,
   validateRequestId,
+  notOwnRequest,
   validateRejectPickup,
   rejectHandover,
 );

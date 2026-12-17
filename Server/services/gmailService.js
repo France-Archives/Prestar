@@ -170,3 +170,67 @@ export async function sendPasswordResetEmail(toEmail, otpCode, firstName = "") {
     throw new Error("Password reset email delivery failed.");
   }
 }
+
+// ─── Librarian applications ───────────────────────────────────────────────────
+
+/** Sends one HTML email. Same dev-mode behaviour as the other senders: no credentials outside production = log and succeed. */
+async function sendHtmlEmail(toEmail, subject, html, label) {
+  const clientId     = process.env.GMAIL_CLIENT_ID;
+  const clientSecret = process.env.GMAIL_CLIENT_SECRET;
+  const refreshToken = process.env.GMAIL_REFRESH_TOKEN;
+  const senderEmail  = process.env.GMAIL_USER;
+
+  if (!clientId || !clientSecret || !refreshToken || !senderEmail) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[Gmail API] Dev mode — credentials missing, ${label} email not sent.`);
+      return { sent: true, devMode: true };
+    }
+    throw new Error("Gmail API credentials are not configured.");
+  }
+
+  const oAuth2Client = new google.auth.OAuth2(
+    clientId,
+    clientSecret,
+    "https://developers.google.com/oauthplayground",
+  );
+  oAuth2Client.setCredentials({ refresh_token: refreshToken });
+  const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
+  const raw = createRawEmail({ to: toEmail, from: senderEmail, subject, html });
+
+  try {
+    await gmail.users.messages.send({ userId: "me", requestBody: { raw } });
+    return { sent: true };
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[Gmail API] Failed to send ${label} email (${error.message}). Dev fallback.`);
+      return { sent: true, devMode: true };
+    }
+    throw new Error(`${label} email delivery failed.`);
+  }
+}
+
+/** Builds the subject and HTML of the approval / rejection email (exported so tests can check the escaping). */
+export function buildLibrarianApplicationDecisionEmail({ firstName = "", approved, reason = "" }) {
+  const greeting = `<p style="color: #475569; font-size: 16px;">Hello, ${firstName ? escapeHtml(firstName) : "there"}!</p>`;
+  const body = approved
+    ? `<p style="color: #475569; font-size: 16px;">Good news: your librarian application was approved. You now have librarian access. Use Switch role in your profile menu.</p>`
+    : `<p style="color: #475569; font-size: 16px;">Your librarian application was not approved. The reviewer left this reason:</p>
+      <blockquote style="margin: 16px 0; padding: 12px 16px; background-color: #f1f5f9; border-left: 4px solid #94a3b8; color: #334155;">${escapeHtml(reason)}</blockquote>
+      <p style="color: #64748b; font-size: 14px;">You are welcome to apply again.</p>`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <h2 style="color: #1e293b; margin-top: 0;">Prestar Library — Librarian Application</h2>
+      ${greeting}
+      ${body}
+    </div>
+  `;
+  const subject = approved
+    ? "Your Prestar librarian application was approved"
+    : "Update on your Prestar librarian application";
+  return { subject, html };
+}
+
+export async function sendLibrarianApplicationDecisionEmail(toEmail, details) {
+  const { subject, html } = buildLibrarianApplicationDecisionEmail(details);
+  return sendHtmlEmail(toEmail, subject, html, "librarian application decision");
+}

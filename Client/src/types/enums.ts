@@ -83,6 +83,9 @@ export const NOTIFICATION_TYPES = [
   "FINE_WAIVED",
   "ACCOUNT_SUSPENDED",
   "ACCOUNT_REACTIVATED",
+  "LIBRARIAN_APPLICATION_SUBMITTED",
+  "LIBRARIAN_APPLICATION_APPROVED",
+  "LIBRARIAN_APPLICATION_REJECTED",
   "GENERAL",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -95,6 +98,7 @@ export const RELATED_ENTITY_TYPES = [
   "RESERVATION",
   "LOAN",
   "FINE",
+  "LIBRARIAN_APPLICATION",
 ] as const;
 export type RelatedEntityType = (typeof RELATED_ENTITY_TYPES)[number];
 

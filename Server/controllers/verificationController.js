@@ -232,10 +232,16 @@ export async function submitVerification(req, res, next) {
 
     // Create notifications for staff reviewers (Librarians and Admins) when the COR enters the queue
     if (!alreadyQueued) try {
+      // Upgraded librarians keep users.role Student and review through the COR_REVIEW permission.
       const reviewers = await User.findAll({
         where: {
-          role: { [Op.in]: ["Admin", "Librarian"] },
           status: "Active",
+          [Op.or]: [
+            { role: { [Op.in]: ["Admin", "Librarian"] } },
+            { user_id: { [Op.in]: sequelize.literal(`(SELECT ur.user_id FROM user_roles ur
+                JOIN role_permissions rp ON rp.role_id = ur.role_id
+                JOIN permissions p ON p.permission_id = rp.permission_id WHERE p.code = 'COR_REVIEW')`) } },
+          ],
         },
         attributes: ["user_id"],
       });
@@ -248,6 +254,7 @@ export async function submitVerification(req, res, next) {
             message: "A student submitted a COR for review.",
             relatedEntityType: "STUDENT_VERIFICATION",
             relatedEntityId: verification.verification_id,
+            audience: "Staff",
           }).catch(() => null)
         )
       );

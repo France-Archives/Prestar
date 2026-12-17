@@ -6,7 +6,7 @@ import { Author, Book, Category, Librarian, User } from "../models/index.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
 import { handleCoverUpload } from "../middleware/coverUpload.js";
-import { getTopBorrowedBooks } from "../services/bookService.js";
+import { formatTopBorrowedRow } from "../services/bookService.js";
 import { fakeDrive, driveError } from "./setup/fakeDrive.js";
 
 const PNG = Buffer.from(
@@ -219,8 +219,8 @@ test("book covers on Drive", async (t) => {
     const find = (rows) => (rows.data ?? rows.books ?? rows).find((b) => String(b.id ?? b.bookId) === String(book.book_id));
     assert.equal(find(list.json).coverImageUrl, want);
     assert.equal(one.json.data.coverImageUrl, want);
-    // /top caps at 50 rows and other suites' books can outrank this one: check the same serializer without the cap.
-    assert.equal(find(await getTopBorrowedBooks(100000)).coverImageUrl, want);
+    // /top lists only borrowed books and this one has no loans: check the same serializer directly.
+    assert.equal(formatTopBorrowedRow({ book_id: book.book_id, cover_image: book.cover_image }).coverImageUrl, want);
     assert.equal(find(shelf.json).coverImageUrl, want);
     // The landing page lists only the 8 newest covers: check it with a book created just now.
     const fresh = await reload((await create()).json.data.id);

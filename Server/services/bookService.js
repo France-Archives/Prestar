@@ -15,7 +15,7 @@ import { BORROWABLE_COPY_WHERE } from "../config/libraryRules.js";
 import withActor from "../utils/withActor.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
 import { recordAuditEntry } from "./auditLogService.js";
-import { nextAccessionNumbers } from "./catalogService.js";
+import { findOrCreateAuthorByName, nextAccessionNumbers } from "./catalogService.js";
 
 const bookIncludes = [
   { model: Author, as: "author", attributes: ["author_id", "first_name", "last_name"] },
@@ -158,7 +158,7 @@ export async function getBookDetails(bookId, includeArchived = false) {
 }
 
 /**
- * Returns the top N most borrowed books ranked by total borrow count,
+ * Returns the top N most borrowed books ranked by total borrow count (books never borrowed are left out),
  * optionally restricted to loans since a given timestamp.
  * Counts all borrowed_books rows with status in ('Borrowed', 'Returned')
  * i.e. books that were actually picked up (not just reserved/cancelled).
@@ -209,6 +209,7 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
      GROUP BY b.book_id, b.title, b.cover_image, b.isbn, b.description,
               a.author_id, a.first_name, a.last_name,
               c.category_id, c.category_name
+     HAVING COUNT(bb.borrow_id) > 0
      ORDER BY loan_count DESC, b.title ASC
      LIMIT :topLimit`,
     {
@@ -217,43 +218,46 @@ export async function getTopBorrowedBooks(topLimit = 10, borrowedSince = null) {
     },
   );
 
-  return rows.map((row) => {
-    const authorName = row.author_first_name
-      ? `${row.author_first_name} ${row.author_last_name || ""}`.trim()
-      : null;
-    const availableCopies = Number(row.available_copies || 0);
-    const totalUsableCopies = Number(row.total_usable_copies || 0);
+  return rows.map(formatTopBorrowedRow);
+}
 
-    return {
-      id: row.book_id,
-      bookId: row.book_id,
-      title: row.title,
-      loanCount: row.loan_count,
-      isbn: row.isbn || null,
-      description: row.description || null,
-      coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
-      author: authorName
-        ? {
-            id: row.author_id,
-            name: authorName,
-          }
-        : null,
-      authors: authorName
-        ? [{ id: row.author_id, name: authorName }]
-        : [],
-      category: row.category_id
-        ? {
-            id: row.category_id,
-            name: row.category_name,
-          }
-        : null,
-      availability: {
-        availableCopies,
-        totalUsableCopies,
-      },
+/** One row of getTopBorrowedBooks in the frontend PopularBook shape. */
+export function formatTopBorrowedRow(row) {
+  const authorName = row.author_first_name
+    ? `${row.author_first_name} ${row.author_last_name || ""}`.trim()
+    : null;
+  const availableCopies = Number(row.available_copies || 0);
+  const totalUsableCopies = Number(row.total_usable_copies || 0);
+
+  return {
+    id: row.book_id,
+    bookId: row.book_id,
+    title: row.title,
+    loanCount: row.loan_count,
+    isbn: row.isbn || null,
+    description: row.description || null,
+    coverImageUrl: toCoverUrl(row.book_id, row.cover_image),
+    author: authorName
+      ? {
+          id: row.author_id,
+          name: authorName,
+        }
+      : null,
+    authors: authorName
+      ? [{ id: row.author_id, name: authorName }]
+      : [],
+    category: row.category_id
+      ? {
+          id: row.category_id,
+          name: row.category_name,
+        }
+      : null,
+    availability: {
       availableCopies,
-    };
-  });
+      totalUsableCopies,
+    },
+    availableCopies,
+  };
 }
 
 // books.category_id is NOT NULL, so a missing or malformed category is the user's mistake (422), not a 500.
@@ -278,6 +282,7 @@ export async function createBook(payload, actorUserId) {
     authorIds,
     authorId,
     author_id,
+    authorName,
     publisher,
     publicationYear,
     year_published,
@@ -298,13 +303,16 @@ export async function createBook(payload, actorUserId) {
       ? authorIds[0]
       : (authorId || author_id);
 
-  if (!targetAuthorId) {
-    throw new BorrowFlowError(422, "VALIDATION_ERROR", "Choose at least one author.");
-  }
-
-  const author = await Author.findByPk(targetAuthorId);
-  if (!author) {
-    throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen author does not exist.");
+  // A typed author name wins; it is found or created inside the save transaction below.
+  const typedAuthor = typeof authorName === "string" && authorName.trim() ? authorName : null;
+  if (!typedAuthor) {
+    if (!targetAuthorId) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "Enter the author.");
+    }
+    const author = await Author.findByPk(targetAuthorId);
+    if (!author) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "The chosen author does not exist.");
+    }
   }
 
   // Determine category_id
@@ -340,7 +348,7 @@ export async function createBook(payload, actorUserId) {
         title: title.trim(),
         isbn: finalIsbn,
         category_id: targetCategoryId,
-        author_id: targetAuthorId,
+        author_id: typedAuthor ? await findOrCreateAuthorByName(typedAuthor, actorUserId, transaction) : targetAuthorId,
         publisher: publisher?.trim() || null,
         year_published: finalYear,
         price: finalPrice,
@@ -393,6 +401,7 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
     authorIds,
     authorId,
     author_id,
+    authorName,
     publisher,
     publicationYear,
     year_published,
@@ -441,7 +450,13 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
     Array.isArray(authorIds) && authorIds.length > 0
       ? authorIds[0]
       : (authorId !== undefined ? authorId : author_id);
-  if (targetAuthorId !== undefined) {
+  let typedAuthor = null;
+  if (authorName !== undefined) {
+    if (typeof authorName !== "string" || !authorName.trim()) {
+      throw new BorrowFlowError(422, "VALIDATION_ERROR", "Enter the author.");
+    }
+    typedAuthor = authorName;
+  } else if (targetAuthorId !== undefined) {
     if (!targetAuthorId) {
       throw new BorrowFlowError(422, "VALIDATION_ERROR", "Choose at least one author.");
     }
@@ -494,6 +509,7 @@ export async function updateBookDetails(bookId, payload, actorUserId) {
   }
 
   await withActor(actorUserId, async (transaction) => {
+    if (typedAuthor) updates.author_id = await findOrCreateAuthorByName(typedAuthor, actorUserId, transaction);
     await book.update(updates, { transaction });
     // Archiving never touches copies, so restoring only needs the status back.
     if (updates.status) {

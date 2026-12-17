@@ -43,6 +43,8 @@ export interface SessionUser extends AuthUser {
   suspension?: AccountSuspension | null;
   displayName: string;
   avatarUrl?: string | null;
+  /** Every account type this login holds (primary first not guaranteed). Defaults to [role]. */
+  accountTypes?: UserRole[];
   student: StudentProfile | null;
   librarian: LibrarianProfile | null;
   /** RBAC roles from /auth/me. */

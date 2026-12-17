@@ -20,7 +20,13 @@ export type Capability =
   | "MANAGE_LIBRARIANS" // create staff accounts and assign roles
   | "SHELF_MANAGE" // move copies between shelves
   | "ROLE_MANAGE" // create roles and edit their permissions
-  | "SETTINGS_MANAGE"; // edit borrowing limits
+  | "SETTINGS_MANAGE" // edit borrowing limits
+  | "CIRCULATION" // requests, handover, loans, returns, renewals, waiting list
+  | "USER_MANAGE" // users list, create admin
+  | "REPORTS_VIEW" // reports, circulation overview
+  | "AUDIT_VIEW" // audit logs
+  | "TERM_MANAGE" // academic terms
+  | "NOTIFY_BROADCAST"; // notifications management
 
 /** Feature capabilities backed by a database permission (areas are decided by account type). */
 const CAPABILITY_PERMISSION: Partial<Record<Capability, Permission>> = {
@@ -32,6 +38,12 @@ const CAPABILITY_PERMISSION: Partial<Record<Capability, Permission>> = {
   SHELF_MANAGE: "SHELF_MANAGE",
   ROLE_MANAGE: "ROLE_MANAGE",
   SETTINGS_MANAGE: "SETTINGS_MANAGE",
+  REPORTS_VIEW: "REPORTS_VIEW",
+  CIRCULATION: "CIRCULATION",
+  USER_MANAGE: "USER_MANAGE",
+  AUDIT_VIEW: "AUDIT_VIEW",
+  TERM_MANAGE: "TERM_MANAGE",
+  NOTIFY_BROADCAST: "NOTIFY_BROADCAST",
 };
 
 export const isStaffRole = (role: UserRole | null | undefined): boolean => {
@@ -45,15 +57,17 @@ export function can(user: SessionUser | null | undefined, capability: Capability
   const role = normalizeUserRole(user.role);
   if (!role) return false;
 
+  // Student view stays student-only even when the account also holds staff permissions.
+  if (role === "STUDENT") return capability === "STUDENT_AREA";
   const permission = CAPABILITY_PERMISSION[capability];
   if (permission && user.permissions) return user.permissions.includes(permission);
 
   if (role === "ADMIN") return capability !== "STUDENT_AREA"; // Admin = Librarian + Admin-only
-  if (role === "STUDENT") return capability === "STUDENT_AREA";
   if (role !== "LIBRARIAN") return false;
 
   switch (capability) {
     case "STAFF_AREA":
+    case "CIRCULATION":
     case "COR_REVIEW":
     case "CATALOG_MANAGE":
     case "FINE_MANAGE":

@@ -38,6 +38,12 @@ export default function defineNotification(sequelize) {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      // Student | Staff | All: which view of a student-and-librarian account shows it.
+      audience: {
+        type: DataTypes.STRING(10),
+        allowNull: false,
+        defaultValue: "Student",
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,

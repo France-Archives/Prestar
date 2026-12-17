@@ -10,11 +10,13 @@ interface StudentCodeLookupProps {
   student: FoundStudent | null;
   onFound: (student: FoundStudent) => void;
   onClear: () => void;
+  /** A code read by the camera scan page: looked up once on open. */
+  initialCode?: string | null;
 }
 
 // A USB scanner types the code and Enter into the focused input, so Enter is just a form submit.
-export default function StudentCodeLookup({ student, onFound, onClear }: StudentCodeLookupProps) {
-  const [text, setText] = useState("");
+export default function StudentCodeLookup({ student, onFound, onClear, initialCode }: StudentCodeLookupProps) {
+  const [text, setText] = useState(initialCode?.trim() ?? "");
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -22,9 +24,7 @@ export default function StudentCodeLookup({ student, onFound, onClear }: Student
   // Bumping seq on unmount makes any late response a no-op.
   useEffect(() => () => { seq.current += 1; }, []);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const code = text.trim();
+  const lookup = async (code: string) => {
     if (!code || inflight.current === code) return; // double Enter/click on the same code
     const id = ++seq.current; // the newest lookup wins, whatever order responses arrive in
     inflight.current = code;
@@ -45,6 +45,17 @@ export default function StudentCodeLookup({ student, onFound, onClear }: Student
     }
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void lookup(text.trim());
+  };
+
+  const firstCode = useRef(initialCode?.trim() ?? "");
+  useEffect(() => {
+    if (firstCode.current) void lookup(firstCode.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the code the page opened with
+  }, []);
+
   const clear = () => {
     seq.current += 1;
     inflight.current = null;
@@ -55,7 +66,7 @@ export default function StudentCodeLookup({ student, onFound, onClear }: Student
 
   return (
     <div className="scan-lookup">
-      <form className="scan-lookup__form" onSubmit={(e) => void submit(e)}>
+      <form className="scan-lookup__form" onSubmit={submit}>
         <div className="scan-lookup__input">
           <InputField
             ref={input}

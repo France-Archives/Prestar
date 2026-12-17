@@ -11,7 +11,7 @@ vi.mock("@/services/librarianService", () => ({ lookupDeskCode }));
 import StudentCodeLookup, { type FoundStudent } from "./StudentCodeLookup";
 
 const student = (n: string, first: string): FoundStudent => ({
-  id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: `${n}@x.test`, accountStatus: "ACTIVE",
+  id: n, studentNumber: n, firstName: first, lastName: "Reyes", program: null, email: `${n}@x.test`, accountStatus: "ACTIVE", kind: "PICKUP", requestIds: ["1"], loanIds: null,
 });
 
 function Harness() {
@@ -94,5 +94,22 @@ describe("StudentCodeLookup", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(box().value).toBe("");
     expect(screen.queryByText("Ana Reyes")).toBeNull();
+  });
+});
+
+describe("a code from the camera scan page", () => {
+  it("is looked up once when the page opens, and shows that student", async () => {
+    lookupDeskCode.mockResolvedValue(student("2025-0001", "Ana"));
+    render(<StudentCodeLookup student={null} onFound={() => {}} onClear={() => {}} initialCode=" 3F-K7P4QX " />);
+    expect(box().value).toBe("3F-K7P4QX");
+    await act(async () => {});
+    expect(lookupDeskCode).toHaveBeenCalledTimes(1);
+    expect(lookupDeskCode).toHaveBeenCalledWith("3F-K7P4QX");
+  });
+
+  it("without one, nothing is looked up on open", async () => {
+    render(<Harness />);
+    await act(async () => {});
+    expect(lookupDeskCode).not.toHaveBeenCalled();
   });
 });

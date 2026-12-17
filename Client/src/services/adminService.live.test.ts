@@ -73,13 +73,13 @@ describe("adminService live read-only endpoints", () => {
       endDate: "2027-12-31", corDeadline: "2027-08-31", status: "UPCOMING",
     };
     post.mockResolvedValue({ data: { message: "Created", term } });
-    patch.mockResolvedValue({ data: { message: "Updated", term: { ...term, status: "ACTIVE" } } });
+    patch.mockResolvedValue({ data: { message: "Updated", term: { ...term, name: "Renamed" } } });
     await expect(service.createAcademicTerm({
       name: "Term", startDate: "2026-01-01", endDate: "2026-05-31", corDeadline: "2026-01-15",
     })).resolves.toMatchObject({ id: "35", status: "UPCOMING" });
-    await expect(service.updateAcademicTerm("35", { status: "ACTIVE" })).resolves.toMatchObject({ id: "35", status: "ACTIVE" });
+    await expect(service.updateAcademicTerm("35", { name: "Renamed" })).resolves.toMatchObject({ id: "35", name: "Renamed" });
     expect(post).toHaveBeenCalledWith("/admin/academic-terms", expect.objectContaining({ name: "Term" }));
-    expect(patch).toHaveBeenCalledWith("/admin/academic-terms/35", { status: "ACTIVE" });
+    expect(patch).toHaveBeenCalledWith("/admin/academic-terms/35", { name: "Renamed" });
   });
 
   it.each([

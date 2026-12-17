@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, BookOpen, Check, Clock, History, Search, Undo2 } from "lucide-react";
 import Button from "@/components/common/Button";
+import Alert from "@/components/feedback/Alert";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
 import EmptyState from "@/components/feedback/EmptyState";
 import ErrorState from "@/components/feedback/ErrorState";
@@ -12,20 +14,25 @@ import Tabs from "@/components/ui/Tabs";
 import PageHero from "@/components/layout/PageHero";
 import BookCover from "@/features/books/components/BookCover";
 import { BookStepTracker, DeadlineCell, type TrackerStep } from "@/features/student/components/BookTracker";
+import { useAuth } from "@/hooks/useAuth";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/hooks/useToast";
+import * as adminService from "@/services/adminService";
 import * as librarianService from "@/services/librarianService";
 import type { ReturnResult, StaffLoan } from "@/types";
 import StatusBadge from "@/components/data-display/StatusBadge";
+import { demoToolsOn } from "@/utils/demoTools";
+import { can } from "@/utils/permissions";
 import { describeError } from "@/utils/errors";
 import { formatDate } from "@/utils/formatDate";
 import { formatPeso } from "@/utils/formatCurrency";
+import SimulateLoanDialog from "../components/SimulateLoanDialog";
 import ReturnConditionForm from "../components/ReturnConditionForm";
 import StudentCodeLookup, { type FoundStudent } from "../components/StudentCodeLookup";
 
 const PAGE_SIZE = 15;
 type Tab = "active" | "overdue" | "closed";
-type Dialog = { kind: "return" | "lost"; loan: StaffLoan } | null;
+type Dialog = { kind: "return" | "lost" | "simulate"; loan: StaffLoan } | null;
 
 export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = {}) {
   const toast = useToast();
@@ -34,7 +41,14 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [selectedStudentKey, setSelectedStudentKey] = useState<string | null>(null);
   const [lostBusy, setLostBusy] = useState(false);
+  // Demo tools: admin-only button, shown while the System settings switch is on (settings are admin-only to read).
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN" && can(user, "SETTINGS_MANAGE");
+  const settings = useAsync(() => adminService.listSettings(), [isAdmin], isAdmin);
+  const showSimulate = isAdmin && demoToolsOn(settings.data);
+  const [searchParams] = useSearchParams();
   const [found, setFound] = useState<FoundStudent | null>(null);
+  const [wrongCode, setWrongCode] = useState(false); // a pickup QR was scanned here
   // Active and overdue loans are bounded by what is out right now, so they load whole and are grouped here.
   const activeList = useAsync(() => librarianService.listActiveLoans(), []);
   // Closed loans only ever grow, so the Server pages and searches them (the search box already debounces). A scanned student is searched by number.
@@ -59,7 +73,9 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
 
   const all = activeList.data ?? [];
   const needle = search.trim().toLocaleLowerCase();
-  const sameStudent = (loan: StaffLoan) => loan.student.studentNumber.toLocaleLowerCase() === found?.studentNumber.toLocaleLowerCase();
+  // A return QR shows only the loans in it.
+  const sameStudent = (loan: StaffLoan) => loan.student.studentNumber.toLocaleLowerCase() === found?.studentNumber.toLocaleLowerCase()
+    && (!found?.loanIds || found.loanIds.includes(loan.id));
   const active = found ? all.filter(sameStudent) : all.filter((loan) => (
     `${loan.student.firstName} ${loan.student.lastName}`.toLocaleLowerCase().includes(needle)
     || loan.student.studentNumber.toLocaleLowerCase().includes(needle)
@@ -86,12 +102,28 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
     }
   }, [selectedStudentKey, selectedLoans.length, list.loading]);
 
+  const loanOf = (student: FoundStudent) =>
+    all.find((l) => l.student.studentNumber.toLocaleLowerCase() === student.studentNumber.toLocaleLowerCase());
+  // A code scanned before the loans arrived (opened from the camera page) opens the student once they do.
+  const openWhenLoaded = useRef<FoundStudent | null>(null);
   const onFound = (student: FoundStudent) => {
-    const first = all.find((l) => l.student.studentNumber.toLocaleLowerCase() === student.studentNumber.toLocaleLowerCase());
+    setWrongCode(student.kind === "PICKUP");
+    openWhenLoaded.current = null;
+    if (student.kind === "PICKUP") { setFound(null); setSelectedStudentKey(null); return; }
+    const first = loanOf(student);
     setFound(student);
     setTab("active");
     setSelectedStudentKey(first ? first.student.id || first.student.studentNumber : null);
+    if (!activeList.data) openWhenLoaded.current = student;
   };
+  useEffect(() => {
+    const waiting = openWhenLoaded.current;
+    if (!waiting || !activeList.data) return;
+    openWhenLoaded.current = null;
+    const first = loanOf(waiting);
+    if (first) setSelectedStudentKey(first.student.id || first.student.studentNumber);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeList.data]);
 
   const onReturned = (r: ReturnResult) => {
     const where =
@@ -128,7 +160,7 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
     <div className="panel-content staff-hub-stack">
       <div className="card staff-hub-toolbar-card">
         {toolbarHeader}
-        <StudentCodeLookup student={found} onFound={onFound} onClear={() => setFound(null)} />
+        <StudentCodeLookup student={found} onFound={onFound} initialCode={searchParams.get("code")} onClear={() => { setFound(null); setWrongCode(false); }} />
         <div className="staff-search-field">
           <Search size={16} aria-hidden="true" />
           <SearchInput value={search} onChange={setSearch} placeholder="Search student, number, copy code or book title…" />
@@ -150,7 +182,9 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
         />
       </div>
 
-      {list.loading && !list.data ? (
+      {wrongCode ? (
+        <Alert kind="warn">This code is for picking up books. Use Books to Release.</Alert>
+      ) : list.loading && !list.data ? (
         <LoadingState rows={4} />
       ) : list.error ? (
         <ErrorState message={list.error} onRetry={() => void list.reload()} />
@@ -369,6 +403,11 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
                           >
                             Mark lost
                           </Button>
+                          {showSimulate && (
+                            <Button variant="ghost" size="sm" disabled={lostBusy} onClick={() => setDialog({ kind: "simulate", loan })}>
+                              Simulate
+                            </Button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -386,6 +425,10 @@ export function ReturnsPanel({ toolbarHeader }: { toolbarHeader?: ReactNode } = 
           onClose={() => setDialog(null)}
           onDone={onReturned}
         />
+      )}
+
+      {dialog?.kind === "simulate" && (
+        <SimulateLoanDialog loan={dialog.loan} onClose={() => setDialog(null)} onDone={() => void reloadAll()} />
       )}
 
       {dialog?.kind === "lost" && (

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
+import { addDays, todayInLibraryTz } from "../utils/libraryDate.js";
 import {
   User,
   Librarian,
@@ -250,9 +251,10 @@ test("Audit Logs API Suite (Staff Activity & From/To Date Range)", async (t) => 
   });
 
   await t.test("5. GET /api/admin/audit-logs filters accurately by from and to dates", async () => {
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    // the filter takes library-local (Manila) days, so UTC "today" is the wrong day for ~8 hours each day
+    const today = todayInLibraryTz(); // YYYY-MM-DD
+    const tomorrow = addDays(today, 1);
+    const yesterday = addDays(today, -1);
 
     // Range matching today
     const resToday = await mockRequest(app, {

@@ -24,6 +24,7 @@ export async function createNotification({
   message,
   relatedEntityType = null,
   relatedEntityId = null,
+  audience = "Student",
   transaction = null,
 }) {
   if (!userId || !type || !message) {
@@ -34,7 +35,7 @@ export async function createNotification({
   // transaction and roll back the business change, and a rolled-back change must not be announced.
   if (transaction) {
     transaction.afterCommit(() =>
-      createNotification({ userId, type, title, message, relatedEntityType, relatedEntityId }).catch((err) =>
+      createNotification({ userId, type, title, message, relatedEntityType, relatedEntityId, audience }).catch((err) =>
         console.warn(`[Notification] Could not send ${type} to user ${userId}:`, err.message),
       ),
     );
@@ -50,6 +51,7 @@ export async function createNotification({
       related_entity_type: relatedEntityType,
       related_entity_id: relatedEntityId,
       read_at: null,
+      audience,
     },
     { transaction },
   );
@@ -57,8 +59,15 @@ export async function createNotification({
   return formatNotification(notification);
 }
 
-export async function listUserNotifications(userId, { page = 1, pageSize = 20, unreadOnly = false } = {}) {
-  const where = { user_id: userId };
+// view "student" or "staff" narrows to that view's notices plus account-wide ones; no view shows all.
+const VIEW_AUDIENCES = { student: ["Student", "All"], staff: ["Staff", "All"] };
+function userWhere(userId, view) {
+  const audiences = VIEW_AUDIENCES[view];
+  return audiences ? { user_id: userId, audience: audiences } : { user_id: userId };
+}
+
+export async function listUserNotifications(userId, { page = 1, pageSize = 20, unreadOnly = false, view } = {}) {
+  const where = userWhere(userId, view);
   if (unreadOnly) {
     where.read_at = null;
   }
@@ -82,12 +91,9 @@ export async function listUserNotifications(userId, { page = 1, pageSize = 20, u
   };
 }
 
-export async function getUnreadNotificationCount(userId) {
+export async function getUnreadNotificationCount(userId, view) {
   return await Notification.count({
-    where: {
-      user_id: userId,
-      read_at: null,
-    },
+    where: { ...userWhere(userId, view), read_at: null },
   });
 }
 
@@ -113,14 +119,11 @@ export async function markNotificationRead(userId, notificationId) {
   return formatNotification(notification);
 }
 
-export async function markAllNotificationsRead(userId) {
+export async function markAllNotificationsRead(userId, view) {
   await Notification.update(
     { read_at: new Date() },
     {
-      where: {
-        user_id: userId,
-        read_at: null,
-      },
+      where: { ...userWhere(userId, view), read_at: null },
     },
   );
   return { message: "All notifications marked as read." };
@@ -158,6 +161,7 @@ const BROADCAST_ROLES = {
   ALL_STAFF: ["Librarian", "Admin"],
   EVERYONE: ["Student", "Librarian", "Admin"],
 };
+const BROADCAST_AUDIENCE = { ALL_STUDENTS: "Student", ALL_STAFF: "Staff", EVERYONE: "All" };
 
 /** Sends an in-app GENERAL notice to every active account in the audience. */
 export async function broadcastNotification({ audience, title, message, actorId }) {
@@ -169,10 +173,19 @@ export async function broadcastNotification({ audience, title, message, actorId 
     error.status = 422;
     throw error;
   }
-  const users = await User.findAll({ where: { role: roles, status: "Active" }, attributes: ["user_id"] });
+  // A student upgraded to librarian keeps users.role Student: staff notices reach them through their librarians row.
+  const users = await User.findAll({
+    where: {
+      status: "Active",
+      ...(audience === "ALL_STAFF"
+        ? { [Op.or]: [{ role: roles }, { user_id: { [Op.in]: sequelize.literal("(SELECT user_id FROM librarians)") } }] }
+        : { role: roles }),
+    },
+    attributes: ["user_id"],
+  });
   await sequelize.transaction(async (transaction) => {
     await Notification.bulkCreate(
-      users.map((u) => ({ user_id: u.user_id, type: "GENERAL", title: cleanTitle, message: cleanMessage })),
+      users.map((u) => ({ user_id: u.user_id, type: "GENERAL", title: cleanTitle, message: cleanMessage, audience: BROADCAST_AUDIENCE[audience] })),
       { transaction },
     );
     await recordAuditEntry({

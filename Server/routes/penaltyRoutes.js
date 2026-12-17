@@ -2,6 +2,7 @@
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
+import { refuseSelfAction } from "../middleware/selfAction.js";
 import {
   getFinesHandler,
   recordPaymentHandler,
@@ -22,16 +23,16 @@ router.use(authMiddleware);
 router.get("/payments", staffOnly, getPaymentsHandler);
 
 // Admin voids a payment recorded by mistake (the fine becomes unpaid again)
-router.post("/payments/:paymentId/void", requirePermission("FINE_WAIVE"), voidPaymentHandler);
+router.post("/payments/:paymentId/void", requirePermission("FINE_WAIVE"), refuseSelfAction("payment"), voidPaymentHandler);
 
 // Staff list of fines (defaults to all, or filtered by ?status=Unpaid, etc.)
 router.get("/", staffOnly, getFinesHandler);
 
 // Librarian records and approves cash payment in full with receipt number
-router.post("/:id/payments", staffOnly, recordPaymentHandler);
+router.post("/:id/payments", staffOnly, refuseSelfAction("fine"), recordPaymentHandler);
 
 // Admin waives penalty (librarians cannot waive)
-router.post("/:id/waive", requirePermission("FINE_WAIVE"), waiveFineHandler);
+router.post("/:id/waive", requirePermission("FINE_WAIVE"), refuseSelfAction("fine"), waiveFineHandler);
 
 // Student opens a Xendit checkout for their own fine
 router.post("/:id/pay-online", requirePermission("STUDENT_SELF"), payOnlineHandler);

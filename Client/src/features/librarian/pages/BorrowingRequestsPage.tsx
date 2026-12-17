@@ -235,16 +235,6 @@ export default function BorrowingRequestsPage() {
     <div className="page">
       <PageHero title="Borrowing requests" description="Review and cancel student borrowing requests. Hand over books in Ready for pickup." compact />
       <BorrowingRequestsPanel />
-      {handoverRequestId && (
-        <HandoverModal
-          requestId={handoverRequestId}
-          onClose={() => {
-            setHandoverRequestId(null);
-            onHandoverClose?.();
-          }}
-          onCompleted={() => list.reload()}
-        />
-      )}
     </div>
   );
 }

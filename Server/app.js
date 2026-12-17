@@ -5,6 +5,7 @@ import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
+import meRoutes from "./routes/meRoutes.js";
 import bookRoutes from "./routes/bookRoutes.js";
 import borrowRequestRoutes from "./routes/borrowRequestRoutes.js";
 import borrowedBookRoutes from "./routes/borrowedBookRoutes.js";
@@ -66,6 +67,7 @@ app.use(cors({
 }));
 
 app.use("/api/auth", authRoutes);
+app.use("/api/me", meRoutes);
 // Public: colleges + courses for the signup form. Mounted before the "/api" routers that apply auth.
 app.use("/api/colleges", collegeRoutes);
 app.use("/api/books", bookRoutes);

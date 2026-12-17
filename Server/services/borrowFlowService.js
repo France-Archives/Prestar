@@ -1421,7 +1421,14 @@ export async function listBorrowRequestsQueue({
         [Op.or]: [
           { "$student.student_number$": { [Op.iLike]: pattern } },
           { "$book.title$": { [Op.iLike]: pattern } },
-          { "$borrowedBook.copy.accession_no$": { [Op.iLike]: pattern } },
+          // A request can hold several copies: match any of them without joining them into the page query.
+          {
+            request_id: {
+              [Op.in]: sequelize.literal(`(SELECT bb.request_id FROM borrowed_books bb
+                JOIN book_copies c ON c.copy_id = bb.copy_id
+                WHERE bb.status <> 'Cancelled' AND c.accession_no ILIKE ${sequelize.escape(pattern)})`),
+            },
+          },
           { "$student.user.first_name$": { [Op.iLike]: pattern } },
           { "$student.user.last_name$": { [Op.iLike]: pattern } },
           fullNameLike("student->user", pattern),
@@ -1461,21 +1468,6 @@ export async function listBorrowRequestsQueue({
           },
         ],
       },
-      {
-        // A cancelled loan no longer holds its copy.
-        model: BorrowedBook,
-        as: "borrowedBook",
-        required: false,
-        where: { status: { [Op.ne]: "Cancelled" } },
-        attributes: ["borrow_id", "copy_id"],
-        include: [
-          {
-            model: BookCopy,
-            as: "copy",
-            attributes: ["copy_id", "accession_no"],
-          },
-        ],
-      },
     ],
     order: [
       ["request_date", "DESC"],
@@ -1484,6 +1476,19 @@ export async function listBorrowRequestsQueue({
     limit,
     offset,
   });
+
+  // Copies load apart from the page query: joined in, a multi-copy request came back once per copy.
+  // A cancelled loan no longer holds its copy.
+  const heldCopies = rows.length
+    ? await BorrowedBook.findAll({
+        where: { request_id: { [Op.in]: rows.map((r) => r.request_id) }, status: { [Op.ne]: "Cancelled" } },
+        attributes: ["borrow_id", "copy_id", "request_id"],
+        include: [{ model: BookCopy, as: "copy", attributes: ["copy_id", "accession_no"] }],
+        order: [["borrow_id", "ASC"]],
+      })
+    : [];
+  const firstHeld = new Map();
+  for (const bb of heldCopies) if (!firstHeld.has(String(bb.request_id))) firstHeld.set(String(bb.request_id), bb);
 
   const requestsWithEligibility = await Promise.all(
     rows.map(async (row) => {
@@ -1501,11 +1506,11 @@ export async function listBorrowRequestsQueue({
         pickupDeadline: row.pickup_deadline,
         decisionReason: row.remarks,
         remarks: row.remarks,
-        borrowId: row.borrowedBook?.borrow_id ?? null,
-        copy: row.borrowedBook?.copy
+        borrowId: firstHeld.get(String(row.request_id))?.borrow_id ?? null,
+        copy: firstHeld.get(String(row.request_id))?.copy
           ? {
-              id: row.borrowedBook.copy.copy_id,
-              accessionNo: row.borrowedBook.copy.accession_no,
+              id: firstHeld.get(String(row.request_id)).copy.copy_id,
+              accessionNo: firstHeld.get(String(row.request_id)).copy.accession_no,
             }
           : null,
         book: row.book
@@ -1667,6 +1672,89 @@ export async function listMyBorrowedBooks(userId, { status }) {
   });
 }
 
+// Shared by the staff loans list and the demo simulation, so both return the same row shape.
+export const STAFF_LOAN_ROW_INCLUDE = [
+  {
+    model: BorrowRequest,
+    as: "request",
+    required: true,
+    attributes: [
+      "request_id",
+      "user_id",
+      "pickup_deadline",
+      "requested_days",
+    ],
+    include: [
+      {
+        model: Student,
+        as: "student",
+        required: true,
+        attributes: [
+          "user_id",
+          "student_number",
+          "college",
+          "course",
+          "year_level",
+        ],
+        include: [
+          {
+            model: User,
+            as: "user",
+            required: true,
+            attributes: ["user_id", "first_name", "last_name", "email"],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    model: Book,
+    as: "book",
+    required: true,
+    attributes: ["book_id", "title", "isbn", "cover_image"],
+  },
+  {
+    model: BookCopy,
+    as: "copy",
+    required: true,
+    attributes: ["copy_id", "accession_no", "shelf_location"],
+  },
+];
+
+export function formatStaffLoanRow(loan) {
+  const student = loan.request?.student;
+  const user = student?.user;
+  return {
+    id: loan.borrow_id,
+    borrowId: loan.borrow_id,
+    requestId: loan.request_id,
+    status: loan.status,
+    borrowedAt: loan.borrow_date,
+    borrowDate: loan.borrow_date,
+    dueAt: loan.due_date,
+    dueDate: loan.due_date,
+    pickupDeadline: loan.request?.pickup_deadline,
+    book: {
+      id: loan.book?.book_id,
+      title: loan.book?.title,
+      isbn: loan.book?.isbn,
+      coverImageUrl: toCoverUrl(loan.book?.book_id, loan.book?.cover_image),
+    },
+    copy: {
+      id: loan.copy?.copy_id,
+      accessionNo: loan.copy?.accession_no,
+      shelfLocation: loan.copy?.shelf_location,
+    },
+    student: {
+      id: student?.user_id,
+      userId: student?.user_id,
+      studentNumber: student?.student_number,
+      name: user ? `${user.first_name} ${user.last_name}` : null,
+      email: user?.email,
+    },
+  };
+}
+
 /**
  * Endpoint 7: Staff lists loans (Reserved, Borrowed). Searchable.
  */
@@ -1699,91 +1787,13 @@ export async function listBorrowedBooksStaff({
 
   const { count, rows } = await BorrowedBook.findAndCountAll({
     where,
-    include: [
-      {
-        model: BorrowRequest,
-        as: "request",
-        required: true,
-        attributes: [
-          "request_id",
-          "user_id",
-          "pickup_deadline",
-          "requested_days",
-        ],
-        include: [
-          {
-            model: Student,
-            as: "student",
-            required: true,
-            attributes: [
-              "user_id",
-              "student_number",
-              "college",
-              "course",
-              "year_level",
-            ],
-            include: [
-              {
-                model: User,
-                as: "user",
-                required: true,
-                attributes: ["user_id", "first_name", "last_name", "email"],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        model: Book,
-        as: "book",
-        required: true,
-        attributes: ["book_id", "title", "isbn", "cover_image"],
-      },
-      {
-        model: BookCopy,
-        as: "copy",
-        required: true,
-        attributes: ["copy_id", "accession_no", "shelf_location"],
-      },
-    ],
+    include: STAFF_LOAN_ROW_INCLUDE,
     order: [["borrow_id", "DESC"]],
     limit,
     offset,
   });
 
-  const formatted = rows.map((loan) => {
-    const student = loan.request?.student;
-    const user = student?.user;
-    return {
-      id: loan.borrow_id,
-      borrowId: loan.borrow_id,
-      requestId: loan.request_id,
-      status: loan.status,
-      borrowedAt: loan.borrow_date,
-      borrowDate: loan.borrow_date,
-      dueAt: loan.due_date,
-      dueDate: loan.due_date,
-      pickupDeadline: loan.request?.pickup_deadline,
-      book: {
-        id: loan.book?.book_id,
-        title: loan.book?.title,
-        isbn: loan.book?.isbn,
-        coverImageUrl: toCoverUrl(loan.book?.book_id, loan.book?.cover_image),
-      },
-      copy: {
-        id: loan.copy?.copy_id,
-        accessionNo: loan.copy?.accession_no,
-        shelfLocation: loan.copy?.shelf_location,
-      },
-      student: {
-        id: student?.user_id,
-        userId: student?.user_id,
-        studentNumber: student?.student_number,
-        name: user ? `${user.first_name} ${user.last_name}` : null,
-        email: user?.email,
-      },
-    };
-  });
+  const formatted = rows.map(formatStaffLoanRow);
 
   return {
     loans: formatted,

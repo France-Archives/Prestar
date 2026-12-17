@@ -27,9 +27,11 @@ import defineCollege from "./College.js";
 import defineCourse from "./Course.js";
 import defineRole from "./Role.js";
 import defineSystemSetting from "./SystemSetting.js";
+import defineShelf from "./Shelf.js";
 import definePermission from "./Permission.js";
 import defineUserRole from "./UserRole.js";
 import defineRolePermission from "./RolePermission.js";
+import defineLibrarianApplication from "./LibrarianApplication.js";
 
 export const sequelize = new Sequelize(
   config.database,
@@ -65,9 +67,11 @@ export const College = defineCollege(sequelize);
 export const Course = defineCourse(sequelize);
 export const Role = defineRole(sequelize);
 export const SystemSetting = defineSystemSetting(sequelize);
+export const Shelf = defineShelf(sequelize);
 export const Permission = definePermission(sequelize);
 export const UserRole = defineUserRole(sequelize);
 export const RolePermission = defineRolePermission(sequelize);
+export const LibrarianApplication = defineLibrarianApplication(sequelize);
 
 // User 1-to-1 extensions
 User.hasOne(Student, { foreignKey: "user_id", as: "student" });
@@ -160,6 +164,10 @@ Notification.belongsTo(User, { foreignKey: "user_id", as: "user" });
 // Audit Logs
 AuditLog.belongsTo(User, { foreignKey: "actor_user_id", as: "actor" });
 User.hasMany(AuditLog, { foreignKey: "actor_user_id", as: "auditLogs" });
+
+// Librarian applications
+LibrarianApplication.belongsTo(User, { as: "reviewer", foreignKey: "reviewed_by" });
+LibrarianApplication.belongsTo(User, { as: "applicant", foreignKey: "user_id" });
 
 // RBAC: users have many roles, roles have many permissions
 User.belongsToMany(Role, { through: UserRole, foreignKey: "user_id", otherKey: "role_id", as: "roles" });

@@ -2,6 +2,7 @@
 import { Router } from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { requirePermission } from "../middleware/roleMiddleware.js";
+import { refuseSelfAction } from "../middleware/selfAction.js";
 import { uploadCorMiddleware } from "../utils/fileStorage.js";
 import {
   approveVerificationHandler,
@@ -54,6 +55,7 @@ router.get("/me/verifications/:id/document", authMiddleware, streamVerificationD
 
 // Staff verification endpoints (Librarian, Admin)
 const staffAuth = [authMiddleware, requirePermission("COR_REVIEW")];
+const notOwnCor = refuseSelfAction("cor");
 
 // List queue
 router.get("/staff/verifications", ...staffAuth, getStaffQueue);
@@ -68,16 +70,16 @@ router.get("/admin/verifications/:id", ...staffAuth, getStaffVerificationDetails
 router.get("/verifications/:id", ...staffAuth, getStaffVerificationDetails);
 
 // Approve verification
-router.post("/staff/verifications/:id/approve", ...staffAuth, approveVerificationHandler);
-router.post("/librarian/verifications/:id/approve", ...staffAuth, approveVerificationHandler);
-router.post("/admin/verifications/:id/approve", ...staffAuth, approveVerificationHandler);
-router.post("/verifications/:id/approve", ...staffAuth, approveVerificationHandler);
+router.post("/staff/verifications/:id/approve", ...staffAuth, notOwnCor, approveVerificationHandler);
+router.post("/librarian/verifications/:id/approve", ...staffAuth, notOwnCor, approveVerificationHandler);
+router.post("/admin/verifications/:id/approve", ...staffAuth, notOwnCor, approveVerificationHandler);
+router.post("/verifications/:id/approve", ...staffAuth, notOwnCor, approveVerificationHandler);
 
 // Reject verification
-router.post("/staff/verifications/:id/reject", ...staffAuth, rejectVerificationHandler);
-router.post("/librarian/verifications/:id/reject", ...staffAuth, rejectVerificationHandler);
-router.post("/admin/verifications/:id/reject", ...staffAuth, rejectVerificationHandler);
-router.post("/verifications/:id/reject", ...staffAuth, rejectVerificationHandler);
+router.post("/staff/verifications/:id/reject", ...staffAuth, notOwnCor, rejectVerificationHandler);
+router.post("/librarian/verifications/:id/reject", ...staffAuth, notOwnCor, rejectVerificationHandler);
+router.post("/admin/verifications/:id/reject", ...staffAuth, notOwnCor, rejectVerificationHandler);
+router.post("/verifications/:id/reject", ...staffAuth, notOwnCor, rejectVerificationHandler);
 
 // Stream document
 router.get("/staff/verifications/:id/document", ...staffAuth, streamVerificationDocument);

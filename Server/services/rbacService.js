@@ -39,6 +39,9 @@ export async function getUserAccess(userId, { transaction = null } = {}) {
   return { roles: [...roles.values()], permissions: [...permissions].sort() };
 }
 
+/** Staff = holds any permission beyond the student one (so an upgraded student counts when they hold a librarian role). */
+export const hasStaffAccess = (access) => access.permissions.some((code) => code !== "STUDENT_SELF");
+
 async function rolesByCode(codes, transaction) {
   const roles = await Role.findAll({ where: { code: codes }, transaction });
   if (roles.length !== new Set(codes).size) throw new RbacError(422, "One or more roles do not exist.");

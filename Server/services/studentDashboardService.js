@@ -169,7 +169,7 @@ export async function getStudentDashboardData(userId) {
     })),
     recentNotifications: null,
     unreadCount: null,
-    recommended: recommendedBooks.length > 0 ? recommendedBooks : null,
+    recommended: recommendedBooks,
     mostBorrowed: popularBooks.map(formatPopularBook),
   };
 }

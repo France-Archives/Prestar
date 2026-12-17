@@ -44,8 +44,8 @@ describe("text validators", () => {
     expect(validateStudentNumber("2025 00691")).toBe("Use letters, numbers and dashes only.");
     expect(validateYearLevel("")).toBeNull();
     expect(validateYearLevel("4")).toBeNull();
-    expect(validateYearLevel("0")).toBe("Year level must be 1 to 10.");
-    expect(validateYearLevel("2.5")).toBe("Year level must be 1 to 10.");
+    expect(validateYearLevel("0")).toBe("Year level must be 1 to 5.");
+    expect(validateYearLevel("2.5")).toBe("Year level must be 1 to 5.");
   });
 
   it("recognises UUIDs", () => {

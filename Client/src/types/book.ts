@@ -76,13 +76,13 @@ export interface BookListParams extends PageParams {
   availability?: AvailabilityFilter;
 }
 
-/** Create payload shared with mocks; the live adapter maps the selected authorIds[0] to Server authorId. */
+/** Create payload. The author is typed text: the Server reuses a matching author or creates one. */
 export interface CreateBookRequest {
   isbn?: string | null;
   title: string;
   description?: string | null;
   categoryId?: UUID | null;
-  authorIds: UUID[];
+  authorName: string;
   publisher?: string | null;
   publicationYear?: number | null;
   language?: string | null;

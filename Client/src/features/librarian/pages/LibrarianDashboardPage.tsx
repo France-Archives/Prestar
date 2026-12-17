@@ -16,6 +16,7 @@ import {
 import PageHero from "@/components/layout/PageHero";
 import { ROUTES } from "@/app/routeConfig";
 import { useAuth } from "@/hooks/useAuth";
+import ScanQrButton from "../components/ScanQrButton";
 import { useAsync } from "@/hooks/useAsync";
 import * as reportsService from "@/services/reportsService";
 import {
@@ -106,6 +107,7 @@ export default function LibrarianDashboardPage() {
         eyebrow="Circulation"
         title="Circulation dashboard"
         description="Work queues, 7-day circulation activity, and collection health."
+        actions={<ScanQrButton />}
       />
 
       <nav className="admin-dash-shortcuts" aria-label="Circulation shortcuts">

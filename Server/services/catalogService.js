@@ -5,6 +5,7 @@ import { Author, Book, BookCopy, Category, sequelize } from "../models/index.js"
 import withActor from "../utils/withActor.js";
 import { recordAuditEntry } from "./auditLogService.js";
 import { BorrowFlowError } from "./borrowFlowService.js";
+import { resolveShelfName } from "./shelfService.js";
 import { processNextInReservationQueue } from "./reservationService.js";
 
 export const MAX_COPIES_PER_ADD = 50;
@@ -62,12 +63,12 @@ export async function addCopies(bookId, { count = 1, condition, shelfLocation } 
   if (!conditionStatus) {
     throw new BorrowFlowError(400, "VALIDATION_ERROR", `Condition must be one of ${COPY_CONDITIONS.join(", ")}.`);
   }
-  const shelf = typeof shelfLocation === "string" && shelfLocation.trim() ? shelfLocation.trim().slice(0, 100) : null;
 
   const book = await Book.findByPk(bookId);
   if (!book) throw new BorrowFlowError(404, "NOT_FOUND", "We could not find that book.");
 
   const copies = await withActor(actorUserId, async (transaction) => {
+    const shelf = await resolveShelfName(shelfLocation, transaction);
     const numbers = await nextAccessionNumbers(bookId, total, transaction);
     const taken = await BookCopy.count({ where: { accession_no: numbers }, transaction });
     if (taken) throw new BorrowFlowError(409, "CONFLICT", "Those accession numbers are already in use. Try again.");
@@ -156,13 +157,35 @@ function formatAuthor(a) {
   };
 }
 
+/**
+ * The author typed in the book form: an existing author with the same name (case and spacing
+ * ignored), or a new one. Runs in the caller's transaction so a failed book save adds no author.
+ */
+export async function findOrCreateAuthorByName(name, actorUserId, transaction) {
+  const fields = authorFields({ name: typeof name === "string" ? name : "" });
+  const fullName = `${fields.first_name} ${fields.last_name}`.trim().replace(/\s+/g, " ").toLowerCase();
+  const stored = sequelize.fn("lower", sequelize.fn("regexp_replace",
+    sequelize.fn("trim", sequelize.fn("concat_ws", " ", sequelize.col("first_name"), sequelize.col("last_name"))), "\\s+", " ", "g"));
+  const existing = await Author.findOne({ where: sequelize.where(stored, fullName), order: [["author_id", "ASC"]], transaction });
+  if (existing) return existing.author_id;
+  const row = await Author.create(fields, { transaction });
+  await recordAuditEntry({ actorUserId, action: "AUTHOR_CREATED", entityTable: "authors", entityId: row.author_id, summary: `Created author "${formatAuthor(row).name}".`, transaction });
+  return row.author_id;
+}
+
+// The unique name index (migration 20261223) refuses a second author with the same name.
+function duplicateAuthorName(error) {
+  if (error?.name !== "SequelizeUniqueConstraintError") return error;
+  return new BorrowFlowError(409, "CONFLICT", "An author with this name already exists.");
+}
+
 export async function createAuthor(payload, actorUserId) {
   const fields = authorFields(payload);
   const author = await withActor(actorUserId, async (transaction) => {
     const row = await Author.create(fields, { transaction });
     await recordAuditEntry({ actorUserId, action: "AUTHOR_CREATED", entityTable: "authors", entityId: row.author_id, summary: `Created author "${formatAuthor(row).name}".`, transaction });
     return row;
-  });
+  }).catch((error) => { throw duplicateAuthorName(error); });
   return formatAuthor(author);
 }
 
@@ -175,7 +198,7 @@ export async function updateAuthor(authorId, payload, actorUserId) {
     await row.update(fields, { transaction });
     await recordAuditEntry({ actorUserId, action: "AUTHOR_UPDATED", entityTable: "authors", entityId: row.author_id, summary: `Renamed author "${oldName}" to "${formatAuthor(row).name}".`, oldValues: { name: oldName }, transaction });
     return row;
-  });
+  }).catch((error) => { throw duplicateAuthorName(error); });
   return formatAuthor(author);
 }
 

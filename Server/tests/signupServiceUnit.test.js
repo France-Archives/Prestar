@@ -151,7 +151,7 @@ test("successful OTP verification transaction creates active verified records an
   await assert.rejects(() => verifyOtp(registration().email, code, f.deps), { status: 404 });
 });
 
-test("expired codes and wrong codes are rejected, with a five-attempt limit", async () => {
+test("expired codes and wrong codes are rejected, with a fifteen-attempt limit", async () => {
   const expired = fixture();
   await beginSignup(expired);
   expired.state.otps[0].expires_at = new Date(expired.now().getTime() - 1);
@@ -166,11 +166,11 @@ test("expired codes and wrong codes are rejected, with a five-attempt limit", as
   await assert.rejects(() => verifyOtp(registration().email, "000000", attempts.deps), /Too many failed attempts/);
 });
 
-test("resend enforces cooldown and five sends per 24-hour window without resetting each cooldown", async () => {
+test("resend enforces cooldown and fifteen sends per 24-hour window without resetting each cooldown", async () => {
   assert.equal(signupOtpPolicy.expiryMs, 5 * 60 * 1000);
   assert.equal(signupOtpPolicy.cooldownMs, 60 * 1000);
-  assert.equal(signupOtpPolicy.maxEmailsPerWindow, 5);
-  assert.equal(signupOtpPolicy.maxAttempts, 5);
+  assert.equal(signupOtpPolicy.maxEmailsPerWindow, 15);
+  assert.equal(signupOtpPolicy.maxAttempts, 15);
 
   const f = fixture();
   await beginSignup(f);

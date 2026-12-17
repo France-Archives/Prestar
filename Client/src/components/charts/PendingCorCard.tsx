@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Clock, FileCheck } from "lucide-react";
 import { ROUTES } from "@/app/routeConfig";
 import { useCountUp } from "@/hooks/useCountUp";
-import type { CorSummary } from "@/types";
+import type { CorQueueSummary } from "@/types";
 import { formatDate } from "@/utils/formatDate";
 import { CHART_COLORS } from "./tokens";
 import { ChartEmpty } from "./ChartEmpty";
@@ -13,7 +13,7 @@ import { ChartSkeleton } from "./ChartSkeleton";
 import "./charts.css";
 
 export interface PendingCorCardProps {
-  summary?: CorSummary | null;
+  summary?: CorQueueSummary | null;
   fallbackPending?: number;
   loading?: boolean;
   error?: string | null;

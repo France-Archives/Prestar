@@ -3,6 +3,7 @@ import type {
   ForgotPasswordRequest,
   Interest,
   LoginRequest,
+  MyLibrarianApplication,
   RegisterStudentRequest,
   ResendVerificationRequest,
   ResetPasswordRequest,
@@ -61,12 +62,20 @@ interface BackendSessionUser {
     yearLevel: number | null;
   } | null;
   librarian: unknown;
+  accountTypes?: string[];
   roles?: { id: number | string; code: string; name: string }[];
   permissions?: string[];
 }
 
 function isAccountStatus(status: string): status is AccountStatus {
   return ["ACTIVE", "SUSPENDED", "PENDING_VERIFICATION", "DISABLED"].some((value) => value === status);
+}
+
+const TYPE_BY_API: Record<string, UserRole> = { STUDENT: "STUDENT", LIBRARIAN: "LIBRARIAN", ADMIN: "ADMIN" };
+/** Every account type the login holds; falls back to the primary role when the server sends none. */
+function accountTypes(types: string[] | undefined, role: UserRole): UserRole[] {
+  const list = [...new Set((types ?? []).map((t) => TYPE_BY_API[String(t).toUpperCase()]).filter(Boolean))];
+  return list.length ? list : [role];
 }
 
 function mapBackendSessionUser(user: BackendSessionUser): SessionUser {
@@ -110,6 +119,7 @@ function mapBackendSessionUser(user: BackendSessionUser): SessionUser {
         }
       : null,
     librarian: null,
+    accountTypes: accountTypes(user.accountTypes, role),
     roles: (user.roles ?? []).map((r) => ({ id: String(r.id), code: r.code, name: r.name })),
     permissions: [...new Set((user.permissions ?? []).filter(isPermission))],
   };
@@ -312,6 +322,43 @@ export async function uploadMyAvatar(blob: Blob): Promise<string> {
 export async function deleteMyAvatar(): Promise<void> {
   try {
     await apiClient.delete("/auth/me/avatar");
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+// ---------- my librarian application ----------
+
+function parseMine(v: unknown): MyLibrarianApplication | null {
+  if (v === null || v === undefined) return null;
+  const o = v as Record<string, unknown>;
+  const str = (x: unknown) => x === null || x === undefined || typeof x === "string";
+  if (typeof v !== "object" || (typeof o.id !== "string" && typeof o.id !== "number")
+    || !["Pending", "Approved", "Rejected"].includes(String(o.status)) || typeof o.submittedAt !== "string"
+    || !str(o.note) || !str(o.reviewReason) || !str(o.approvedRoleCode)) {
+    throw new ApiError("UNKNOWN", "The Server returned an invalid response.");
+  }
+  return {
+    id: String(o.id), status: o.status as MyLibrarianApplication["status"], note: (o.note as string) ?? null,
+    submittedAt: o.submittedAt, reviewReason: (o.reviewReason as string) ?? null, approvedRoleCode: (o.approvedRoleCode as string) ?? null,
+  };
+}
+
+/** GET /me/librarian-application: the latest one, or null. */
+export async function getMyLibrarianApplication(): Promise<MyLibrarianApplication | null> {
+  try {
+    return parseMine((await apiClient.get<{ data: unknown }>("/me/librarian-application")).data?.data);
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** POST /me/librarian-application */
+export async function applyForLibrarian(note?: string): Promise<MyLibrarianApplication> {
+  try {
+    const app = parseMine((await apiClient.post<{ data: unknown }>("/me/librarian-application", note ? { note } : {})).data?.data);
+    if (!app) throw new ApiError("UNKNOWN", "The Server returned an invalid response.");
+    return app;
   } catch (error) {
     throw toApiError(error);
   }

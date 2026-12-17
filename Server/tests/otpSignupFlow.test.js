@@ -53,7 +53,7 @@ test("New OTP Signup Flow Test Suite", async (t) => {
 
     assert.equal(res.email, testEmail);
     assert.equal(res.cooldown_seconds, 60);
-    assert.equal(res.remaining_otps, 4);
+    assert.equal(res.remaining_otps, 14);
 
     const otpRecord = await EmailOtp.findOne({ where: { email: testEmail } });
     assert.ok(otpRecord);
@@ -90,7 +90,7 @@ test("New OTP Signup Flow Test Suite", async (t) => {
       (err) => {
         assert.ok(err instanceof SignupError);
         assert.equal(err.status, 400);
-        assert.equal(err.message, "Invalid code. 4 tries left.");
+        assert.equal(err.message, "Invalid code. 14 tries left.");
         return true;
       },
     );

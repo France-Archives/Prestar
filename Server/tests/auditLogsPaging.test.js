@@ -28,6 +28,15 @@ async function http(method, url, headers = {}) {
   });
 }
 
+// the service drops secret-looking keys (password, hash, token, otp, ...) from the old/new values it returns
+const SENSITIVE = /(pass(word)?|hash|token|secret|salt|otp|pin|api[_-]?key|auth[_-]?code|session)/i;
+function sanitize(v) {
+  if (v === null || v === undefined) return null;
+  if (Array.isArray(v)) return v.map(sanitize);
+  if (typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !SENSITIVE.test(k)).map(([k, x]) => [k, sanitize(x)]));
+}
+
 // ---- the old implementation, only the library-day date bounds differ ----
 async function oldGetAuditLogs({ from, to, actorRole, action, search, page = 1, pageSize = 15 }) {
   const rows = await sequelize.query(
@@ -56,8 +65,11 @@ async function oldGetAuditLogs({ from, to, actorRole, action, search, page = 1, 
     return {
       id: String(raw.audit_id), auditId: String(raw.audit_id),
       actorUserId: effectiveActorId ? String(effectiveActorId) : "",
-      actorName, actorRole: actorRoleUpper, action: interpreted.action, entityType: interpreted.entityType,
+      actorName, actorRole: actorRoleUpper, action: interpreted.action,
+      rawAction: raw.action ? String(raw.action) : interpreted.action, entityType: interpreted.entityType,
+      entityTable: raw.entity_table ? String(raw.entity_table) : undefined,
       entityId: raw.entity_id ? String(raw.entity_id) : null, summary: interpreted.summary,
+      oldValues: sanitize(raw.old_values), newValues: sanitize(raw.new_values),
       createdAt: new Date(raw.created_at).toISOString(),
     };
   });

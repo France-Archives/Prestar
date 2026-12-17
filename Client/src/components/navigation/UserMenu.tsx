@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeftRight,
+  BadgeCheck,
   ChevronRight,
   LogOut,
   Pencil,
@@ -9,7 +11,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
-import { ROUTES, settingsPathFor } from "@/app/routeConfig";
+import { ROUTES, homePathFor, settingsPathFor } from "@/app/routeConfig";
 import Button from "@/components/common/Button";
 import StatusBadge from "@/components/data-display/StatusBadge";
 import ConfirmDialog from "@/components/feedback/ConfirmDialog";
@@ -17,12 +19,13 @@ import EditProfileModal from "@/components/profile/EditProfileModal";
 import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import ProfilePhotoModal from "@/components/profile/ProfilePhotoModal";
 import InterestsPicker from "@/features/student/components/InterestsPicker";
+import type { UserRole } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
 import "@/styles/profile.css";
 
 /** Top-right circular avatar trigger. Opens a shared compact cream card popover for Student, Librarian, and Admin. */
 export default function UserMenu() {
-  const { user, logout, interests, interestsStatus } = useAuth();
+  const { user, logout, interests, interestsStatus, accountTypes, switchRole } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -31,6 +34,7 @@ export default function UserMenu() {
   const [editInterestsOpen, setEditInterestsOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [switchTarget, setSwitchTarget] = useState<UserRole | null>(null); // asked to confirm before the view changes
   const [signingOut, setSigningOut] = useState(false);
 
   const signingOutRef = useRef(false);
@@ -75,6 +79,18 @@ export default function UserMenu() {
   if (!user) return null;
 
   const isStudent = user.role === "STUDENT";
+  const otherViews = accountTypes.filter((t) => t !== user.role);
+  const switchTo = (role: UserRole) => {
+    setOpen(false);
+    setSwitchTarget(role);
+  };
+  const confirmSwitch = () => {
+    if (!switchTarget) return;
+    const role = switchTarget;
+    setSwitchTarget(null);
+    switchRole(role);
+    navigate(homePathFor({ role }));
+  };
   const settingsTo = settingsPathFor(user);
   const settingsLabel = isStudent ? "Settings" : "Account settings";
   const SettingsIcon = isStudent ? Settings : Settings2;
@@ -215,6 +231,35 @@ export default function UserMenu() {
                   <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
                 </Link>
 
+                {otherViews.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    role="menuitem"
+                    data-popover-row=""
+                    className="profile-popover__row"
+                    onClick={() => switchTo(role)}
+                  >
+                    <ArrowLeftRight className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                    <span className="profile-popover__row-label">Switch to {role.toLowerCase()} view</span>
+                    <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                  </button>
+                ))}
+
+                {isStudent && !accountTypes.includes("LIBRARIAN") && (
+                  <Link
+                    to={ROUTES.student.applyLibrarian}
+                    role="menuitem"
+                    data-popover-row=""
+                    className="profile-popover__row"
+                    onClick={() => setOpen(false)}
+                  >
+                    <BadgeCheck className="profile-popover__row-icon" size={18} strokeWidth={1.9} aria-hidden="true" />
+                    <span className="profile-popover__row-label">Apply as librarian</span>
+                    <ChevronRight className="profile-popover__row-chevron" size={17} aria-hidden="true" />
+                  </Link>
+                )}
+
                 {isStudent && (
                   <Link
                     to={ROUTES.student.profile}
@@ -269,6 +314,15 @@ export default function UserMenu() {
           mode="edit"
           initialSelection={interests?.map((i) => i.id) ?? []}
           onClose={() => setEditInterestsOpen(false)}
+        />
+      )}
+      {switchTarget && (
+        <ConfirmDialog
+          title={`Switch to ${switchTarget.toLowerCase()} view?`}
+          message={`You will leave this page and go to your ${switchTarget.toLowerCase()} dashboard. You can switch back anytime from this menu.`}
+          confirmLabel="Switch"
+          onClose={() => setSwitchTarget(null)}
+          onConfirm={confirmSwitch}
         />
       )}
       {signOutConfirmOpen && (

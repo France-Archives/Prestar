@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
+import { Op } from "sequelize";
 import { User, Admin, Librarian, Student, AcademicTerm, AuditLog, sequelize } from "../models/index.js";
 import generateToken from "../utils/generateToken.js";
 import app from "../app.js";
@@ -98,6 +99,9 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
   });
   const studentToken = generateToken(studentUser);
   const studentHeaders = { Authorization: `Bearer ${studentToken}` };
+
+  // Terms must not overlap and this suite does not clean up after itself: drop leftovers from earlier runs.
+  await AcademicTerm.destroy({ where: { start_date: { [Op.between]: ["2030-01-01", "2031-12-31"] } } });
 
   let createdTermId = null;
   const termName1 = `AY 2030-2031 · 1st Sem ${stamp}`;
@@ -198,7 +202,6 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
         startDate: "2030-08-01",
         endDate: "2030-12-31",
         corDeadline: "2030-08-31",
-        status: "UPCOMING",
       },
     });
 
@@ -209,7 +212,7 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
     assert.equal(term.startDate, "2030-08-01");
     assert.equal(term.endDate, "2030-12-31");
     assert.equal(term.corDeadline, "2030-08-31");
-    assert.equal(term.status, "UPCOMING");
+    assert.equal(term.status, "UPCOMING"); // computed from the dates
     assert.ok(term.id);
     createdTermId = term.id;
 
@@ -266,8 +269,16 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
     assert.equal(res.status, 404);
   });
 
-  await t.test("8. Admin updates academic term details and status (200)", async () => {
+  await t.test("8. Admin updates academic term details; status is date-driven (200 / 422)", async () => {
     const updatedName = `${termName1} (Updated)`;
+    const manual = await mockRequest(app, {
+      method: "PATCH",
+      url: `/api/admin/academic-terms/${createdTermId}`,
+      headers: adminHeaders,
+      body: { status: "COMPLETED" },
+    });
+    assert.equal(manual.status, 422);
+
     const res = await mockRequest(app, {
       method: "PATCH",
       url: `/api/admin/academic-terms/${createdTermId}`,
@@ -275,7 +286,6 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
       body: {
         name: updatedName,
         corDeadline: "2030-09-30",
-        status: "COMPLETED",
       },
     });
 
@@ -283,13 +293,13 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
     const term = res.json?.term || res.json?.data || res.json;
     assert.equal(term.name, updatedName);
     assert.equal(term.corDeadline, "2030-09-30");
-    assert.equal(term.status, "COMPLETED");
+    assert.equal(term.status, "UPCOMING");
 
     // Verify in database
     const dbTerm = await AcademicTerm.findByPk(Number(createdTermId));
     assert.equal(dbTerm.term_name, updatedName);
     assert.equal(dbTerm.cor_deadline, "2030-09-30");
-    assert.equal(dbTerm.status, "Completed");
+    assert.equal(dbTerm.status, "Upcoming");
   });
 
   await t.test("9. GET /api/admin/academic-terms lists terms and GET /:id returns details", async () => {
@@ -324,7 +334,6 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
         startDate: "2031-01-05",
         endDate: "2031-05-30",
         corDeadline: "2031-02-15",
-        status: "UPCOMING",
       },
     });
     assert.equal(createRes.status, 201);
@@ -339,7 +348,6 @@ test("Academic Terms Admin Management Suite (Create & Update)", async (t) => {
         startDate: "2031-01-10",
         endDate: "2031-05-31",
         corDeadline: "2031-02-28",
-        status: "UPCOMING",
       },
     });
     assert.equal(putRes.status, 200);

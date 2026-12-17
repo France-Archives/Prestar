@@ -41,7 +41,6 @@ describe("AcademicTermForm validation", () => {
       startDate: "2027-08-10",
       endDate: "2027-08-10",
       corDeadline: "2027-08-10",
-      status: "UPCOMING",
     });
   });
 });

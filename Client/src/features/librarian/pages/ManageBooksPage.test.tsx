@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickOption } from "@/test/pickOption";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -107,11 +108,20 @@ describe("ManageBooksPage live list states", () => {
     expect(screen.getAllByRole("button", { name: "Edit" }).length).toBeGreaterThan(0);
   });
 
+  it("never shows the book price (it stays in the database)", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { role: "LIBRARIAN" } as unknown as ReturnType<typeof useAuth>["user"],
+    } as ReturnType<typeof useAuth>);
+    vi.mocked(booksService.listBooksForStaff).mockResolvedValue({ data: [record], meta: { page: 1, pageSize: 10, total: 1 } });
+    renderPage();
+    await screen.findAllByText("Systems Thinking");
+    expect(document.body.textContent).not.toMatch(/150(\.00)?/);
+  });
+
   it("filters by category and submits paginated searches to the service", async () => {
     renderPage();
     const category = screen.getByRole("combobox", { name: "Filter by category" });
-    await screen.findByRole("option", { name: "Science" });
-    await userEvent.selectOptions(category, "2");
+    await pickOption(userEvent.setup(), category, "Science");
     await waitFor(() => expect(booksService.listBooksForStaff).toHaveBeenLastCalledWith({
       search: undefined,
       categoryId: "2",
